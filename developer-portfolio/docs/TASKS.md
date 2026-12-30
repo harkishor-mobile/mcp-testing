@@ -16,7 +16,7 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 | **Plane Workspace** | `mcp-testing-dev` |
 | **Plane Project** | `MCP Testing` (`MCPTE`) |
 | **Active Git Branch** | `development` |
-| **Task Breakdown Status** | Created in Plane (`MCPTE-11`–`MCPTE-28`: 17 `Backlog`, 1 `Done`) |
+| **Task Breakdown Status** | Created in Plane (`MCPTE-11`–`MCPTE-28`: 16 `Backlog`, 2 `Done`) |
 
 ---
 
@@ -39,7 +39,7 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 | Task ID | Task Name | Description | Status | Plane Task ID | Priority | Dependencies |
 | --- | --- | --- | --- | --- | --- | --- |
 | **DP-001** | [MCPTE-11] Initialize Next.js project with TypeScript and App Router | Phase A – Setup: Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, TypeScript `6.0.3` (`strict` + `noUncheckedIndexedAccess`), ESLint `9.39.5` initialized in `Learning/developer-portfolio/`. `typecheck`, `lint`, `build`, `dev` server (`localhost:3000`), and visual check passed. Screenshot attached (`e0e878dd-26a8-4bf5-b70f-136c7af9ca5d`) & completion comment added (`9c8627a2-ee8c-431f-9152-434b19ffd793`). | Done | `MCPTE-11` | High | None |
-| **DP-002** | [MCPTE-12] Configure Tailwind CSS, dependencies and development scripts | Phase A – Setup: Configure Tailwind CSS, install `framer-motion` and `lucide-react`, and verify `dev`/`build`/`start`/`lint`/typecheck scripts. | Backlog | `MCPTE-12` | High | DP-001 (`MCPTE-11`) |
+| **DP-002** | [MCPTE-12] Configure Tailwind CSS, dependencies and development scripts | Phase A – Setup: Tailwind CSS `4.3.5` (`@tailwindcss/postcss` `4.3.5`), `framer-motion` `15.0.4`, and `lucide-react` `1.97.0` installed (0 vulnerabilities). Created `postcss.config.mjs`, updated `src/app/globals.css` (`@import "tailwindcss"`, `@custom-variant dark`) and `src/app/page.tsx`. Verified `typecheck`, `lint`, `build`, and compiled Tailwind CSS output. Completion comment added (`bd99b0e6-b8e2-4a20-b0f0-9fadc38e0e06`). | Done | `MCPTE-12` | High | DP-001 (`MCPTE-11`) |
 | **DP-003** | [MCPTE-13] Establish reusable folder structure and base application layout | Phase A – Setup: Create `src/` architecture, strict `src/types/portfolio.ts`, placeholder `src/data/*.ts`, fonts, and base `layout.tsx` with skip link. | Backlog | `MCPTE-13` | High | DP-002 (`MCPTE-12`) |
 | **DP-004** | [MCPTE-14] Implement design tokens, typography, colors and reusable UI components | Phase B – Design Foundation: Add WCAG AA light/dark CSS tokens and typography scale in `globals.css`, plus `Container`, `SectionHeading`, `Button`, `Card`, `Badge`, and `Reveal`. | Backlog | `MCPTE-14` | High | DP-003 (`MCPTE-13`) |
 | **DP-005** | [MCPTE-15] Implement light/dark theme switching with persistence | Phase B – Design Foundation: Implement `ThemeProvider` and accessible `ThemeToggle` with `prefers-color-scheme`, `localStorage` persistence, and no FOUC. | Backlog | `MCPTE-15` | High | DP-004 (`MCPTE-14`) |
@@ -92,10 +92,10 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 
 | Status | Count |
 | --- | ---: |
-| **Backlog** | 17 |
+| **Backlog** | 16 |
 | **Todo** | 0 |
 | **In Progress** | 0 |
-| **Done** | 1 |
+| **Done** | 2 |
 | **Cancelled** | 0 |
 | **Total** | **18** |
 
