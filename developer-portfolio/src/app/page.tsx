@@ -1,32 +1,42 @@
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Container } from "@/components/ui/Container";
+import { Reveal } from "@/components/ui/Reveal";
+import { SectionHeading } from "@/components/ui/SectionHeading";
+
 export default function HomePage() {
   return (
-    <main
-      id="main-content"
-      className="grid min-h-screen place-items-center bg-zinc-50 p-6 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50"
-    >
-      <section
-        className="w-full max-w-xl rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900"
-        aria-labelledby="portfolio-heading"
-      >
-        <p className="mb-3 font-mono text-xs tracking-widest text-blue-600 uppercase dark:text-blue-400">
-          DP-003 · MCPTE-13
-        </p>
-        <h1
-          id="portfolio-heading"
-          className="mb-3 text-3xl leading-tight font-bold tracking-tight"
-        >
-          Developer Portfolio
-        </h1>
-        <p className="mb-5 text-zinc-600 dark:text-zinc-300">
-          Reusable folder structure, strict TypeScript interfaces, placeholder
-          data modules, fonts, and base application layout are configured.
-        </p>
-        <ul className="grid gap-1.5 border-t border-zinc-200 pt-4 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
-          <li>Architecture: app, components, data, lib, types</li>
-          <li>Typography: Inter &amp; JetBrains Mono via next/font/google</li>
-          <li>Accessibility: Skip-to-main-content link wired</li>
-        </ul>
-      </section>
+    <main id="main-content" className="min-h-screen py-16 sm:py-20 lg:py-24">
+      <Container className="space-y-8">
+        <Reveal>
+          <SectionHeading
+            id="design-foundation-heading"
+            eyebrow="DP-004 · MCPTE-14"
+            title="Design Foundation Ready"
+            description="Semantic light and dark design tokens, Inter and JetBrains Mono typography, and six reusable UI primitives are configured."
+          />
+        </Reveal>
+
+        <Reveal delay={0.07}>
+          <Card interactive className="space-y-5">
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="accent">WCAG AA Tokens</Badge>
+              <Badge>Container</Badge>
+              <Badge>SectionHeading</Badge>
+              <Badge>Button</Badge>
+              <Badge>Card</Badge>
+              <Badge>Badge</Badge>
+              <Badge>Reveal</Badge>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="primary">Primary Action</Button>
+              <Button variant="secondary">Secondary Action</Button>
+              <Button variant="ghost">Ghost Action</Button>
+            </div>
+          </Card>
+        </Reveal>
+      </Container>
     </main>
   );
 }
