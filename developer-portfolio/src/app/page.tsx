@@ -13,7 +13,7 @@ export default function HomePage() {
   return (
     <>
       <Navbar />
-      <main id="main-content" className="min-h-screen">
+      <main id="main-content" className="min-h-screen overflow-x-clip">
         <HeroSection />
         <AboutSection />
         <ExperienceSection />

@@ -30,15 +30,15 @@ export function ContactSection() {
             <Card className="space-y-6">
               <div className="space-y-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-default bg-subtle text-accent-text">
                       <Mail className="size-4" aria-hidden="true" />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-mono text-xs text-ink-muted uppercase">
                         Email
                       </p>
-                      <p className="text-sm font-medium text-ink">
+                      <p className="break-all text-sm font-medium text-ink">
                         {PROFILE_DATA.email}
                       </p>
                     </div>

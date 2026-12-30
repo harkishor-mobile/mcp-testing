@@ -81,7 +81,7 @@ export function Navbar() {
                 href={item.href}
                 aria-current={isActive ? "location" : undefined}
                 className={cn(
-                  "whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas lg:px-3",
+                  "whitespace-nowrap rounded-lg px-2 py-2 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas lg:px-3 lg:text-sm",
                   isActive
                     ? "bg-accent-subtle text-accent-text"
                     : "text-ink-secondary hover:bg-subtle hover:text-ink",

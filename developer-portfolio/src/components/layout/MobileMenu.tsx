@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
+import { mobileMenuVariants } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "@/types/portfolio";
 
@@ -70,10 +70,10 @@ export function MobileMenu({ items, activeHref }: MobileMenuProps) {
           <motion.nav
             id={menuId}
             aria-label="Mobile navigation"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: MOTION_DURATION.menu, ease: MOTION_EASE }}
+            variants={mobileMenuVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
             className="absolute right-0 mt-2 w-60 rounded-xl border border-border-default bg-surface p-2 shadow-lg dark:shadow-none"
           >
             <ul className="space-y-1">

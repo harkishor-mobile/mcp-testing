@@ -24,7 +24,7 @@ export function SkillsSection() {
 
         <div className="grid gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
           {SKILL_CATEGORIES.map((category, index) => (
-            <Reveal key={category.id} delay={index * 0.06}>
+            <Reveal key={category.id} delay={index * 0.06} className="h-full">
               <Card interactive className="flex h-full flex-col gap-4">
                 <div className="flex items-center gap-3">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-default bg-subtle text-accent-text">

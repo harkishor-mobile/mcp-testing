@@ -18,15 +18,22 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://example.com";
 const SITE_TITLE = `${PROFILE_DATA.name} — ${PROFILE_DATA.role}`;
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: SITE_TITLE,
   description: PROFILE_DATA.heroSummary,
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     title: SITE_TITLE,
     description: PROFILE_DATA.heroSummary,
     type: "website",
+    url: "/",
+    siteName: PROFILE_DATA.name,
   },
   twitter: {
     card: "summary_large_image",

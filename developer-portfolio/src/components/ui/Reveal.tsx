@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import {
   DEFAULT_VIEWPORT,
   fadeInUpVariants,
+  MAX_STAGGER_DELAY,
   MOTION_DURATION,
   MOTION_EASE,
 } from "@/lib/motion";
@@ -16,6 +17,8 @@ export interface RevealProps {
 }
 
 export function Reveal({ children, className, delay = 0 }: RevealProps) {
+  const clampedDelay = Math.min(Math.max(delay, 0), MAX_STAGGER_DELAY);
+
   return (
     <motion.div
       variants={fadeInUpVariants}
@@ -25,7 +28,7 @@ export function Reveal({ children, className, delay = 0 }: RevealProps) {
       transition={{
         duration: MOTION_DURATION.reveal,
         ease: MOTION_EASE,
-        delay,
+        delay: clampedDelay,
       }}
       className={className}
     >

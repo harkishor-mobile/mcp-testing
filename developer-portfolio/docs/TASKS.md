@@ -16,7 +16,7 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 | **Plane Workspace** | `mcp-testing-dev` |
 | **Plane Project** | `MCP Testing` (`MCPTE`) |
 | **Active Git Branch** | `development` |
-| **Task Breakdown Status** | Created in Plane (`MCPTE-11`–`MCPTE-28`: 6 `Backlog`, 12 `Done`) |
+| **Task Breakdown Status** | Created in Plane (`MCPTE-11`–`MCPTE-28`: 3 `Backlog`, 15 `Done`) |
 
 ---
 
@@ -50,9 +50,9 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 | **DP-010** | [MCPTE-20] Build Projects Showcase section | Phase C – Portfolio Sections: Built `ProjectsSection` (`#projects`) uniform-height cards with `aspect-video` preview slots, Featured badge, tech tags, and safe disabled placeholder Demo/Code links. Verified `typecheck`, `lint`, `build`. Completion comment (`2c4530f7-6ea6-4863-af26-7f031bb305ab`). | Done | `MCPTE-20` | High | DP-004 (`MCPTE-14`) |
 | **DP-011** | [MCPTE-21] Build Achievements section | Phase C – Portfolio Sections: Built `AchievementsSection` (`#achievements`) balanced card grid with `Award`/`Calendar` icons and optional verification link omitted when placeholder. Verified `typecheck`, `lint`, `build`. Completion comment (`c0e404c2-fadd-4e59-82c1-bee051dd5045`). | Done | `MCPTE-21` | Medium | DP-004 (`MCPTE-14`) |
 | **DP-012** | [MCPTE-22] Build Contact section | Phase C – Portfolio Sections: Built `ContactSection` (`#contact`), `CopyEmailButton`, and accessible validated `ContactForm` (`aria-invalid`, `aria-describedby`, `aria-live="polite"`, explicit unconfigured-backend notice). All 9 sections composed in `src/app/page.tsx`. Verified `typecheck`, `lint`, `build`. Completion comment (`e89eb4ee-9966-434e-bbba-d5750c8016b0`). | Done | `MCPTE-22` | High | DP-004 (`MCPTE-14`) |
-| **DP-013** | [MCPTE-23] Implement smooth animations and transitions | Phase D – Interaction & Polish: Centralize Framer Motion presets in `src/lib/motion.ts`, apply `<MotionConfig reducedMotion="user">`, and wire subtle scroll/hover/menu animations. | Backlog | `MCPTE-23` | Medium | DP-007–DP-012 (`MCPTE-17`–`MCPTE-22`) |
-| **DP-014** | [MCPTE-24] Implement responsive layouts for mobile, tablet and desktop | Phase D – Interaction & Polish: Audit and refine mobile (`360–639px`), tablet (`768–1023px`), and desktop (`1024px+`, `1280px+`) layouts with zero overflow. | Backlog | `MCPTE-24` | High | DP-006–DP-012 (`MCPTE-16`–`MCPTE-22`) |
-| **DP-015** | [MCPTE-25] Improve accessibility, SEO and performance | Phase D – Interaction & Polish: Audit WCAG 2.1 AA contrast/semantics/keyboard nav, add Metadata/Open Graph/`robots.ts`/`sitemap.ts`, and optimize Server Components/CWV. | Backlog | `MCPTE-25` | High | DP-013 (`MCPTE-23`), DP-014 (`MCPTE-24`) |
+| **DP-013** | [MCPTE-23] Implement smooth animations and transitions | Phase D – Interaction & Polish: Added `MAX_STAGGER_DELAY`, `MENU_TRANSITION`, and `mobileMenuVariants` in `src/lib/motion.ts`; clamped `Reveal` stagger; updated `MobileMenu` to use shared variants; replaced `transition-all` in `Card` with `transition-[transform,border-color,box-shadow]`. Verified `typecheck`, `lint`, `build`. Comment (`75b7a35e-c04c-4308-a356-738be2916ae8`). | Done | `MCPTE-23` | Medium | DP-007–DP-012 (`MCPTE-17`–`MCPTE-22`) |
+| **DP-014** | [MCPTE-24] Implement responsive layouts for mobile, tablet and desktop | Phase D – Interaction & Polish: Tightened `Navbar` tablet spacing (`768px`), enforced `min-h-11` mobile tap targets on `Button` & `ContactForm` inputs, added `min-w-0 break-all` on email display, uniform `h-full` on `Skills`/`Tools` card reveals, and `overflow-x-clip` on `<main>`. Verified `typecheck`, `lint`, `build`. Comment (`c7ce2263-0e1d-41d6-9dda-62707ef6c652`). | Done | `MCPTE-24` | High | DP-006–DP-012 (`MCPTE-16`–`MCPTE-22`) |
+| **DP-015** | [MCPTE-25] Improve accessibility, SEO and performance | Phase D – Interaction & Polish: Added `src/app/robots.ts`, `src/app/sitemap.ts`, themed `src/app/not-found.tsx`, `metadataBase`/canonical/OG URLs in `layout.tsx`, and audited Server/Client boundaries (only 7 minimal leaf Client Components). Verified `typecheck`, `lint`, `build`. Comment (`e20ad07a-103d-4c8f-893f-e07505fa481b`). | Done | `MCPTE-25` | High | DP-013 (`MCPTE-23`), DP-014 (`MCPTE-24`) |
 | **DP-016** | [MCPTE-26] Perform cross-device and cross-browser verification | Phase E – Testing & Delivery: Test all flows, themes, persistence, animations, and responsive breakpoints across Chrome, Safari, Firefox, and Edge. | Backlog | `MCPTE-26` | High | DP-015 (`MCPTE-25`) |
 | **DP-017** | [MCPTE-27] Fix identified UI and functional issues | Phase E – Testing & Delivery: Resolve all defects logged in DP-016 without regressions; verify `tsc`, `lint`, and `build`. | Backlog | `MCPTE-27` | Medium | DP-016 (`MCPTE-26`) |
 | **DP-018** | [MCPTE-28] Capture final screenshots and complete project documentation | Phase E – Testing & Delivery: Capture light/dark responsive screenshots, attach to Plane tasks with completion comments, and update `MEMORY.md`/`TASKS.md`. | Backlog | `MCPTE-28` | Medium | DP-017 (`MCPTE-27`) |
@@ -92,10 +92,10 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 
 | Status | Count |
 | --- | ---: |
-| **Backlog** | 6 |
+| **Backlog** | 3 |
 | **Todo** | 0 |
 | **In Progress** | 0 |
-| **Done** | 12 |
+| **Done** | 15 |
 | **Cancelled** | 0 |
 | **Total** | **18** |
 

@@ -9,6 +9,7 @@ export const MOTION_DURATION = {
 } as const;
 
 export const MOTION_STAGGER = 0.07;
+export const MAX_STAGGER_DELAY = 0.28;
 
 export const DEFAULT_VIEWPORT = {
   once: true,
@@ -17,6 +18,11 @@ export const DEFAULT_VIEWPORT = {
 
 export const REVEAL_TRANSITION: Transition = {
   duration: MOTION_DURATION.reveal,
+  ease: MOTION_EASE,
+};
+
+export const MENU_TRANSITION: Transition = {
+  duration: MOTION_DURATION.menu,
   ease: MOTION_EASE,
 };
 
@@ -29,5 +35,22 @@ export const fadeInUpVariants: Variants = {
     opacity: 1,
     y: 0,
     transition: REVEAL_TRANSITION,
+  },
+};
+
+export const mobileMenuVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    y: -8,
+  },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: MENU_TRANSITION,
+  },
+  exit: {
+    opacity: 0,
+    y: -8,
+    transition: MENU_TRANSITION,
   },
 };
