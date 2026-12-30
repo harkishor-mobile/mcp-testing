@@ -2,13 +2,18 @@ import type { ToolCategory } from "@/types/portfolio";
 
 export const TOOL_CATEGORIES: readonly ToolCategory[] = [
   {
-    id: "tools-category-1",
-    name: "[TOOL_CATEGORY_1]",
-    tools: ["[TOOL_NAME_1]", "[TOOL_NAME_2]"],
+    id: "tools-environment",
+    name: "Development Environment",
+    tools: ["Visual Studio Code", "Android Studio", "Xcode", "Postman"],
   },
   {
-    id: "tools-category-2",
-    name: "[TOOL_CATEGORY_2]",
-    tools: ["[TOOL_NAME_3]", "[TOOL_NAME_4]"],
+    id: "tools-vcs-collaboration",
+    name: "Version Control & Collaboration",
+    tools: ["Git", "GitHub", "Jira", "Slack"],
+  },
+  {
+    id: "tools-design-deployment",
+    name: "Design & Deployment",
+    tools: ["Figma", "Vercel", "Firebase", "Docker"],
   },
 ];

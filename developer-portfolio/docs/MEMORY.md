@@ -14,7 +14,7 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 | **Purpose** | Modern, clean, responsive, accessible professional developer portfolio with light/dark theme support and smooth animations. |
 | **Current Phase** | Phase C complete (`DP-001`–`DP-012` **Done**); ready for Phase D – `DP-013` (`MCPTE-23`) |
 | **Website Implementation** | **In Progress — Phases A, B & C complete (`12/18` tasks Done)** |
-| **Personal Content** | Not yet provided (placeholders only — no invented details) |
+| **Personal Content** | Fictional UI-testing demo data populated (**Alex Morgan** — `src/data/*.ts`) |
 
 ---
 
@@ -159,3 +159,5 @@ These decisions remain open and should be confirmed with the user before or duri
 | `2026-12-30` | Completed `DP-006`–`DP-008` (`MCPTE-16`–`MCPTE-18`): built `Navbar`, `MobileMenu`, `Footer`, `SocialIcons`, `HeroSection`, `AboutSection`, and `ExperienceSection`; verified `typecheck`/`lint`/`build`, posted & verified comments, and moved all 3 to `Done`. |
 | `2026-12-30` | Pushed `DP-006`–`DP-008` to `origin/development` (`0564bfc`). |
 | `2026-12-30` | Completed `DP-009`–`DP-012` (`MCPTE-19`–`MCPTE-22`): built `SkillsSection`, `ToolsSection`, `ProjectsSection`, `AchievementsSection`, `ContactSection`, `CopyEmailButton`, and `ContactForm` (all 9 sections now composed); verified `typecheck`/`lint`/`build`, posted & verified comments, and moved all 4 to `Done`. |
+| `2026-12-30` | Pushed `DP-009`–`DP-012` to `origin/development` (`6a93b39`). |
+| `2026-12-30` | Populated fictional UI-testing demo data (`Alex Morgan`) across `src/data/*.ts`, synced metadata in `layout.tsx`, and added `images.unsplash.com` / `images.openai.com` to `next.config.ts` `remotePatterns`. |

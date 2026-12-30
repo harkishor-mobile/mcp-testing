@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
+import { PROFILE_DATA } from "@/data/profile";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -17,18 +18,20 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const SITE_TITLE = `${PROFILE_DATA.name} — ${PROFILE_DATA.role}`;
+
 export const metadata: Metadata = {
-  title: "[DEVELOPER_NAME] — [ROLE_TITLE]",
-  description: "[HERO_SUMMARY]",
+  title: SITE_TITLE,
+  description: PROFILE_DATA.heroSummary,
   openGraph: {
-    title: "[DEVELOPER_NAME] — [ROLE_TITLE]",
-    description: "[HERO_SUMMARY]",
+    title: SITE_TITLE,
+    description: PROFILE_DATA.heroSummary,
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "[DEVELOPER_NAME] — [ROLE_TITLE]",
-    description: "[HERO_SUMMARY]",
+    title: SITE_TITLE,
+    description: PROFILE_DATA.heroSummary,
   },
 };
 
