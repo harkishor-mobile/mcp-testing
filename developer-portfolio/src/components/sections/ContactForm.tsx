@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, Info, Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -46,6 +46,9 @@ export function ContactForm() {
   });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<FormStatus>({ state: "idle" });
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
 
   const updateField = (field: keyof ContactFormValues, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -71,13 +74,20 @@ export function ContactForm() {
         state: "error",
         message: "Please fix the highlighted fields before submitting.",
       });
+      if (nextErrors.name) {
+        nameRef.current?.focus();
+      } else if (nextErrors.email) {
+        emailRef.current?.focus();
+      } else if (nextErrors.message) {
+        messageRef.current?.focus();
+      }
       return;
     }
 
     setStatus({
       state: "error",
       message:
-        "Validation passed, but no email delivery backend is configured yet. Please use direct contact details once populated.",
+        "Validation passed, but no email delivery backend is configured yet. Please use the direct contact details listed beside this form.",
     });
   };
 
@@ -93,6 +103,7 @@ export function ContactForm() {
               Name <span className="text-error">*</span>
             </label>
             <input
+              ref={nameRef}
               id="contact-name"
               name="name"
               type="text"
@@ -127,6 +138,7 @@ export function ContactForm() {
               Email <span className="text-error">*</span>
             </label>
             <input
+              ref={emailRef}
               id="contact-email"
               name="email"
               type="email"
@@ -182,6 +194,7 @@ export function ContactForm() {
             Message <span className="text-error">*</span>
           </label>
           <textarea
+            ref={messageRef}
             id="contact-message"
             name="message"
             rows={5}

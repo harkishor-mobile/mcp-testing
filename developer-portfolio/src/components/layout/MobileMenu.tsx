@@ -16,6 +16,7 @@ export interface MobileMenuProps {
 export function MobileMenu({ items, activeHref }: MobileMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = "mobile-navigation-menu";
 
   useEffect(() => {
@@ -24,10 +25,11 @@ export function MobileMenu({ items, activeHref }: MobileMenuProps) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     };
 
-    const handlePointerDown = (event: MouseEvent) => {
+    const handlePointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (
         containerRef.current &&
@@ -39,17 +41,18 @@ export function MobileMenu({ items, activeHref }: MobileMenuProps) {
     };
 
     document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown);
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
     };
   }, [open]);
 
   return (
     <div ref={containerRef} className="relative md:hidden">
       <Button
+        ref={triggerRef}
         variant="ghost"
         size="icon"
         onClick={() => setOpen((prev) => !prev)}

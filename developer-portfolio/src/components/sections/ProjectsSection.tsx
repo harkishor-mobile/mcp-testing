@@ -1,10 +1,10 @@
 import { Code2, ExternalLink, FolderKanban } from "lucide-react";
-import Image from "next/image";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
 import { Reveal } from "@/components/ui/Reveal";
+import { SafeImage } from "@/components/ui/SafeImage";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { PROJECT_ITEMS } from "@/data/projects";
 import { isPlaceholderValue } from "@/lib/utils";
@@ -44,16 +44,27 @@ export function ProjectsSection() {
                 >
                   <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border-default bg-subtle">
                     {hasImage && project.imagePath ? (
-                      <Image
+                      <SafeImage
                         src={project.imagePath}
                         alt={project.title}
                         fill
                         sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="object-cover"
+                        fallback={
+                          <div
+                            className="flex h-full w-full flex-col items-center justify-center gap-2 text-ink-secondary"
+                            aria-label={`${project.title} preview unavailable`}
+                          >
+                            <FolderKanban className="size-6" aria-hidden="true" />
+                            <span className="font-mono text-xs">
+                              {project.title}
+                            </span>
+                          </div>
+                        }
                       />
                     ) : (
                       <div
-                        className="flex h-full w-full flex-col items-center justify-center gap-2 text-ink-muted"
+                        className="flex h-full w-full flex-col items-center justify-center gap-2 text-ink-secondary"
                         aria-label="Project preview placeholder"
                       >
                         <FolderKanban className="size-6" aria-hidden="true" />

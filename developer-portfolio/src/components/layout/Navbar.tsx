@@ -13,8 +13,18 @@ export function Navbar() {
   const [activeHref, setActiveHref] = useState<string>("#home");
 
   useEffect(() => {
+    const lastHref = NAV_ITEMS[NAV_ITEMS.length - 1]?.href;
     const handleScroll = () => {
       setScrolled(window.scrollY > 12);
+      if (window.scrollY < 48) {
+        setActiveHref("#home");
+      } else if (
+        lastHref &&
+        window.innerHeight + window.scrollY >=
+          document.documentElement.scrollHeight - 16
+      ) {
+        setActiveHref(lastHref);
+      }
     };
     handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
