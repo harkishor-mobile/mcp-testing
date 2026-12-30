@@ -12,8 +12,8 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 | --- | --- |
 | **Project Name** | Developer Portfolio |
 | **Purpose** | Modern, clean, responsive, accessible professional developer portfolio with light/dark theme support and smooth animations. |
-| **Current Phase** | Phase A – `DP-002` (`MCPTE-12`) **Done**; ready for `DP-003` (`MCPTE-13`) |
-| **Website Implementation** | **Started — `DP-001`, `DP-002` complete (`2/18` tasks Done)** |
+| **Current Phase** | Phase A complete (`DP-001`–`DP-003` **Done**); ready for Phase B – `DP-004` (`MCPTE-14`) |
+| **Website Implementation** | **Started — Phase A complete (`3/18` tasks Done)** |
 | **Personal Content** | Not yet provided (placeholders only — no invented details) |
 
 ---
@@ -38,7 +38,7 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 - **Styling:** Tailwind CSS `4.3.5` + `@tailwindcss/postcss` `4.3.5` (class-based `@custom-variant dark` configured in `src/app/globals.css`)
 - **Animations:** Framer Motion `15.0.4` *(installed; `<MotionConfig reducedMotion="user">` & presets planned for `DP-003` / `DP-013`)*
 - **Icons:** Lucide React (`lucide-react` `1.97.0`) *(installed)*
-- **Typography:** `Inter` + `JetBrains Mono` via `next/font/google` *(planned for `DP-003` / `DP-004`)*
+- **Typography:** `Inter` (`--font-inter`) + `JetBrains Mono` (`--font-jetbrains-mono`) via `next/font/google` *(configured in `src/app/layout.tsx` and `src/app/globals.css`)*
 - **Theme Management:** Light/dark toggle with system preference detection & `localStorage` persistence *(planned for `DP-005`)*
 
 ---
@@ -80,7 +80,7 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 | **Plane Project ID** | `58b733f6-bf81-4ec7-8f85-3c26d3bb5f84` |
 | **Available States** | `Backlog`, `Todo`, `In Progress`, `Done`, `Cancelled` |
 | **Existing Integration Verification Item** | `MCPTE-8` — no longer accessible/present in Plane as of Phase 2 |
-| **Portfolio Implementation Tasks** | `MCPTE-11`–`MCPTE-28` (`DP-001`–`DP-018`): `MCPTE-11`, `MCPTE-12` are **`Done`**; `MCPTE-13`–`MCPTE-28` are **`Backlog`** |
+| **Portfolio Implementation Tasks** | `MCPTE-11`–`MCPTE-28` (`DP-001`–`DP-018`): `MCPTE-11`–`MCPTE-13` are **`Done`**; `MCPTE-14`–`MCPTE-28` are **`Backlog`** |
 
 > **Completion Policy (from `RULES.md`):** Before coding, verify the Plane task and move it to `In Progress` (re-fetch to confirm). Before marking `Done`, verify implementation, required checks (`tsc`, `lint`, `build`, theme/responsive checks), and a created completion comment (re-fetch comments to confirm), then update `Done` (re-fetch to confirm) and sync `TASKS.md` and `MEMORY.md`. Screenshots are **optional** and never required or blocking.
 
@@ -88,15 +88,16 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 
 ## 7. Implementation Progress
 
-- **Overall Status:** **In Progress (`2/18` Done)** — `DP-001` (`MCPTE-11`) and `DP-002` (`MCPTE-12`) completed and verified in Plane.
-- **Next Approved Milestone:** Start `DP-003` (`MCPTE-13`) — establish reusable `src/` folder structure, types, placeholder data modules, fonts, and base application layout.
+- **Overall Status:** **In Progress (`3/18` Done)** — Phase A (`DP-001`–`DP-003`) completed and verified in Plane.
+- **Next Approved Milestone:** Start Phase B – `DP-004` (`MCPTE-14`) — implement design tokens, typography/color tokens, and reusable UI primitives (`Container`, `SectionHeading`, `Button`, `Card`, `Badge`, `Reveal`).
 
 ### Completed Features
 - [x] `DP-001` (`MCPTE-11`): Initialized Next.js `16.5.3` (Turbopack, App Router) + React `19.3.1` + TypeScript `6.0.3` (`strict: true`, `noUncheckedIndexedAccess: true`) + ESLint `9.39.5` inside `Learning/developer-portfolio/`. Created `package.json`, `package-lock.json`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `.gitignore`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css`, plus auto-generated `AGENTS.md`. Verified `typecheck`, `lint`, `build`, and `dev` server (`http://localhost:3000`). Evidence in Plane: screenshot `Screenshot 2026-12-30 at 4.49.47 PM.png` (`e0e878dd-26a8-4bf5-b70f-136c7af9ca5d`, 67,816 bytes) and completion comment (`9c8627a2-ee8c-431f-9152-434b19ffd793`). Completed `2026-12-30T11:21:17Z`.
 - [x] `DP-002` (`MCPTE-12`): Configured Tailwind CSS `4.3.5` (`@tailwindcss/postcss` `4.3.5`, `postcss.config.mjs`, `@import "tailwindcss"`, `@custom-variant dark`), installed `framer-motion` `15.0.4` and `lucide-react` `1.97.0` (0 vulnerabilities), and updated `src/app/page.tsx` to use Tailwind utility classes. Verified `typecheck`, `lint`, `build`, and compiled CSS output. Completion comment (`bd99b0e6-b8e2-4a20-b0f0-9fadc38e0e06`). Completed `2026-12-30T11:37:09Z`.
+- [x] `DP-003` (`MCPTE-13`): Established `public/`, `src/components/{layout,sections,ui}/`, strict `src/types/portfolio.ts` (zero `any`), `src/lib/{utils,motion}.ts`, 7 placeholder-only `src/data/*.ts` modules, `Inter` & `JetBrains Mono` fonts via `next/font/google` in `src/app/layout.tsx` with placeholder Open Graph/Twitter metadata and skip-to-main-content link (`#main-content`), mapped `--font-sans`/`--font-mono` in `src/app/globals.css`, and verified `typecheck`, `lint`, `build` (463ms). Completion comment (`8b48f494-60ca-468b-9c26-68f1efcbb039`). Completed `2026-12-30T11:42:09Z`.
 
 ### Pending Features
-- [ ] `DP-003` (`MCPTE-13`): Establish reusable folder structure and base application layout
+- [ ] `DP-004` (`MCPTE-14`): Implement design tokens, typography, colors and reusable UI components
 - [ ] Theme system (Light & Dark CSS tokens, `ThemeProvider`, `ThemeToggle`, system preference + persistence)
 - [ ] Shared UI primitives (`Container`, `SectionHeading`, `Button`, `Card`, `Badge`, `Reveal`)
 - [ ] Responsive Navigation (`Navbar` + accessible `MobileMenu`)
@@ -148,3 +149,5 @@ These decisions remain open and should be confirmed with the user before or duri
 | `2026-12-30` | Updated Plane completion workflow across docs: `In Progress` verified before start; verified implementation + verified completion comment required before `Done`; `Done` verified after update; `TASKS.md` & `MEMORY.md` kept in sync; screenshots and attachments are optional and never block completion. |
 | `2026-12-30` | Pushed `DP-001` & updated workflow docs to `origin/development` (`4fd29c6`). |
 | `2026-12-30` | Completed `DP-002` (`MCPTE-12`): configured Tailwind CSS `4.3.5` + `@tailwindcss/postcss` `4.3.5`, installed `framer-motion` `15.0.4` & `lucide-react` `1.97.0`, verified `typecheck`/`lint`/`build`, posted comment (`bd99b0e6-b8e2-4a20-b0f0-9fadc38e0e06`), and moved `MCPTE-12` to `Done`. |
+| `2026-12-30` | Pushed `DP-002` to `origin/development` (`15c2f4b`). |
+| `2026-12-30` | Completed `DP-003` (`MCPTE-13`): created reusable `src/` architecture, strict types, `lib/{utils,motion}.ts`, 7 placeholder data modules, Google fonts + skip link in `layout.tsx`, verified `typecheck`/`lint`/`build`, posted comment (`8b48f494-60ca-468b-9c26-68f1efcbb039`), and moved `MCPTE-13` to `Done`. |
