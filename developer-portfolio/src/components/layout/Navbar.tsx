@@ -1,12 +1,22 @@
 "use client";
 
+import { motion } from "framer-motion";
+import { ArrowUpRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { MobileMenu } from "@/components/layout/MobileMenu";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { Container } from "@/components/ui/Container";
+import { buttonClasses } from "@/components/ui/Button";
 import { NAV_ITEMS } from "@/data/navigation";
 import { PROFILE_DATA } from "@/data/profile";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+
+const INITIALS = PROFILE_DATA.name
+  .split(/\s+/)
+  .filter(Boolean)
+  .slice(0, 2)
+  .map((part) => part[0]?.toUpperCase() ?? "")
+  .join("");
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -15,7 +25,7 @@ export function Navbar() {
   useEffect(() => {
     const lastHref = NAV_ITEMS[NAV_ITEMS.length - 1]?.href;
     const handleScroll = () => {
-      setScrolled(window.scrollY > 12);
+      setScrolled(window.scrollY > 24);
       if (window.scrollY < 48) {
         setActiveHref("#home");
       } else if (
@@ -63,25 +73,30 @@ export function Navbar() {
   }, []);
 
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-40 h-16 w-full border-b transition-colors duration-200",
-        scrolled
-          ? "border-border-default bg-surface/85 backdrop-blur-md"
-          : "border-transparent bg-canvas/80 backdrop-blur-sm",
-      )}
-    >
-      <Container className="flex h-full items-center justify-between gap-4">
+    <header className="pointer-events-none sticky top-0 z-40 w-full px-3 pt-3 sm:px-6 sm:pt-4">
+      <div
+        className={cn(
+          "pointer-events-auto mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-2 rounded-full border px-3 transition-[background-color,border-color,box-shadow] duration-300 sm:h-16 sm:px-4",
+          scrolled
+            ? "glass-panel shadow-[0_14px_40px_-20px_rgba(0,0,0,0.45)]"
+            : "border-border-default/70 bg-card/55 backdrop-blur-md",
+        )}
+      >
         <a
           href="#home"
-          className="shrink-0 rounded-md font-mono text-sm font-semibold tracking-tight text-ink transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+          className="group flex shrink-0 items-center gap-2.5 rounded-full pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
         >
-          {PROFILE_DATA.name}
+          <span className="flex size-8 items-center justify-center rounded-full bg-accent font-mono text-xs font-bold text-accent-fg transition-transform duration-200 group-hover:scale-105">
+            {INITIALS || "DP"}
+          </span>
+          <span className="hidden font-display text-sm font-semibold tracking-[-0.02em] text-ink sm:inline">
+            {PROFILE_DATA.name}
+          </span>
         </a>
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-0.5 md:flex lg:gap-1"
+          className="hidden items-center gap-0.5 lg:flex"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeHref === item.href;
@@ -91,23 +106,41 @@ export function Navbar() {
                 href={item.href}
                 aria-current={isActive ? "location" : undefined}
                 className={cn(
-                  "whitespace-nowrap rounded-lg px-2 py-2 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas lg:px-3 lg:text-sm",
+                  "relative whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
                   isActive
-                    ? "bg-accent-subtle text-accent-text"
-                    : "text-ink-secondary hover:bg-subtle hover:text-ink",
+                    ? "text-accent-fg"
+                    : "text-ink-secondary hover:text-ink",
                 )}
               >
-                {item.label}
+                {isActive ? (
+                  <motion.span
+                    layoutId="active-nav-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 -z-10 rounded-full bg-accent"
+                  />
+                ) : null}
+                <span>{item.label}</span>
               </a>
             );
           })}
         </nav>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <ThemeToggle />
+          <a
+            href="#contact"
+            className={buttonClasses(
+              "primary",
+              "sm",
+              "hidden min-h-9 px-4 lg:inline-flex",
+            )}
+          >
+            <span>Let&apos;s Talk</span>
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </a>
           <MobileMenu items={NAV_ITEMS} activeHref={activeHref} />
         </div>
-      </Container>
+      </div>
     </header>
   );
 }

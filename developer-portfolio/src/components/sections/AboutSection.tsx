@@ -1,11 +1,27 @@
-import { User } from "lucide-react";
+import { ArrowUpRight, User } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
+import {
+  AnimatedCounter,
+  ImageReveal,
+  StaggerGroup,
+  StaggerItem,
+} from "@/components/ui/MotionPrimitives";
 import { Reveal } from "@/components/ui/Reveal";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { ACHIEVEMENT_ITEMS } from "@/data/achievements";
 import { PROFILE_DATA } from "@/data/profile";
+import { PROJECT_ITEMS } from "@/data/projects";
+import { SKILL_CATEGORIES } from "@/data/skills";
 import { isPlaceholderValue } from "@/lib/utils";
+
+const STAT_ACCENTS = [
+  "text-accent-text",
+  "text-coral-text",
+  "text-lavender-text",
+  "text-accent-text",
+] as const;
 
 export function AboutSection() {
   const hasProfileImage =
@@ -17,25 +33,45 @@ export function AboutSection() {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
+
+  const totalSkills = SKILL_CATEGORIES.reduce(
+    (sum, category) => sum + category.skills.length,
+    0,
+  );
+  const yearsMatch = PROFILE_DATA.highlights[0]?.value.match(/\d+/);
+  const yearsValue = yearsMatch ? Number.parseInt(yearsMatch[0], 10) : 5;
+
+  const stats = [
+    { label: "Years Experience", value: yearsValue, suffix: "+" },
+    { label: "Projects Built", value: PROJECT_ITEMS.length, suffix: "" },
+    { label: "Core Technologies", value: totalSkills, suffix: "+" },
+    { label: "Recognitions", value: ACHIEVEMENT_ITEMS.length, suffix: "" },
+  ] as const;
+
   const profileFallback = (
     <div
-      className="flex h-full w-full flex-col items-center justify-center gap-3 bg-subtle p-6 text-center text-ink-secondary"
+      className="dot-grid flex h-full w-full flex-col items-center justify-center gap-4 bg-surface p-6 text-center text-ink-secondary"
       aria-label={
         hasProfileImage
           ? `${PROFILE_DATA.name} portrait unavailable`
           : "Profile image placeholder"
       }
     >
-      <span className="flex size-20 items-center justify-center rounded-full border border-border-default bg-card font-mono text-2xl font-semibold text-accent-text">
+      <span className="flex size-24 items-center justify-center rounded-full border border-border-strong bg-card font-display text-3xl font-bold tracking-[-0.03em] text-accent-text">
         {hasProfileImage && initials ? (
           initials
         ) : (
-          <User className="size-8" aria-hidden="true" />
+          <User className="size-9" aria-hidden="true" />
         )}
       </span>
-      <span className="font-mono text-xs">
-        {hasProfileImage ? PROFILE_DATA.name : "[PROFILE_IMAGE_PATH]"}
-      </span>
+      <div className="space-y-1">
+        <p className="font-display text-base font-semibold text-ink">
+          {hasProfileImage ? PROFILE_DATA.name : "[PROFILE_IMAGE_PATH]"}
+        </p>
+        {hasProfileImage ? (
+          <p className="font-mono text-xs text-ink-muted">{PROFILE_DATA.role}</p>
+        ) : null}
+      </div>
     </div>
   );
 
@@ -43,26 +79,47 @@ export function AboutSection() {
     <section
       id="about"
       aria-labelledby="about-heading"
-      className="scroll-mt-20 border-t border-border-default py-16 sm:py-20 lg:py-24"
+      className="relative scroll-mt-24 border-t border-border-default bg-surface/60 py-20 sm:py-24 lg:py-28"
     >
-      <Container className="space-y-10">
-        <Reveal>
-          <SectionHeading
-            id="about-heading"
-            eyebrow="01 / About"
-            title="About Me"
-          />
-        </Reveal>
+      <Container className="space-y-14">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <Reveal>
+            <SectionHeading
+              id="about-heading"
+              eyebrow="01 / About"
+              title="Crafting digital products with"
+              accentWord="precision"
+              tone="coral"
+            />
+          </Reveal>
+          <Reveal delay={0.1}>
+            <a
+              href="#experience"
+              className="group inline-flex items-center gap-2 font-mono text-xs font-medium tracking-[0.06em] text-ink-secondary uppercase transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            >
+              <span>See Career Timeline</span>
+              <ArrowUpRight
+                className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
+            </a>
+          </Reveal>
+        </div>
 
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          <Reveal className="lg:col-span-4">
-            <div className="relative aspect-square w-full max-w-xs overflow-hidden rounded-2xl border border-border-default bg-card">
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+          {/* Editorial portrait frame */}
+          <ImageReveal className="relative mx-auto w-full max-w-sm lg:col-span-5 lg:max-w-none">
+            <div
+              aria-hidden="true"
+              className="absolute -inset-2 -rotate-2 rounded-[2rem] border border-coral/35 bg-coral-subtle/40"
+            />
+            <div className="relative aspect-square w-full overflow-hidden rounded-[1.85rem] border border-border-strong bg-card">
               {hasProfileImage && PROFILE_DATA.profileImagePath ? (
                 <SafeImage
                   src={PROFILE_DATA.profileImagePath}
                   alt={PROFILE_DATA.name}
                   fill
-                  sizes="(max-width: 1024px) 320px, 340px"
+                  sizes="(max-width: 1024px) 380px, 460px"
                   className="object-cover"
                   fallback={profileFallback}
                 />
@@ -70,36 +127,59 @@ export function AboutSection() {
                 profileFallback
               )}
             </div>
-          </Reveal>
+          </ImageReveal>
 
-          <div className="space-y-8 lg:col-span-8">
-            <Reveal delay={0.05}>
-              <div className="space-y-4">
-                {PROFILE_DATA.aboutParagraphs.map((paragraph) => (
-                  <p
-                    key={paragraph}
-                    className="max-w-prose text-[0.9375rem] leading-[1.65] text-ink-secondary sm:text-base"
-                  >
-                    {paragraph}
-                  </p>
-                ))}
-              </div>
+          {/* Editorial copy & animated counters */}
+          <div className="space-y-8 lg:col-span-7">
+            <Reveal delay={0.08} className="space-y-5">
+              {PROFILE_DATA.aboutParagraphs.map((paragraph, index) => (
+                <p
+                  key={paragraph}
+                  className={
+                    index === 0
+                      ? "font-display text-xl leading-[1.45] font-medium tracking-[-0.02em] text-ink sm:text-[1.5rem]"
+                      : "max-w-prose text-[0.96875rem] leading-[1.75] text-ink-secondary sm:text-base"
+                  }
+                >
+                  {paragraph}
+                </p>
+              ))}
             </Reveal>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {PROFILE_DATA.highlights.map((item, index) => (
-                <Reveal key={item.label} delay={0.07 * (index + 1)}>
-                  <Card className="h-full p-5">
-                    <p className="font-mono text-xs font-medium tracking-[0.06em] text-ink-muted uppercase">
-                      {item.label}
-                    </p>
-                    <p className="mt-1.5 text-base font-semibold text-ink">
-                      {item.value}
-                    </p>
+            <StaggerGroup className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+              {stats.map((stat, index) => (
+                <StaggerItem key={stat.label}>
+                  <Card
+                    interactive
+                    className="flex h-full flex-col justify-between rounded-2xl p-4 sm:p-5"
+                  >
+                    <AnimatedCounter
+                      value={stat.value}
+                      suffix={stat.suffix}
+                      className={`font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl ${STAT_ACCENTS[index] ?? "text-accent-text"}`}
+                    />
+                    <span className="mt-2 font-mono text-[0.6875rem] leading-tight text-ink-muted uppercase">
+                      {stat.label}
+                    </span>
                   </Card>
-                </Reveal>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGroup>
+
+            <StaggerGroup className="grid gap-3 sm:grid-cols-2">
+              {PROFILE_DATA.highlights.map((item) => (
+                <StaggerItem key={item.label}>
+                  <div className="flex items-start justify-between gap-4 rounded-2xl border border-border-default bg-card/75 px-5 py-4 transition-colors duration-200 hover:border-border-strong">
+                    <span className="font-mono text-[0.6875rem] font-medium tracking-[0.08em] text-ink-muted uppercase">
+                      {item.label}
+                    </span>
+                    <span className="text-right text-sm font-semibold text-ink">
+                      {item.value}
+                    </span>
+                  </div>
+                </StaggerItem>
+              ))}
+            </StaggerGroup>
           </div>
         </div>
       </Container>

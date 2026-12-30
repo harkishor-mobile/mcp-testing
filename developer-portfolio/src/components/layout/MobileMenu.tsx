@@ -1,9 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { mobileMenuVariants } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "@/types/portfolio";
@@ -50,7 +50,7 @@ export function MobileMenu({ items, activeHref }: MobileMenuProps) {
   }, [open]);
 
   return (
-    <div ref={containerRef} className="relative md:hidden">
+    <div ref={containerRef} className="relative lg:hidden">
       <Button
         ref={triggerRef}
         variant="ghost"
@@ -59,7 +59,7 @@ export function MobileMenu({ items, activeHref }: MobileMenuProps) {
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-        className="size-11"
+        className="size-10 border border-border-default bg-card/60"
       >
         {open ? (
           <X className="size-5" aria-hidden="true" />
@@ -77,7 +77,7 @@ export function MobileMenu({ items, activeHref }: MobileMenuProps) {
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="absolute right-0 mt-2 w-60 rounded-xl border border-border-default bg-surface p-2 shadow-lg dark:shadow-none"
+            className="glass-panel absolute right-0 mt-3 w-64 rounded-3xl border p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]"
           >
             <ul className="space-y-1">
               {items.map((item) => {
@@ -89,18 +89,34 @@ export function MobileMenu({ items, activeHref }: MobileMenuProps) {
                       onClick={() => setOpen(false)}
                       aria-current={isActive ? "location" : undefined}
                       className={cn(
-                        "flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
+                        "flex min-h-11 items-center justify-between rounded-2xl px-4 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
                         isActive
-                          ? "bg-accent-subtle text-accent-text"
+                          ? "bg-accent font-semibold text-accent-fg"
                           : "text-ink-secondary hover:bg-subtle hover:text-ink",
                       )}
                     >
-                      {item.label}
+                      <span>{item.label}</span>
+                      {isActive ? (
+                        <span
+                          className="size-1.5 rounded-full bg-accent-fg"
+                          aria-hidden="true"
+                        />
+                      ) : null}
                     </a>
                   </li>
                 );
               })}
             </ul>
+            <div className="mt-2 border-t border-border-default pt-2.5">
+              <a
+                href="#contact"
+                onClick={() => setOpen(false)}
+                className={buttonClasses("primary", "sm", "w-full min-h-11")}
+              >
+                <span>Let&apos;s Talk</span>
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </a>
+            </div>
           </motion.nav>
         ) : null}
       </AnimatePresence>

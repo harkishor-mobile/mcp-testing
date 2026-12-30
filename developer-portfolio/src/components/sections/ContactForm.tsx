@@ -1,9 +1,11 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, Info, Send } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ContactFormValues, FormStatus } from "@/types/portfolio";
 
@@ -35,7 +37,7 @@ function validateValues(values: ContactFormValues): FieldErrors {
 }
 
 const INPUT_BASE =
-  "min-h-11 w-full rounded-lg border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card";
+  "min-h-12 w-full rounded-2xl border bg-surface px-4 py-3 text-sm text-ink placeholder:text-ink-muted transition-[border-color,background-color,box-shadow] duration-200 focus-visible:border-accent-text focus-visible:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card";
 
 export function ContactForm() {
   const [values, setValues] = useState<ContactFormValues>({
@@ -92,13 +94,17 @@ export function ContactForm() {
   };
 
   return (
-    <Card className="p-6 sm:p-8">
+    <Card className="relative overflow-hidden p-6 sm:p-8 lg:p-10">
+      <div
+        aria-hidden="true"
+        className="gradient-hairline absolute inset-x-0 top-0 h-[3px]"
+      />
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <div className="grid gap-5 sm:grid-cols-2">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label
               htmlFor="contact-name"
-              className="block text-sm font-medium text-ink"
+              className="block font-mono text-xs font-medium text-ink-secondary uppercase"
             >
               Name <span className="text-error">*</span>
             </label>
@@ -130,10 +136,10 @@ export function ContactForm() {
             ) : null}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label
               htmlFor="contact-email"
-              className="block text-sm font-medium text-ink"
+              className="block font-mono text-xs font-medium text-ink-secondary uppercase"
             >
               Email <span className="text-error">*</span>
             </label>
@@ -168,10 +174,10 @@ export function ContactForm() {
           </div>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <label
             htmlFor="contact-subject"
-            className="block text-sm font-medium text-ink"
+            className="block font-mono text-xs font-medium text-ink-secondary uppercase"
           >
             Subject <span className="text-ink-muted">(optional)</span>
           </label>
@@ -186,10 +192,10 @@ export function ContactForm() {
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <label
             htmlFor="contact-message"
-            className="block text-sm font-medium text-ink"
+            className="block font-mono text-xs font-medium text-ink-secondary uppercase"
           >
             Message <span className="text-error">*</span>
           </label>
@@ -205,7 +211,7 @@ export function ContactForm() {
             aria-describedby={
               errors.message ? "contact-message-error" : undefined
             }
-            placeholder="Share a brief note about your message..."
+            placeholder="Share a brief note about your project or idea..."
             className={cn(
               INPUT_BASE,
               "resize-y",
@@ -223,29 +229,53 @@ export function ContactForm() {
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="inline-flex items-start gap-2 text-xs text-ink-muted">
             <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span>Form validation active; email backend pending setup.</span>
           </p>
-          <Button type="submit" variant="primary" className="w-full sm:w-auto">
-            <Send className="size-4" aria-hidden="true" />
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            className="w-full sm:w-auto"
+          >
             <span>Send Message</span>
+            <Send className="size-4" aria-hidden="true" />
           </Button>
         </div>
 
         <div aria-live="polite" aria-atomic="true">
-          {status.state === "error" ? (
-            <p className="flex items-start gap-2 rounded-lg border border-error/30 bg-subtle p-3 text-sm text-error">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>{status.message}</span>
-            </p>
-          ) : null}
-          {status.state === "success" ? (
-            <p className="rounded-lg border border-success/30 bg-subtle p-3 text-sm text-success">
-              {status.message}
-            </p>
-          ) : null}
+          <AnimatePresence mode="wait">
+            {status.state === "error" ? (
+              <motion.p
+                key="error"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.22, ease: MOTION_EASE }}
+                className="flex items-start gap-2.5 rounded-2xl border border-error/30 bg-coral-subtle p-4 text-sm font-medium text-error"
+              >
+                <AlertCircle
+                  className="mt-0.5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{status.message}</span>
+              </motion.p>
+            ) : null}
+            {status.state === "success" ? (
+              <motion.p
+                key="success"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.22, ease: MOTION_EASE }}
+                className="rounded-2xl border border-success/30 bg-accent-subtle p-4 text-sm font-medium text-success"
+              >
+                {status.message}
+              </motion.p>
+            ) : null}
+          </AnimatePresence>
         </div>
       </form>
     </Card>

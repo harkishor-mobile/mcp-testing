@@ -13,64 +13,75 @@ export function ContactSection() {
     <section
       id="contact"
       aria-labelledby="contact-heading"
-      className="scroll-mt-20 border-t border-border-default py-16 sm:py-20 lg:py-24"
+      className="relative scroll-mt-24 overflow-hidden border-t border-border-default bg-surface/60 py-20 sm:py-24 lg:py-28"
     >
-      <Container className="space-y-10">
-        <Reveal>
-          <SectionHeading
-            id="contact-heading"
-            eyebrow="07 / Contact"
-            title="Get In Touch"
-            description={PROFILE_DATA.contactCtaText}
-          />
-        </Reveal>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-32 left-[-8%] -z-10 size-[380px] rounded-full blur-[120px]"
+        style={{ backgroundColor: "var(--mesh-mint)" }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 right-[-8%] -z-10 size-[360px] rounded-full blur-[120px]"
+        style={{ backgroundColor: "var(--mesh-coral)" }}
+      />
 
-        <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-          <Reveal className="lg:col-span-5">
-            <Card className="space-y-6">
-              <div className="space-y-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-default bg-subtle text-accent-text">
-                      <Mail className="size-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs text-ink-muted uppercase">
-                        Email
-                      </p>
-                      <p className="break-all text-sm font-medium text-ink">
-                        {PROFILE_DATA.email}
-                      </p>
-                    </div>
-                  </div>
-                  <CopyEmailButton email={PROFILE_DATA.email} />
-                </div>
+      <Container className="space-y-12">
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
+          <div className="space-y-8 lg:col-span-5">
+            <Reveal>
+              <SectionHeading
+                id="contact-heading"
+                eyebrow="07 / Contact"
+                title="Let's build something"
+                accentWord="remarkable"
+                description={PROFILE_DATA.contactCtaText}
+                tone="coral"
+              />
+            </Reveal>
 
-                <div className="flex items-start gap-3 border-t border-border-default pt-4">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-default bg-subtle text-accent-text">
-                    <MapPin className="size-4" aria-hidden="true" />
+            <Reveal delay={0.08} className="space-y-3">
+              <Card className="flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3.5">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-accent-text/20 bg-accent-subtle text-accent-text">
+                    <Mail className="size-4" aria-hidden="true" />
                   </span>
-                  <div>
-                    <p className="font-mono text-xs text-ink-muted uppercase">
-                      Location
+                  <div className="min-w-0">
+                    <p className="font-mono text-[0.6875rem] text-ink-muted uppercase">
+                      Email
                     </p>
-                    <p className="text-sm font-medium text-ink">
-                      {PROFILE_DATA.location}
+                    <p className="break-all text-sm font-semibold text-ink">
+                      {PROFILE_DATA.email}
                     </p>
                   </div>
                 </div>
-              </div>
+                <CopyEmailButton email={PROFILE_DATA.email} />
+              </Card>
 
-              <div className="space-y-3 border-t border-border-default pt-4">
-                <p className="font-mono text-xs text-ink-muted uppercase">
+              <Card className="flex items-start gap-3.5 rounded-2xl p-5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-coral-text/20 bg-coral-subtle text-coral-text">
+                  <MapPin className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-mono text-[0.6875rem] text-ink-muted uppercase">
+                    Location
+                  </p>
+                  <p className="text-sm font-semibold text-ink">
+                    {PROFILE_DATA.location}
+                  </p>
+                </div>
+              </Card>
+
+              <Card className="space-y-3 rounded-2xl p-5">
+                <p className="font-mono text-[0.6875rem] text-ink-muted uppercase">
                   Connect
                 </p>
                 <SocialLinksRow links={PROFILE_DATA.socials} />
-              </div>
-            </Card>
-          </Reveal>
+              </Card>
+            </Reveal>
+          </div>
 
-          <Reveal delay={0.07} className="lg:col-span-7">
+          <Reveal delay={0.12} className="lg:col-span-7">
             <ContactForm />
           </Reveal>
         </div>

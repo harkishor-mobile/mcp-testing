@@ -39,7 +39,7 @@ export interface SocialLinksRowProps {
 
 export function SocialLinksRow({ links, className }: SocialLinksRowProps) {
   return (
-    <ul className={cn("flex flex-wrap items-center gap-2", className)}>
+    <ul className={cn("flex flex-wrap items-center gap-2.5", className)}>
       {links.map((link) => {
         const isPlaceholder = isPlaceholderValue(link.href);
         const label = link.label || PLATFORM_LABELS[link.platform];
@@ -68,7 +68,7 @@ export function SocialLinksRow({ links, className }: SocialLinksRowProps) {
                 className={buttonClasses(
                   "ghost",
                   "icon",
-                  "border border-border-default",
+                  "border border-border-default bg-card/70 hover:-translate-y-0.5 hover:border-accent-text hover:text-accent-text",
                 )}
               >
                 <SocialIcon platform={link.platform} className="size-4" />

@@ -25,14 +25,17 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      className={className}
+      className={
+        className ??
+        "size-10 border border-border-default bg-card/60 hover:border-accent-text hover:text-accent-text"
+      }
     >
       {theme === null ? (
-        <span className="size-5" aria-hidden="true" />
+        <span className="size-4" aria-hidden="true" />
       ) : isDark ? (
-        <Sun className="size-5" aria-hidden="true" />
+        <Sun className="size-4" aria-hidden="true" />
       ) : (
-        <Moon className="size-5" aria-hidden="true" />
+        <Moon className="size-4" aria-hidden="true" />
       )}
     </Button>
   );
