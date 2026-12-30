@@ -26,7 +26,7 @@ export function ExperienceSection() {
           {EXPERIENCE_ITEMS.map((item, index) => (
             <li key={item.id} className="relative">
               <span
-                className="absolute top-6 -left-[31px] flex size-3.5 items-center justify-center rounded-full border-2 border-accent bg-canvas sm:-left-[39px]"
+                className="absolute top-6 -left-[31px] flex size-3.5 items-center justify-center rounded-full border-2 border-violet bg-canvas sm:-left-[39px]"
                 aria-hidden="true"
               />
               <Reveal delay={index * 0.06}>

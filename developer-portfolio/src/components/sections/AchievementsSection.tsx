@@ -31,7 +31,7 @@ export function AchievementsSection() {
               <Reveal key={item.id} delay={index * 0.06} className="h-full">
                 <Card interactive className="flex h-full flex-col gap-4">
                   <div className="flex items-start justify-between gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border-default bg-accent-subtle text-accent-text">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border-default bg-violet-subtle text-violet-text">
                       <Award className="size-5" aria-hidden="true" />
                     </span>
                     <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-muted">

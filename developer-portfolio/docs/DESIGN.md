@@ -40,7 +40,7 @@ Loaded via `next/font/google` with zero Cumulative Layout Shift (CLS).
 
 ---
 
-## 3. Color System (Light & Dark Themes)
+## 3. Color System (Midnight Navy, Electric Blue & Violet)
 
 All colors are exposed as CSS custom properties (`:root` for Light, `.dark` for Dark) and consumed through Tailwind semantic utilities.
 
@@ -48,18 +48,23 @@ All colors are exposed as CSS custom properties (`:root` for Light, `.dark` for 
 
 | Token | Hex | Role |
 | --- | --- | --- |
-| `--bg-primary` | `#FAFAFA` | Page canvas |
+| `--bg-primary` | `#F8FAFC` | Cool slate-white page canvas |
 | `--bg-surface` | `#FFFFFF` | Cards, navbar backdrop (with opacity), inputs |
-| `--bg-subtle` | `#F4F4F5` | Secondary buttons, badges, subtle wells |
-| `--border-default` | `#E4E4E7` | Card borders, dividers, input borders |
-| `--border-strong` | `#D4D4D8` | Hover borders, active outlines |
-| `--text-primary` | `#09090B` | Headings, high-emphasis text |
-| `--text-secondary` | `#52525B` | Body prose, descriptions |
-| `--text-muted` | `#71717A` | Dates & captions on `#FAFAFA`/`#FFFFFF` (`≥ 4.6:1`); use `--text-secondary` (`#52525B`) for text on `--bg-subtle` |
-| `--accent` | `#2563EB` | Primary CTAs, active nav states, key links |
-| `--accent-hover` | `#1D4ED8` | Primary button/link hover |
-| `--accent-subtle` | `#EFF6FF` | Highlighted badge backgrounds, soft tints |
+| `--bg-card` | `#FFFFFF` | Card surface |
+| `--bg-subtle` | `#F1F5F9` | Secondary buttons, badges, subtle wells |
+| `--border-default` | `#E2E8F0` | Card borders, dividers, input borders |
+| `--border-strong` | `#CBD5E1` | Hover borders, active outlines |
+| `--text-primary` | `#0F172A` | Midnight Navy headings & high-emphasis text (`17.06:1` on canvas) |
+| `--text-secondary` | `#475569` | Body prose & badge text (`6.92:1` on subtle, `7.58:1` on card) |
+| `--text-muted` | `#64748B` | Dates & captions on `#F8FAFC`/`#FFFFFF` (`4.55–4.76:1`); use `--text-secondary` on `--bg-subtle` |
+| `--accent` | `#1D4ED8` | Electric Blue primary CTAs (`6.70:1` with white text) |
+| `--accent-hover` | `#1E40AF` | Primary button/link hover |
+| `--accent-text` | `#1D4ED8` | Electric Blue links/eyebrows (`6.16:1` on `--accent-subtle`) |
+| `--accent-subtle` | `#EFF6FF` | Highlighted Electric Blue badge tints |
 | `--accent-foreground` | `#FFFFFF` | Text/icons on `--accent` buttons |
+| `--accent-secondary` | `#6D28D9` | Restrained Violet secondary accent (timeline indicator) |
+| `--accent-secondary-text` | `#6D28D9` | Violet accent text/icons (`6.48:1` on `--accent-secondary-subtle`) |
+| `--accent-secondary-subtle` | `#F5F3FF` | Soft Violet badge/icon tints |
 | `--success` | `#15803D` | Form success state, availability dot |
 | `--warning` | `#B45309` | Informational warning states |
 | `--error` | `#B91C1C` | Form validation errors |
@@ -68,20 +73,23 @@ All colors are exposed as CSS custom properties (`:root` for Light, `.dark` for 
 
 | Token | Hex | Role |
 | --- | --- | --- |
-| `--bg-primary` | `#09090B` | Page canvas |
-| `--bg-surface` | `#111114` | Elevated containers, sticky header backdrop |
-| `--bg-card` | `#18181B` | Cards, interactive tiles, inputs |
-| `--bg-subtle` | `#27272A` | Secondary buttons, neutral badges |
-| `--border-default` | `#27272A` | Card borders, dividers, input borders |
-| `--border-strong` | `#3F3F46` | Hover borders, active outlines |
-| `--text-primary` | `#FAFAFA` | Headings, high-emphasis text |
-| `--text-secondary` | `#D4D4D8` | Body prose, descriptions |
-| `--text-muted` | `#A1A1AA` | Dates, captions, secondary metadata (`6.9:1` on `--bg-card`) |
-| `--accent` | `#2563EB` | Primary button backgrounds (`5.17:1` with white text) and active indicators |
+| `--bg-primary` | `#0B1120` | Deep Midnight Navy page canvas |
+| `--bg-surface` | `#0F172A` | Elevated containers, sticky header backdrop |
+| `--bg-card` | `#151F33` | Midnight Navy cards, interactive tiles, inputs |
+| `--bg-subtle` | `#1E293B` | Secondary buttons, neutral badges |
+| `--border-default` | `#24324B` | Subtle navy borders, dividers, input borders |
+| `--border-strong` | `#334768` | Hover borders, active outlines |
+| `--text-primary` | `#F1F5F9` | Cool white headings & high-emphasis text (`17.19:1` on canvas) |
+| `--text-secondary` | `#CBD5E1` | Body prose (`11.09:1` on card) |
+| `--text-muted` | `#94A3B8` | Dates, captions, secondary metadata (`6.42:1` on card) |
+| `--accent` | `#2563EB` | Electric Blue primary button fills (`5.17:1` with white text) |
 | `--accent-hover` | `#3B82F6` | Primary button hover state |
-| `--accent-text` | `#60A5FA` | Accent links and highlighted text on dark surfaces (`6.97:1` on `--bg-card`) |
-| `--accent-subtle` | `#172554` | Highlighted badge backgrounds, soft tints |
+| `--accent-text` | `#60A5FA` | Electric Blue links & highlights (`6.47:1` on card) |
+| `--accent-subtle` | `#172554` | Deep Electric Blue badge tints (`5.78:1` with `--accent-text`) |
 | `--accent-foreground` | `#FFFFFF` | Text/icons on `--accent` buttons |
+| `--accent-secondary` | `#8B5CF6` | Restrained Violet secondary accent (timeline indicator) |
+| `--accent-secondary-text` | `#A78BFA` | Violet accent text/icons (`6.05:1` on card, `5.60:1` on subtle) |
+| `--accent-secondary-subtle` | `#2E1065` | Deep Violet badge/icon tints |
 | `--success` | `#4ADE80` | Form success state, availability dot |
 | `--warning` | `#FBBF24` | Informational warning states |
 | `--error` | `#F87171` | Form validation errors |

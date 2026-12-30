@@ -4,44 +4,54 @@
 
 :root {
   color-scheme: light;
-  --bg-primary: #fafafa;
+  --bg-primary: #f8fafc;
   --bg-surface: #ffffff;
   --bg-card: #ffffff;
-  --bg-subtle: #f4f4f5;
-  --border-default: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --text-primary: #09090b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-text: #2563eb;
+  --bg-subtle: #f1f5f9;
+  --border-default: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-text: #1d4ed8;
   --accent-subtle: #eff6ff;
   --accent-foreground: #ffffff;
+  --accent-secondary: #6d28d9;
+  --accent-secondary-text: #6d28d9;
+  --accent-secondary-subtle: #f5f3ff;
   --success: #15803d;
   --warning: #b45309;
   --error: #b91c1c;
+  --hero-glow-primary: rgba(29, 78, 216, 0.06);
+  --hero-glow-secondary: rgba(109, 40, 217, 0.05);
 }
 
 .dark {
   color-scheme: dark;
-  --bg-primary: #09090b;
-  --bg-surface: #111114;
-  --bg-card: #18181b;
-  --bg-subtle: #27272a;
-  --border-default: #27272a;
-  --border-strong: #3f3f46;
-  --text-primary: #fafafa;
-  --text-secondary: #d4d4d8;
-  --text-muted: #a1a1aa;
+  --bg-primary: #0b1120;
+  --bg-surface: #0f172a;
+  --bg-card: #151f33;
+  --bg-subtle: #1e293b;
+  --border-default: #24324b;
+  --border-strong: #334768;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
   --accent: #2563eb;
   --accent-hover: #3b82f6;
   --accent-text: #60a5fa;
   --accent-subtle: #172554;
   --accent-foreground: #ffffff;
+  --accent-secondary: #8b5cf6;
+  --accent-secondary-text: #a78bfa;
+  --accent-secondary-subtle: #2e1065;
   --success: #4ade80;
   --warning: #fbbf24;
   --error: #f87171;
+  --hero-glow-primary: rgba(37, 99, 235, 0.14);
+  --hero-glow-secondary: rgba(139, 92, 246, 0.11);
 }
 
 @theme inline {
@@ -64,6 +74,9 @@
   --color-accent-text: var(--accent-text);
   --color-accent-subtle: var(--accent-subtle);
   --color-accent-fg: var(--accent-foreground);
+  --color-violet: var(--accent-secondary);
+  --color-violet-text: var(--accent-secondary-text);
+  --color-violet-subtle: var(--accent-secondary-subtle);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-error: var(--error);
@@ -82,6 +95,10 @@
 
   body {
     background-color: var(--bg-primary);
+    background-image:
+      radial-gradient(ellipse 60% 420px at 18% 0%, var(--hero-glow-primary), transparent 70%),
+      radial-gradient(ellipse 50% 380px at 82% 4%, var(--hero-glow-secondary), transparent 72%);
+    background-repeat: no-repeat;
     color: var(--text-primary);
     line-height: 1.6;
   }

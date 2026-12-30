@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type BadgeVariant = "neutral" | "accent";
+export type BadgeVariant = "neutral" | "accent" | "violet";
 
 export interface BadgeProps {
   children: ReactNode;
@@ -14,6 +14,8 @@ const VARIANT_CLASSES: Record<BadgeVariant, string> = {
     "border border-border-default bg-subtle text-ink-secondary",
   accent:
     "border border-transparent bg-accent-subtle text-accent-text",
+  violet:
+    "border border-transparent bg-violet-subtle text-violet-text",
 };
 
 export function Badge({

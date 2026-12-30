@@ -163,3 +163,5 @@ These decisions remain open and should be confirmed with the user before or duri
 | `2026-12-30` | Populated fictional UI-testing demo data (`Alex Morgan`) across `src/data/*.ts`, synced metadata in `layout.tsx`, and added `images.unsplash.com` / `images.openai.com` to `next.config.ts` `remotePatterns`. |
 | `2026-12-30` | Pushed demo data to `origin/development` (`98b9df6`). |
 | `2026-12-30` | Completed Phase D (`DP-013`–`DP-015` / `MCPTE-23`–`MCPTE-25`): motion polish, responsive audit/fixes, `robots.ts`, `sitemap.ts`, `not-found.tsx`, `metadataBase`/canonical/OG URLs, and Server/Client audit; verified `typecheck`/`lint`/`build` (5/5 static pages), posted comments, and moved all 3 to `Done`. |
+| `2026-12-30` | Pushed Phase D to `origin/development` (`e4a778a`). |
+| `2026-12-30` | Updated theme palette to **Midnight Navy, Electric Blue, and Violet** across `globals.css`, `Badge.tsx` (`violet` variant), `HeroSection`, `ProjectsSection`, `AchievementsSection`, `ExperienceSection`, and `docs/DESIGN.md` (all pairs WCAG AA verified). |

@@ -34,7 +34,7 @@ export function HeroSection() {
 
           <Reveal delay={0.05}>
             <div className="space-y-3">
-              <p className="font-mono text-xs font-medium tracking-[0.08em] text-accent-text uppercase">
+              <p className="inline-block bg-linear-to-r from-accent-text to-violet-text bg-clip-text font-mono text-xs font-medium tracking-[0.08em] text-transparent uppercase">
                 {PROFILE_DATA.role}
               </p>
               <h1

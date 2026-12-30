@@ -70,7 +70,7 @@ export function ProjectsSection() {
                         {project.title}
                       </h3>
                       {project.featured ? (
-                        <Badge variant="accent" className="shrink-0">
+                        <Badge variant="violet" className="shrink-0">
                           Featured
                         </Badge>
                       ) : null}
