@@ -16,7 +16,7 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 | **Plane Workspace** | `mcp-testing-dev` |
 | **Plane Project** | `MCP Testing` (`MCPTE`) |
 | **Active Git Branch** | `development` |
-| **Task Breakdown Status** | Created in Plane (`MCPTE-11`–`MCPTE-28`: 13 `Backlog`, 5 `Done`) |
+| **Task Breakdown Status** | Created in Plane (`MCPTE-11`–`MCPTE-28`: 10 `Backlog`, 8 `Done`) |
 
 ---
 
@@ -43,9 +43,9 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 | **DP-003** | [MCPTE-13] Establish reusable folder structure and base application layout | Phase A – Setup: Created `public/`, `src/components/{layout,sections,ui}/`, strict `src/types/portfolio.ts` (zero `any`), `src/lib/{utils,motion}.ts`, 7 placeholder-only `src/data/*.ts` modules, `Inter` & `JetBrains Mono` in `src/app/layout.tsx` with placeholder metadata and skip-to-main-content link (`#main-content`). Verified `typecheck`, `lint`, `build`. Completion comment added (`8b48f494-60ca-468b-9c26-68f1efcbb039`). | Done | `MCPTE-13` | High | DP-002 (`MCPTE-12`) |
 | **DP-004** | [MCPTE-14] Implement design tokens, typography, colors and reusable UI components | Phase B – Design Foundation: Implemented WCAG AA `:root`/`.dark` CSS tokens mapped to Tailwind v4 `@theme inline` in `globals.css`, plus `Container`, `SectionHeading`, `Button`, `Card`, `Badge`, and `Reveal` in `src/components/ui/`. Zero hardcoded hex colors or `any`. Verified `typecheck`, `lint`, `build`. Completion comment added (`23201fc7-2db6-4b68-a623-fb8fb65465c1`). | Done | `MCPTE-14` | High | DP-003 (`MCPTE-13`) |
 | **DP-005** | [MCPTE-15] Implement light/dark theme switching with persistence | Phase B – Design Foundation: Zero-dependency `ThemeProvider` (`useSyncExternalStore` + `<MotionConfig reducedMotion="user">`), `ThemeToggle` (Lucide `Sun`/`Moon`), shared `src/lib/theme.ts` anti-FOUC script, `prefers-color-scheme`, `localStorage` persistence, and cross-tab sync. Verified `typecheck`, `lint`, `build`. Completion comment added (`4e8c703d-e3c4-41de-a605-39da6cb68034`). | Done | `MCPTE-15` | High | DP-004 (`MCPTE-14`) |
-| **DP-006** | [MCPTE-16] Implement responsive navigation and footer | Phase B – Design Foundation: Build sticky `Navbar`, keyboard-accessible `MobileMenu`, and `Footer` with smooth anchor scroll offset. | Backlog | `MCPTE-16` | High | DP-004 (`MCPTE-14`), DP-005 (`MCPTE-15`) |
-| **DP-007** | [MCPTE-17] Build Hero and About sections | Phase C – Portfolio Sections: Build `HeroSection` (`#home`) and `AboutSection` (`#about`) using typed placeholder data in `src/data/profile.ts`. | Backlog | `MCPTE-17` | High | DP-006 (`MCPTE-16`) |
-| **DP-008** | [MCPTE-18] Build Professional Experience section | Phase C – Portfolio Sections: Build `ExperienceSection` (`#experience`) timeline/stacked cards from placeholder data in `src/data/experience.ts`. | Backlog | `MCPTE-18` | Medium | DP-004 (`MCPTE-14`) |
+| **DP-006** | [MCPTE-16] Implement responsive navigation and footer | Phase B – Design Foundation: Built sticky `Navbar` (scroll backdrop + `IntersectionObserver` active highlight), Framer Motion `MobileMenu` (`44×44px`, `Escape`/outside click close), `Footer` (quick links, socials, dynamic year, back-to-top), and shared `SocialIcons` helper. Verified `typecheck`, `lint`, `build`. Completion comment (`84cb07b3-c241-4142-b82a-56ef0bc2363e`). | Done | `MCPTE-16` | High | DP-004 (`MCPTE-14`), DP-005 (`MCPTE-15`) |
+| **DP-007** | [MCPTE-17] Build Hero and About sections | Phase C – Portfolio Sections: Built `HeroSection` (`#home`) and `AboutSection` (`#about`) from placeholder `src/data/profile.ts` with single `<h1>`, CTAs, safe placeholder resume/social/image handling, and 2×2 highlights grid. Verified `typecheck`, `lint`, `build`. Completion comment (`46809cf9-b41a-4f60-bbc8-2b99a0839958`). | Done | `MCPTE-17` | High | DP-006 (`MCPTE-16`) |
+| **DP-008** | [MCPTE-18] Build Professional Experience section | Phase C – Portfolio Sections: Built `ExperienceSection` (`#experience`) timeline cards from placeholder `src/data/experience.ts` with role, company, timeframe, location, bullet highlights, and tech badges. Verified `typecheck`, `lint`, `build`. Completion comment (`19f80164-60ec-4d19-b932-d78715c3d61f`). | Done | `MCPTE-18` | Medium | DP-004 (`MCPTE-14`) |
 | **DP-009** | [MCPTE-19] Build Technical Skills and Development Tools sections | Phase C – Portfolio Sections: Build `SkillsSection` (`#skills`) and `ToolsSection` (`#tools`) grouped cards/badges from placeholder data (no fake percentages). | Backlog | `MCPTE-19` | Medium | DP-004 (`MCPTE-14`) |
 | **DP-010** | [MCPTE-20] Build Projects Showcase section | Phase C – Portfolio Sections: Build `ProjectsSection` (`#projects`) with uniform-height responsive cards, preview slots, tags, and safe Demo/Code links. | Backlog | `MCPTE-20` | High | DP-004 (`MCPTE-14`) |
 | **DP-011** | [MCPTE-21] Build Achievements section | Phase C – Portfolio Sections: Build `AchievementsSection` (`#achievements`) balanced card grid with Lucide icons and optional verification links. | Backlog | `MCPTE-21` | Medium | DP-004 (`MCPTE-14`) |
@@ -92,10 +92,10 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 
 | Status | Count |
 | --- | ---: |
-| **Backlog** | 13 |
+| **Backlog** | 10 |
 | **Todo** | 0 |
 | **In Progress** | 0 |
-| **Done** | 5 |
+| **Done** | 8 |
 | **Cancelled** | 0 |
 | **Total** | **18** |
 
