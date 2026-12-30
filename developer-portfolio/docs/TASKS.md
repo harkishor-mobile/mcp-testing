@@ -1,0 +1,89 @@
+# TASKS.md — Project Task Tracker
+
+Centralized task tracking document for the **Developer Portfolio Website** inside `Learning/developer-portfolio/`.
+
+Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md) · [DESIGN.md](./DESIGN.md) · [RULES.md](./RULES.md) · [MEMORY.md](./MEMORY.md)
+
+---
+
+## 1. Project Overview
+
+`TASKS.md` serves as the single local index mapping **Developer Portfolio** development work to **Plane** (`mcp-testing-dev` / project `MCP Testing`, identifier `MCPTE`). It tracks task ownership of requirements, current workflow status, priorities, dependencies, and completion counts so repository progress stays aligned with Plane.
+
+| Attribute | Value |
+| --- | --- |
+| **Project** | Developer Portfolio (`Learning/developer-portfolio/`) |
+| **Plane Workspace** | `mcp-testing-dev` |
+| **Plane Project** | `MCP Testing` (`MCPTE`) |
+| **Active Git Branch** | `development` |
+| **Task Breakdown Status** | Created in Plane (`MCPTE-11`–`MCPTE-28`, all in `Backlog`) |
+
+---
+
+## 2. Task Status Definitions
+
+All tasks use exactly these five statuses, matching the configured workflow states in Plane project `MCPTE`:
+
+| Status | Plane Group | Definition |
+| --- | --- | --- |
+| **Backlog** | `backlog` | Planned or identified work that is documented for later consideration and not yet prioritized or ready to start. |
+| **Todo** | `unstarted` | Approved and clearly scoped task ready to be picked up for implementation. |
+| **In Progress** | `started` | Task actively being worked on, implemented, or verified. |
+| **Done** | `completed` | Task fully implemented, verified (`tsc`, `lint`, `build`, theme/responsive checks), documented with a meaningful Plane completion comment, and accompanied by relevant completion screenshots attached in Plane. |
+| **Cancelled** | `cancelled` | Task intentionally dropped, superseded, or deemed out of scope; must include a documented reason. |
+
+---
+
+## 3. Task List
+
+| Task ID | Task Name | Description | Status | Plane Task ID | Priority | Dependencies |
+| --- | --- | --- | --- | --- | --- | --- |
+| **DP-001** | [MCPTE-11] Initialize Next.js project with TypeScript and App Router | Phase A – Setup: Initialize Next.js App Router with strict TypeScript in `Learning/developer-portfolio/` without affecting `docs/`. | Backlog | `MCPTE-11` | High | None |
+| **DP-002** | [MCPTE-12] Configure Tailwind CSS, dependencies and development scripts | Phase A – Setup: Configure Tailwind CSS, install `framer-motion` and `lucide-react`, and verify `dev`/`build`/`start`/`lint`/typecheck scripts. | Backlog | `MCPTE-12` | High | DP-001 (`MCPTE-11`) |
+| **DP-003** | [MCPTE-13] Establish reusable folder structure and base application layout | Phase A – Setup: Create `src/` architecture, strict `src/types/portfolio.ts`, placeholder `src/data/*.ts`, fonts, and base `layout.tsx` with skip link. | Backlog | `MCPTE-13` | High | DP-002 (`MCPTE-12`) |
+| **DP-004** | [MCPTE-14] Implement design tokens, typography, colors and reusable UI components | Phase B – Design Foundation: Add WCAG AA light/dark CSS tokens and typography scale in `globals.css`, plus `Container`, `SectionHeading`, `Button`, `Card`, `Badge`, and `Reveal`. | Backlog | `MCPTE-14` | High | DP-003 (`MCPTE-13`) |
+| **DP-005** | [MCPTE-15] Implement light/dark theme switching with persistence | Phase B – Design Foundation: Implement `ThemeProvider` and accessible `ThemeToggle` with `prefers-color-scheme`, `localStorage` persistence, and no FOUC. | Backlog | `MCPTE-15` | High | DP-004 (`MCPTE-14`) |
+| **DP-006** | [MCPTE-16] Implement responsive navigation and footer | Phase B – Design Foundation: Build sticky `Navbar`, keyboard-accessible `MobileMenu`, and `Footer` with smooth anchor scroll offset. | Backlog | `MCPTE-16` | High | DP-004 (`MCPTE-14`), DP-005 (`MCPTE-15`) |
+| **DP-007** | [MCPTE-17] Build Hero and About sections | Phase C – Portfolio Sections: Build `HeroSection` (`#home`) and `AboutSection` (`#about`) using typed placeholder data in `src/data/profile.ts`. | Backlog | `MCPTE-17` | High | DP-006 (`MCPTE-16`) |
+| **DP-008** | [MCPTE-18] Build Professional Experience section | Phase C – Portfolio Sections: Build `ExperienceSection` (`#experience`) timeline/stacked cards from placeholder data in `src/data/experience.ts`. | Backlog | `MCPTE-18` | Medium | DP-004 (`MCPTE-14`) |
+| **DP-009** | [MCPTE-19] Build Technical Skills and Development Tools sections | Phase C – Portfolio Sections: Build `SkillsSection` (`#skills`) and `ToolsSection` (`#tools`) grouped cards/badges from placeholder data (no fake percentages). | Backlog | `MCPTE-19` | Medium | DP-004 (`MCPTE-14`) |
+| **DP-010** | [MCPTE-20] Build Projects Showcase section | Phase C – Portfolio Sections: Build `ProjectsSection` (`#projects`) with uniform-height responsive cards, preview slots, tags, and safe Demo/Code links. | Backlog | `MCPTE-20` | High | DP-004 (`MCPTE-14`) |
+| **DP-011** | [MCPTE-21] Build Achievements section | Phase C – Portfolio Sections: Build `AchievementsSection` (`#achievements`) balanced card grid with Lucide icons and optional verification links. | Backlog | `MCPTE-21` | Medium | DP-004 (`MCPTE-14`) |
+| **DP-012** | [MCPTE-22] Build Contact section | Phase C – Portfolio Sections: Build `ContactSection` (`#contact`) with copy-email button, social links, accessible validated form, and explicit backend status notice. | Backlog | `MCPTE-22` | High | DP-004 (`MCPTE-14`) |
+| **DP-013** | [MCPTE-23] Implement smooth animations and transitions | Phase D – Interaction & Polish: Centralize Framer Motion presets in `src/lib/motion.ts`, apply `<MotionConfig reducedMotion="user">`, and wire subtle scroll/hover/menu animations. | Backlog | `MCPTE-23` | Medium | DP-007–DP-012 (`MCPTE-17`–`MCPTE-22`) |
+| **DP-014** | [MCPTE-24] Implement responsive layouts for mobile, tablet and desktop | Phase D – Interaction & Polish: Audit and refine mobile (`360–639px`), tablet (`768–1023px`), and desktop (`1024px+`, `1280px+`) layouts with zero overflow. | Backlog | `MCPTE-24` | High | DP-006–DP-012 (`MCPTE-16`–`MCPTE-22`) |
+| **DP-015** | [MCPTE-25] Improve accessibility, SEO and performance | Phase D – Interaction & Polish: Audit WCAG 2.1 AA contrast/semantics/keyboard nav, add Metadata/Open Graph/`robots.ts`/`sitemap.ts`, and optimize Server Components/CWV. | Backlog | `MCPTE-25` | High | DP-013 (`MCPTE-23`), DP-014 (`MCPTE-24`) |
+| **DP-016** | [MCPTE-26] Perform cross-device and cross-browser verification | Phase E – Testing & Delivery: Test all flows, themes, persistence, animations, and responsive breakpoints across Chrome, Safari, Firefox, and Edge. | Backlog | `MCPTE-26` | High | DP-015 (`MCPTE-25`) |
+| **DP-017** | [MCPTE-27] Fix identified UI and functional issues | Phase E – Testing & Delivery: Resolve all defects logged in DP-016 without regressions; verify `tsc`, `lint`, and `build`. | Backlog | `MCPTE-27` | Medium | DP-016 (`MCPTE-26`) |
+| **DP-018** | [MCPTE-28] Capture final screenshots and complete project documentation | Phase E – Testing & Delivery: Capture light/dark responsive screenshots, attach to Plane tasks with completion comments, and update `MEMORY.md`/`TASKS.md`. | Backlog | `MCPTE-28` | Medium | DP-017 (`MCPTE-27`) |
+
+> **Note:** Native `blocked_by` dependency relations are configured directly in Plane matching the Dependencies column above. Existing unrelated task `MCPTE-8` (*Verify Plane MCP Integration*) is tracked separately and excluded from the portfolio counts below.
+
+---
+
+## 4. Workflow Rules
+
+- Every development task must have a unique **Task ID**.
+- Every Plane task must have its corresponding entry in this document.
+- Keep task statuses synchronized with Plane (`mcp-testing-dev` / `MCPTE`).
+- Update the status immediately when work starts or changes.
+- A task can become **Done** only after implementation and verification (TypeScript check, lint check, build check where applicable, and visual verification across light/dark themes and responsive viewports).
+- Add a meaningful **completion comment** to the Plane task summarizing changes and verification results.
+- Attach **relevant completion screenshots** to the Plane task before marking it **Done**.
+- Record **Cancelled** tasks with a clear reason (either in the Description/notes or Plane comment).
+- Update this document (`Task List` and `Completion Summary`) whenever any task status changes.
+
+---
+
+## 5. Completion Summary
+
+| Status | Count |
+| --- | ---: |
+| **Backlog** | 18 |
+| **Todo** | 0 |
+| **In Progress** | 0 |
+| **Done** | 0 |
+| **Cancelled** | 0 |
+| **Total** | **18** |
+
+> *Counts reflect the 18 Developer Portfolio tasks (`DP-001`–`DP-018` / `MCPTE-11`–`MCPTE-28`) created in Plane.*
