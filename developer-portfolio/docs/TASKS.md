@@ -16,7 +16,7 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 | **Plane Workspace** | `mcp-testing-dev` |
 | **Plane Project** | `MCP Testing` (`MCPTE`) |
 | **Active Git Branch** | `development` |
-| **Task Breakdown Status** | Created in Plane (`MCPTE-11`–`MCPTE-28`, all in `Backlog`) |
+| **Task Breakdown Status** | Created in Plane (`MCPTE-11`–`MCPTE-28`: 17 `Backlog`, 1 `Done`) |
 
 ---
 
@@ -29,7 +29,7 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 | **Backlog** | `backlog` | Planned or identified work that is documented for later consideration and not yet prioritized or ready to start. |
 | **Todo** | `unstarted` | Approved and clearly scoped task ready to be picked up for implementation. |
 | **In Progress** | `started` | Task actively being worked on, implemented, or verified. |
-| **Done** | `completed` | Task fully implemented, verified (`tsc`, `lint`, `build`, theme/responsive checks), documented with a meaningful Plane completion comment, and accompanied by relevant completion screenshots attached in Plane. |
+| **Done** | `completed` | Task fully implemented, verified (required tests/checks), documented with a verified Plane completion comment, and confirmed `Done` in Plane. Screenshots are optional and never required. |
 | **Cancelled** | `cancelled` | Task intentionally dropped, superseded, or deemed out of scope; must include a documented reason. |
 
 ---
@@ -38,7 +38,7 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 
 | Task ID | Task Name | Description | Status | Plane Task ID | Priority | Dependencies |
 | --- | --- | --- | --- | --- | --- | --- |
-| **DP-001** | [MCPTE-11] Initialize Next.js project with TypeScript and App Router | Phase A – Setup: Initialize Next.js App Router with strict TypeScript in `Learning/developer-portfolio/` without affecting `docs/`. | Backlog | `MCPTE-11` | High | None |
+| **DP-001** | [MCPTE-11] Initialize Next.js project with TypeScript and App Router | Phase A – Setup: Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, TypeScript `6.0.3` (`strict` + `noUncheckedIndexedAccess`), ESLint `9.39.5` initialized in `Learning/developer-portfolio/`. `typecheck`, `lint`, `build`, `dev` server (`localhost:3000`), and visual check passed. Screenshot attached (`e0e878dd-26a8-4bf5-b70f-136c7af9ca5d`) & completion comment added (`9c8627a2-ee8c-431f-9152-434b19ffd793`). | Done | `MCPTE-11` | High | None |
 | **DP-002** | [MCPTE-12] Configure Tailwind CSS, dependencies and development scripts | Phase A – Setup: Configure Tailwind CSS, install `framer-motion` and `lucide-react`, and verify `dev`/`build`/`start`/`lint`/typecheck scripts. | Backlog | `MCPTE-12` | High | DP-001 (`MCPTE-11`) |
 | **DP-003** | [MCPTE-13] Establish reusable folder structure and base application layout | Phase A – Setup: Create `src/` architecture, strict `src/types/portfolio.ts`, placeholder `src/data/*.ts`, fonts, and base `layout.tsx` with skip link. | Backlog | `MCPTE-13` | High | DP-002 (`MCPTE-12`) |
 | **DP-004** | [MCPTE-14] Implement design tokens, typography, colors and reusable UI components | Phase B – Design Foundation: Add WCAG AA light/dark CSS tokens and typography scale in `globals.css`, plus `Container`, `SectionHeading`, `Button`, `Card`, `Badge`, and `Reveal`. | Backlog | `MCPTE-14` | High | DP-003 (`MCPTE-13`) |
@@ -66,10 +66,23 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 - Every development task must have a unique **Task ID**.
 - Every Plane task must have its corresponding entry in this document.
 - Keep task statuses synchronized with Plane (`mcp-testing-dev` / `MCPTE`).
-- Update the status immediately when work starts or changes.
-- A task can become **Done** only after implementation and verification (TypeScript check, lint check, build check where applicable, and visual verification across light/dark themes and responsive viewports).
-- Add a meaningful **completion comment** to the Plane task summarizing changes and verification results.
-- Attach **relevant completion screenshots** to the Plane task before marking it **Done**.
+- **Before starting a task:**
+  1. Find the exact Plane task and verify its title and current status.
+  2. Update its status to `In Progress`.
+  3. Fetch the task again and verify the status is `In Progress`.
+  4. Start implementation only after successful verification.
+- **After completing a task:**
+  1. Complete the implementation and run required tests and verification (`tsc`, `lint`, `build` where applicable, and theme/responsive checks).
+  2. Add a meaningful **completion comment** to the Plane task with actual implementation details and verification results.
+  3. Fetch task comments and verify the comment was successfully created.
+  4. Update the Plane task status from `In Progress` to `Done`.
+  5. Fetch the task again and verify its final status is `Done`.
+  6. Update `TASKS.md` and `MEMORY.md` (`Task List`, `Completion Summary`, and progress/changelog) with actual completion details.
+- **Screenshots are optional:** Screenshot capture and attachment in Plane are **not** mandatory, must **not** block task completion, and must **not** require asking the user to upload screenshots manually. Screenshots may be used optionally for debugging or visual review only.
+- **Failure handling:**
+  - If implementation or required verification fails, keep the task `In Progress`, do **not** mark it `Done`, and report the exact failure.
+  - If Plane comment creation or verification fails, keep the task `In Progress`, do **not** mark it `Done`, and report the exact error.
+  - If the status update fails, do **not** claim completion and report the actual verified status.
 - Record **Cancelled** tasks with a clear reason (either in the Description/notes or Plane comment).
 - Update this document (`Task List` and `Completion Summary`) whenever any task status changes.
 
@@ -79,10 +92,10 @@ All tasks use exactly these five statuses, matching the configured workflow stat
 
 | Status | Count |
 | --- | ---: |
-| **Backlog** | 18 |
+| **Backlog** | 17 |
 | **Todo** | 0 |
 | **In Progress** | 0 |
-| **Done** | 0 |
+| **Done** | 1 |
 | **Cancelled** | 0 |
 | **Total** | **18** |
 

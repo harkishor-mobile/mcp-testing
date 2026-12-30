@@ -130,6 +130,7 @@ All nine sections are required in the primary single-page portfolio flow, each w
 - **Maintainability:** Strict TypeScript (`no any`), modular reusable components, centralized placeholder data files under `src/data/`.
 - **Cross-Browser / Device Support:** Latest evergreen Chrome, Safari, Firefox, and Edge across mobile (`360px+`), tablet (`768px+`), and desktop (`1024px+`, `1280px+`).
 - **Content Integrity:** No fabricated personal claims, fake metrics, fake testimonials, or hardcoded secrets.
+- **Task Tracking & Completion:** Plane tasks follow the workflow in [RULES.md](./RULES.md) and [TASKS.md](./TASKS.md) (`In Progress` verified before implementation; verified implementation, verified tests, and verified completion comment required before `Done`; screenshots are optional and never block completion).
 
 ---
 

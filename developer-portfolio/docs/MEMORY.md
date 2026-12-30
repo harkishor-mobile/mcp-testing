@@ -12,8 +12,8 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 | --- | --- |
 | **Project Name** | Developer Portfolio |
 | **Purpose** | Modern, clean, responsive, accessible professional developer portfolio with light/dark theme support and smooth animations. |
-| **Current Phase** | Documentation created — **pending verification & approval** |
-| **Website Implementation** | **Not started** |
+| **Current Phase** | Phase A – `DP-001` (`MCPTE-11`) **Done**; ready for `DP-002` (`MCPTE-12`) |
+| **Website Implementation** | **Started — `DP-001` complete (`1/18` tasks Done)** |
 | **Personal Content** | Not yet provided (placeholders only — no invented details) |
 
 ---
@@ -32,13 +32,14 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 
 ## 3. Confirmed Technology Stack
 
-- **Framework:** Next.js (App Router)
-- **UI & Language:** React + TypeScript (`strict: true`, no `any`)
-- **Styling:** Tailwind CSS (CSS custom properties + class-based dark mode)
-- **Animations:** Framer Motion (`<MotionConfig reducedMotion="user">`)
-- **Icons:** Lucide React (`lucide-react`)
-- **Typography:** `Inter` + `JetBrains Mono` via `next/font/google`
-- **Theme Management:** Light/dark toggle with system preference detection & `localStorage` persistence *(exact minimal helper to confirm before package install)*
+- **Framework:** Next.js `16.5.3` (App Router, Turbopack)
+- **UI & Language:** React `19.3.1` / `react-dom` `19.3.1` + TypeScript `6.0.3` (`strict: true`, `noUncheckedIndexedAccess: true`, no `any`)
+- **Linting:** ESLint `9.39.5` + `eslint-config-next` `16.5.3`
+- **Styling:** Tailwind CSS *(planned for `DP-002` — minimal CSS in `src/app/globals.css` for `DP-001`)*
+- **Animations:** Framer Motion *(planned for `DP-002` / `DP-013`, `<MotionConfig reducedMotion="user">`)*
+- **Icons:** Lucide React (`lucide-react`) *(planned for `DP-002`)*
+- **Typography:** `Inter` + `JetBrains Mono` via `next/font/google` *(planned for `DP-003` / `DP-004`)*
+- **Theme Management:** Light/dark toggle with system preference detection & `localStorage` persistence *(planned for `DP-005`)*
 
 ---
 
@@ -78,23 +79,23 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 | **Plane Project Identifier** | `MCPTE` |
 | **Plane Project ID** | `58b733f6-bf81-4ec7-8f85-3c26d3bb5f84` |
 | **Available States** | `Backlog`, `Todo`, `In Progress`, `Done`, `Cancelled` |
-| **Existing Integration Verification Item** | `MCPTE-8` — *Verify Plane MCP Integration* (`In Progress`, priority `medium`) |
-| **Portfolio Implementation Tasks** | **Not created yet** (awaiting user approval after documentation review) |
+| **Existing Integration Verification Item** | `MCPTE-8` — no longer accessible/present in Plane as of Phase 2 |
+| **Portfolio Implementation Tasks** | `MCPTE-11`–`MCPTE-28` (`DP-001`–`DP-018`): `MCPTE-11` is **`Done`**; `MCPTE-12`–`MCPTE-28` are **`Backlog`** |
 
-> **Completion Policy (from `RULES.md`):** No Plane task may be moved to `Done` without verification (`tsc`, `lint`, `build`, responsive & light/dark checks), a meaningful completion comment, and relevant completion screenshots attached.
+> **Completion Policy (from `RULES.md`):** Before coding, verify the Plane task and move it to `In Progress` (re-fetch to confirm). Before marking `Done`, verify implementation, required checks (`tsc`, `lint`, `build`, theme/responsive checks), and a created completion comment (re-fetch comments to confirm), then update `Done` (re-fetch to confirm) and sync `TASKS.md` and `MEMORY.md`. Screenshots are **optional** and never required or blocking.
 
 ---
 
 ## 7. Implementation Progress
 
-- **Overall Status:** **Not started** (0% implementation complete)
-- **Next Approved Milestone:** Approve the 6 audited documentation files → plan & create Plane tasks → scaffold Next.js app.
+- **Overall Status:** **In Progress (`1/18` Done)** — `DP-001` (`MCPTE-11`) completed and verified in Plane.
+- **Next Approved Milestone:** Start `DP-002` (`MCPTE-12`) — configure Tailwind CSS, `framer-motion`, `lucide-react`, and scripts.
 
 ### Completed Features
-- *None yet — documentation phase only.*
+- [x] `DP-001` (`MCPTE-11`): Initialized Next.js `16.5.3` (Turbopack, App Router) + React `19.3.1` + TypeScript `6.0.3` (`strict: true`, `noUncheckedIndexedAccess: true`) + ESLint `9.39.5` inside `Learning/developer-portfolio/`. Created `package.json`, `package-lock.json`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `.gitignore`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css`, plus auto-generated `AGENTS.md`. Verified `typecheck`, `lint`, `build`, and `dev` server (`http://localhost:3000`). Evidence in Plane: screenshot `Screenshot 2026-12-30 at 4.49.47 PM.png` (`e0e878dd-26a8-4bf5-b70f-136c7af9ca5d`, 67,816 bytes) and completion comment (`9c8627a2-ee8c-431f-9152-434b19ffd793`). Completed `2026-12-30T11:21:17Z`.
 
 ### Pending Features
-- [ ] Next.js App Router + TypeScript + Tailwind CSS + Framer Motion + Lucide React scaffolding
+- [ ] `DP-002` (`MCPTE-12`): Configure Tailwind CSS, dependencies (`framer-motion`, `lucide-react`) and development scripts
 - [ ] Theme system (Light & Dark CSS tokens, `ThemeProvider`, `ThemeToggle`, system preference + persistence)
 - [ ] Shared UI primitives (`Container`, `SectionHeading`, `Button`, `Card`, `Badge`, `Reveal`)
 - [ ] Responsive Navigation (`Navbar` + accessible `MobileMenu`)
@@ -115,7 +116,7 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 
 ## 8. Known Issues
 
-- *No code issues yet (website not initialized).*
+- **Tooling note (Chrome DevTools / Plane MCP):** Browser subagent cannot attach to Chrome unless remote debugging is enabled (`chrome://inspect/#remote-debugging`), and Plane MCP's `workitem_attachment` tool only supports `upload_from_url` (public URL). Because screenshots are **optional** under the updated Plane workflow, neither limitation blocks task completion.
 - **Note (Repo-level, outside this project):** Local GitHub HTTPS push credential isolation was discussed earlier; keep any future PAT rotation outside chat and project files.
 
 ---
@@ -140,3 +141,7 @@ These decisions remain open and should be confirmed with the user before or duri
 | `2026-12-30` | Created initial documentation suite (`SKILL.md`, `REQUIREMENTS.md`, `DESIGN.md`, `RULES.md`, `MEMORY.md`) in `Learning/developer-portfolio/`. |
 | `2026-12-30` | Moved all 5 documentation files into `Learning/developer-portfolio/docs/` and added `TASKS.md`. |
 | `2026-12-30` | Completed documentation audit: aligned all `docs/` paths and cross-references, added `TASKS.md` sync rule to `RULES.md`, and tightened dark/light WCAG AA color contrast tokens in `DESIGN.md`. |
+| `2026-12-30` | Created `MCPTE-11`–`MCPTE-28` (`DP-001`–`DP-018`) in Plane with `blocked_by` relations, aligned titles to `[MCPTE-XX]`, and pushed docs to `origin/development` (`e3c3845`). |
+| `2026-12-30` | Moved `MCPTE-11` (`DP-001`) to `In Progress`; initialized Next.js `16.5.3` App Router + React `19.3.1` + TypeScript `6.0.3` + ESLint `9.39.5` in `developer-portfolio/`. `typecheck`, `lint`, `build`, and `dev` server passed. |
+| `2026-12-30` | Verified screenshot attachment (`e0e878dd-26a8-4bf5-b70f-136c7af9ca5d`), posted & verified completion comment (`9c8627a2-ee8c-431f-9152-434b19ffd793`), and moved `MCPTE-11` (`DP-001`) to `Done`. |
+| `2026-12-30` | Updated Plane completion workflow across docs: `In Progress` verified before start; verified implementation + verified completion comment required before `Done`; `Done` verified after update; `TASKS.md` & `MEMORY.md` kept in sync; screenshots and attachments are optional and never block completion. |

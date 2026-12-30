@@ -52,9 +52,27 @@ Cross-references: [SKILL.md](./SKILL.md) · [REQUIREMENTS.md](./REQUIREMENTS.md)
 
 ## 5. Plane Task Tracking & Completion Rules
 
-21. **Do not mark Plane tasks `Done` without verification.** A task may move to `Done` only after all acceptance criteria, TypeScript checks, lint checks, and visual/theme checks pass.
-22. **Every completed Plane task must have:**
-    - A **meaningful completion comment** summarizing what was implemented, key files changed, and verification checks performed (`tsc`, `lint`, `build`, theme/responsive checks).
-    - **Relevant completion screenshots attached** showing the finished UI/feature (including light and dark modes and responsive viewports where applicable).
-23. **Keep `MEMORY.md` and `TASKS.md` synchronized.** Update progress, task statuses, completion counts, decisions, completed/pending features, and known issues whenever a milestone or Plane task changes.
-24. **Wait for approval at phase gates.** Do not jump ahead to creating Plane tasks, installing packages, scaffolding Next.js, or pushing commits until the user approves the current phase.
+21. **Before starting any Plane task:**
+    - Find the exact Plane task and verify its title and current status.
+    - Update its status to `In Progress`.
+    - Fetch the task again and verify the status is `In Progress`.
+    - Start implementation **only** after successful verification.
+22. **After completing a Plane task:**
+    - Complete the implementation and run all required tests/verification (`npx tsc --noEmit`, `npm run lint`, `npm run build` where applicable, and theme/responsive checks).
+    - Add a **meaningful completion comment** to the Plane task containing actual implementation details and verification results.
+    - Fetch the task comments and **verify the comment was successfully created**.
+    - Update the Plane task status from `In Progress` to `Done`.
+    - Fetch the task again and **verify its final status is `Done`**.
+    - Update `TASKS.md` and `MEMORY.md` with actual completion details, statuses, and counts.
+23. **Screenshot policy (optional only):**
+    - Screenshot capture is **not** mandatory.
+    - Screenshot attachment in Plane is **not** mandatory.
+    - Never block task completion because of missing screenshots, and never ask the user to manually upload screenshots.
+    - Screenshots may be used optionally for debugging or visual review only.
+24. **Failure handling:**
+    - If implementation or required verification fails: keep the task `In Progress`, do **not** mark it `Done`, and report the exact failure.
+    - If Plane comment creation or verification fails: keep the task `In Progress`, do **not** mark it `Done`, and report the exact error.
+    - If the status update to `Done` fails: do **not** claim completion; report the actual verified status.
+    - Never mark a task `Done` without successful implementation, required verification, and a verified completion comment.
+25. **Keep `MEMORY.md` and `TASKS.md` synchronized.** Update progress, task statuses, completion counts, decisions, completed/pending features, and known issues whenever a milestone or Plane task changes.
+26. **Wait for approval at phase gates.** Do not jump ahead to creating Plane tasks, installing packages, scaffolding Next.js, or pushing commits until the user approves the current phase.

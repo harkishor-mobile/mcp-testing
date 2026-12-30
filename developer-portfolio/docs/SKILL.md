@@ -157,4 +157,5 @@ developer-portfolio/
   - `npx tsc --noEmit` (zero TypeScript errors)
   - `npm run lint` (zero lint errors)
   - `npm run build` (clean production build)
-  - Manual visual check in **light mode**, **dark mode**, **mobile**, **tablet**, and **desktop** viewports (with screenshots captured for Plane task completion).
+  - Manual visual check in **light mode**, **dark mode**, **mobile**, **tablet**, and **desktop** viewports (screenshots are optional for debugging or visual review and are **not** required for Plane task completion).
+- Follow the Plane task workflow in [RULES.md](./RULES.md) and [TASKS.md](./TASKS.md): move the task to `In Progress` and verify before starting; after verification, add and verify a completion comment, move the task to `Done` and verify, then update `TASKS.md` and `MEMORY.md`.
