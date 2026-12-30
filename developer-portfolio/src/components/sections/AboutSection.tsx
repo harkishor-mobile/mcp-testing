@@ -1,5 +1,4 @@
 import { ArrowUpRight, User } from "lucide-react";
-import { Card } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
 import {
   AnimatedCounter,
@@ -9,6 +8,7 @@ import {
 } from "@/components/ui/MotionPrimitives";
 import { Reveal } from "@/components/ui/Reveal";
 import { SafeImage } from "@/components/ui/SafeImage";
+import { TiltCard3D } from "@/components/ui/Scene3D";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ACHIEVEMENT_ITEMS } from "@/data/achievements";
 import { PROFILE_DATA } from "@/data/profile";
@@ -16,12 +16,14 @@ import { PROJECT_ITEMS } from "@/data/projects";
 import { SKILL_CATEGORIES } from "@/data/skills";
 import { isPlaceholderValue } from "@/lib/utils";
 
-const STAT_ACCENTS = [
-  "text-accent-text",
-  "text-coral-text",
-  "text-lavender-text",
-  "text-accent-text",
+const STAT_TONES = [
+  { color: "text-accent-text", tone: "mint" as const },
+  { color: "text-coral-text", tone: "coral" as const },
+  { color: "text-lavender-text", tone: "lavender" as const },
+  { color: "text-accent-text", tone: "mint" as const },
 ] as const;
+
+const DEFAULT_STAT_TONE = { color: "text-accent-text", tone: "mint" as const };
 
 export function AboutSection() {
   const hasProfileImage =
@@ -57,7 +59,7 @@ export function AboutSection() {
           : "Profile image placeholder"
       }
     >
-      <span className="flex size-24 items-center justify-center rounded-full border border-border-strong bg-card font-display text-3xl font-bold tracking-[-0.03em] text-accent-text">
+      <span className="slab-3d flex size-24 items-center justify-center rounded-full border-2 border-accent bg-card font-display text-3xl font-bold tracking-[-0.03em] text-accent-text">
         {hasProfileImage && initials ? (
           initials
         ) : (
@@ -81,6 +83,10 @@ export function AboutSection() {
       aria-labelledby="about-heading"
       className="relative scroll-mt-24 border-t border-border-default bg-surface/60 py-20 sm:py-24 lg:py-28"
     >
+      <div
+        aria-hidden="true"
+        className="iso-grid-floor pointer-events-none absolute inset-0 -z-10 opacity-35 [mask-image:linear-gradient(to_bottom,transparent,black_20%,black_80%,transparent)]"
+      />
       <Container className="space-y-14">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <Reveal>
@@ -95,7 +101,7 @@ export function AboutSection() {
           <Reveal delay={0.1}>
             <a
               href="#experience"
-              className="group inline-flex items-center gap-2 font-mono text-xs font-medium tracking-[0.06em] text-ink-secondary uppercase transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+              className="group slab-3d inline-flex items-center gap-2 rounded-full border border-border-default bg-card px-4 py-2 font-mono text-xs font-medium tracking-[0.06em] text-ink-secondary uppercase transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               <span>See Career Timeline</span>
               <ArrowUpRight
@@ -107,29 +113,31 @@ export function AboutSection() {
         </div>
 
         <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
-          {/* Editorial portrait frame */}
+          {/* 3D Tilting Portrait Frame */}
           <ImageReveal className="relative mx-auto w-full max-w-sm lg:col-span-5 lg:max-w-none">
             <div
               aria-hidden="true"
               className="absolute -inset-2 -rotate-2 rounded-[2rem] border border-coral/35 bg-coral-subtle/40"
             />
-            <div className="relative aspect-square w-full overflow-hidden rounded-[1.85rem] border border-border-strong bg-card">
-              {hasProfileImage && PROFILE_DATA.profileImagePath ? (
-                <SafeImage
-                  src={PROFILE_DATA.profileImagePath}
-                  alt={PROFILE_DATA.name}
-                  fill
-                  sizes="(max-width: 1024px) 380px, 460px"
-                  className="object-cover"
-                  fallback={profileFallback}
-                />
-              ) : (
-                profileFallback
-              )}
-            </div>
+            <TiltCard3D tone="coral" maxTilt={10} innerClassName="overflow-hidden p-2">
+              <div className="relative aspect-square w-full overflow-hidden rounded-[1.4rem] border border-border-strong bg-card">
+                {hasProfileImage && PROFILE_DATA.profileImagePath ? (
+                  <SafeImage
+                    src={PROFILE_DATA.profileImagePath}
+                    alt={PROFILE_DATA.name}
+                    fill
+                    sizes="(max-width: 1024px) 380px, 460px"
+                    className="object-cover"
+                    fallback={profileFallback}
+                  />
+                ) : (
+                  profileFallback
+                )}
+              </div>
+            </TiltCard3D>
           </ImageReveal>
 
-          {/* Editorial copy & animated counters */}
+          {/* Editorial copy & 3D animated counters */}
           <div className="space-y-8 lg:col-span-7">
             <Reveal delay={0.08} className="space-y-5">
               {PROFILE_DATA.aboutParagraphs.map((paragraph, index) => (
@@ -146,30 +154,34 @@ export function AboutSection() {
               ))}
             </Reveal>
 
-            <StaggerGroup className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-              {stats.map((stat, index) => (
-                <StaggerItem key={stat.label}>
-                  <Card
-                    interactive
-                    className="flex h-full flex-col justify-between rounded-2xl p-4 sm:p-5"
-                  >
-                    <AnimatedCounter
-                      value={stat.value}
-                      suffix={stat.suffix}
-                      className={`font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl ${STAT_ACCENTS[index] ?? "text-accent-text"}`}
-                    />
-                    <span className="mt-2 font-mono text-[0.6875rem] leading-tight text-ink-muted uppercase">
-                      {stat.label}
-                    </span>
-                  </Card>
-                </StaggerItem>
-              ))}
+            <StaggerGroup className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 sm:gap-4">
+              {stats.map((stat, index) => {
+                const st = STAT_TONES[index % STAT_TONES.length] ?? DEFAULT_STAT_TONE;
+                return (
+                  <StaggerItem key={stat.label}>
+                    <TiltCard3D
+                      tone={st.tone}
+                      maxTilt={12}
+                      innerClassName="rounded-2xl p-4 sm:p-5"
+                    >
+                      <AnimatedCounter
+                        value={stat.value}
+                        suffix={stat.suffix}
+                        className={`font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl ${st.color}`}
+                      />
+                      <span className="mt-2 font-mono text-[0.6875rem] leading-tight text-ink-muted uppercase">
+                        {stat.label}
+                      </span>
+                    </TiltCard3D>
+                  </StaggerItem>
+                );
+              })}
             </StaggerGroup>
 
-            <StaggerGroup className="grid gap-3 sm:grid-cols-2">
+            <StaggerGroup className="grid gap-3.5 sm:grid-cols-2">
               {PROFILE_DATA.highlights.map((item) => (
                 <StaggerItem key={item.label}>
-                  <div className="flex items-start justify-between gap-4 rounded-2xl border border-border-default bg-card/75 px-5 py-4 transition-colors duration-200 hover:border-border-strong">
+                  <div className="slab-3d flex items-start justify-between gap-4 rounded-2xl border border-border-default bg-card px-5 py-4 transition-colors duration-200 hover:border-border-strong">
                     <span className="font-mono text-[0.6875rem] font-medium tracking-[0.08em] text-ink-muted uppercase">
                       {item.label}
                     </span>

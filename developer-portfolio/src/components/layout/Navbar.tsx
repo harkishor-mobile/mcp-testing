@@ -78,8 +78,8 @@ export function Navbar() {
         className={cn(
           "pointer-events-auto mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-2 rounded-full border px-3 transition-[background-color,border-color,box-shadow] duration-300 sm:h-16 sm:px-4",
           scrolled
-            ? "glass-panel shadow-[0_14px_40px_-20px_rgba(0,0,0,0.45)]"
-            : "border-border-default/70 bg-card/55 backdrop-blur-md",
+            ? "glass-panel slab-3d"
+            : "border-border-default/80 bg-card/70 backdrop-blur-md",
         )}
       >
         <a

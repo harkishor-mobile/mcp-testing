@@ -1,9 +1,9 @@
 import { ArrowRight, Briefcase, Calendar, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
 import { TimelineTrack } from "@/components/ui/MotionPrimitives";
 import { Reveal } from "@/components/ui/Reveal";
+import { TiltCard3D } from "@/components/ui/Scene3D";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { EXPERIENCE_ITEMS } from "@/data/experience";
 
@@ -31,24 +31,25 @@ export function ExperienceSection() {
               <li key={item.id} className="relative pl-10 sm:pl-14">
                 <span
                   aria-hidden="true"
-                  className="absolute top-8 left-0 flex size-6 items-center justify-center rounded-full border-2 border-accent bg-canvas shadow-[0_0_0_4px_var(--accent-subtle)] sm:left-[4px]"
+                  className="glow-platform-mint absolute top-8 left-0 flex size-6 items-center justify-center rounded-full border-2 border-accent bg-canvas sm:left-[4px]"
                 >
                   <span className="size-2 rounded-full bg-accent-text dark:bg-accent" />
                 </span>
 
                 <Reveal delay={index * 0.08}>
-                  <Card
-                    interactive
-                    className="group relative overflow-hidden p-6 sm:p-8 lg:p-10"
+                  <TiltCard3D
+                    tone="mint"
+                    maxTilt={4}
+                    innerClassName="overflow-hidden p-6 sm:p-8 lg:p-10"
                   >
                     <div
                       aria-hidden="true"
-                      className="gradient-hairline absolute inset-x-0 top-0 h-[3px] opacity-80 transition-opacity duration-300 group-hover:opacity-100"
+                      className="gradient-hairline absolute inset-x-0 top-0 h-[3px]"
                     />
 
                     <div className="grid gap-8 lg:grid-cols-12">
                       <div className="space-y-4 lg:col-span-4">
-                        <div className="inline-flex items-center gap-2 rounded-full border border-accent-text/20 bg-accent-subtle px-3 py-1 font-mono text-xs font-medium text-accent-text">
+                        <div className="hud-bracket inline-flex items-center gap-2 bg-accent-subtle px-3 py-1 font-mono text-xs font-medium text-accent-text">
                           <Calendar className="size-3.5" aria-hidden="true" />
                           <span>{item.timeframe}</span>
                         </div>
@@ -105,7 +106,7 @@ export function ExperienceSection() {
                         </div>
                       </div>
                     </div>
-                  </Card>
+                  </TiltCard3D>
                 </Reveal>
               </li>
             ))}

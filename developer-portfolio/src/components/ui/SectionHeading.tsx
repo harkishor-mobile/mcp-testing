@@ -14,9 +14,9 @@ export interface SectionHeadingProps {
 }
 
 const TONE_CLASSES: Record<HeadingAccent, string> = {
-  accent: "bg-accent-subtle text-accent-text border-accent-text/25",
-  coral: "bg-coral-subtle text-coral-text border-coral-text/25",
-  lavender: "bg-lavender-subtle text-lavender-text border-lavender-text/25",
+  accent: "bg-accent-subtle/90 text-accent-text",
+  coral: "bg-coral-subtle/90 text-coral-text",
+  lavender: "bg-lavender-subtle/90 text-lavender-text",
 };
 
 const DOT_CLASSES: Record<HeadingAccent, string> = {
@@ -45,7 +45,7 @@ export function SectionHeading({
     >
       <span
         className={cn(
-          "inline-flex items-center gap-2 rounded-full border px-3.5 py-1 font-mono text-[0.6875rem] font-medium tracking-[0.1em] uppercase",
+          "hud-bracket inline-flex items-center gap-2 px-3.5 py-1.5 font-mono text-[0.6875rem] font-semibold tracking-[0.12em] uppercase",
           TONE_CLASSES[tone],
         )}
       >

@@ -2,26 +2,31 @@ import { GitBranch, Palette, Terminal } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { StaggerGroup, StaggerItem } from "@/components/ui/MotionPrimitives";
 import { Reveal } from "@/components/ui/Reveal";
+import { TiltCard3D, type AccentTone } from "@/components/ui/Scene3D";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { TOOL_CATEGORIES } from "@/data/tools";
 
-const TOOL_STYLE_MAP = [
+const TOOL_STYLE_MAP: readonly {
+  icon: typeof Terminal;
+  tone: AccentTone;
+  accent: string;
+}[] = [
   {
     icon: Terminal,
+    tone: "mint",
     accent: "bg-accent-subtle text-accent-text border-accent-text/20",
-    hover: "hover:border-accent-text/45",
   },
   {
     icon: GitBranch,
+    tone: "lavender",
     accent: "bg-lavender-subtle text-lavender-text border-lavender-text/20",
-    hover: "hover:border-lavender-text/45",
   },
   {
     icon: Palette,
+    tone: "coral",
     accent: "bg-coral-subtle text-coral-text border-coral-text/20",
-    hover: "hover:border-coral-text/45",
   },
-] as const;
+];
 
 export function ToolsSection() {
   return (
@@ -45,7 +50,7 @@ export function ToolsSection() {
           {TOOL_CATEGORIES.map((category, index) => {
             const style =
               TOOL_STYLE_MAP[index % TOOL_STYLE_MAP.length] ??
-              TOOL_STYLE_MAP[0];
+              TOOL_STYLE_MAP[0]!;
             const Icon = style.icon;
 
             return (
@@ -58,7 +63,7 @@ export function ToolsSection() {
                   className="flex items-center gap-4 lg:col-span-4"
                 >
                   <span
-                    className={`flex size-11 shrink-0 items-center justify-center rounded-2xl border ${style.accent}`}
+                    className={`slab-3d flex size-12 shrink-0 items-center justify-center rounded-2xl border ${style.accent}`}
                   >
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
@@ -72,14 +77,18 @@ export function ToolsSection() {
                   </div>
                 </Reveal>
 
-                <StaggerGroup className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-8">
+                <StaggerGroup className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 lg:col-span-8">
                   {category.tools.map((tool) => (
                     <StaggerItem key={tool}>
-                      <div
-                        className={`flex h-full min-h-14 items-center justify-center rounded-2xl border border-border-default bg-card px-4 py-3 text-center font-mono text-xs font-medium text-ink transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:bg-subtle sm:text-[0.8125rem] ${style.hover}`}
+                      <TiltCard3D
+                        tone={style.tone}
+                        maxTilt={14}
+                        innerClassName="rounded-2xl"
                       >
-                        {tool}
-                      </div>
+                        <div className="flex h-full min-h-14 items-center justify-center px-4 py-3 text-center font-mono text-xs font-medium text-ink sm:text-[0.8125rem]">
+                          {tool}
+                        </div>
+                      </TiltCard3D>
                     </StaggerItem>
                   ))}
                 </StaggerGroup>

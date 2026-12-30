@@ -94,7 +94,7 @@ export function ContactForm() {
   };
 
   return (
-    <Card className="relative overflow-hidden p-6 sm:p-8 lg:p-10">
+    <Card className="slab-3d relative overflow-hidden p-6 sm:p-8 lg:p-10">
       <div
         aria-hidden="true"
         className="gradient-hairline absolute inset-x-0 top-0 h-[3px]"

@@ -1,11 +1,11 @@
 import { ArrowUpRight, Code2, ExternalLink, FolderKanban } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
 import { StaggerGroup, StaggerItem } from "@/components/ui/MotionPrimitives";
 import { Reveal } from "@/components/ui/Reveal";
 import { SafeImage } from "@/components/ui/SafeImage";
+import { TiltCard3D } from "@/components/ui/Scene3D";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { PROJECT_ITEMS } from "@/data/projects";
 import { isPlaceholderValue } from "@/lib/utils";
@@ -37,8 +37,8 @@ function ProjectPreview({
     <div
       className={
         featured
-          ? "relative aspect-[16/10] h-full min-h-[260px] w-full overflow-hidden rounded-2xl border border-border-default bg-subtle lg:aspect-auto lg:min-h-[380px]"
-          : "relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border-default bg-subtle"
+          ? "relative aspect-[16/10] h-full min-h-[260px] w-full overflow-hidden rounded-2xl border border-border-strong bg-subtle lg:aspect-auto lg:min-h-[380px]"
+          : "relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border-strong bg-subtle"
       }
     >
       {hasImage && project.imagePath ? (
@@ -78,7 +78,7 @@ function ProjectActions({ project }: { project: ProjectItem }) {
           href={project.liveDemoUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={buttonClasses("primary", "sm")}
+          className={buttonClasses("primary", "sm", "slab-3d-mint")}
         >
           <ExternalLink className="size-3.5" aria-hidden="true" />
           <span>Live Demo</span>
@@ -148,20 +148,25 @@ export function ProjectsSection() {
             />
           </Reveal>
           <Reveal delay={0.1}>
-            <span className="font-mono text-xs text-ink-muted">
+            <span className="hud-bracket inline-flex bg-card px-3 py-1 font-mono text-xs font-medium text-ink-secondary">
               {String(PROJECT_ITEMS.length).padStart(2, "0")} Featured Builds
             </span>
           </Reveal>
         </div>
 
-        <div className="space-y-6 lg:space-y-8">
-          {/* Featured full-width showcase */}
+        <div className="space-y-8">
+          {/* Featured full-width 3D showcase */}
           {featuredProject ? (
             <Reveal>
-              <Card
-                interactive
-                className="group relative overflow-hidden p-4 sm:p-6 lg:p-7"
+              <TiltCard3D
+                tone="mint"
+                maxTilt={5}
+                innerClassName="overflow-hidden p-4 sm:p-6 lg:p-7"
               >
+                <div
+                  aria-hidden="true"
+                  className="gradient-hairline absolute inset-x-0 top-0 h-[3px]"
+                />
                 <div className="grid items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
                   <div className="lg:col-span-7">
                     <ProjectPreview project={featuredProject} featured />
@@ -201,22 +206,23 @@ export function ProjectsSection() {
                     </div>
                   </div>
                 </div>
-              </Card>
+              </TiltCard3D>
             </Reveal>
           ) : null}
 
-          {/* Secondary projects balanced 2-col grid */}
+          {/* Secondary projects 3D tilted 2-col grid */}
           {otherProjects.length > 0 ? (
-            <StaggerGroup className="grid gap-6 md:grid-cols-2">
+            <StaggerGroup className="grid gap-7 md:grid-cols-2">
               {otherProjects.map((project, index) => (
                 <StaggerItem key={project.id} className="h-full">
-                  <Card
-                    interactive
-                    className="group flex h-full flex-col gap-5 p-4 sm:p-6"
+                  <TiltCard3D
+                    tone={index % 2 === 0 ? "lavender" : "coral"}
+                    maxTilt={7}
+                    innerClassName="p-4 sm:p-6"
                   >
                     <ProjectPreview project={project} />
 
-                    <div className="flex flex-1 flex-col gap-3 px-1">
+                    <div className="mt-5 flex flex-1 flex-col gap-3 px-1">
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1">
                           <span className="font-mono text-[0.7rem] font-medium text-lavender-text">
@@ -247,10 +253,10 @@ export function ProjectsSection() {
                       </div>
                     </div>
 
-                    <div className="mt-auto border-t border-border-default px-1 pt-4">
+                    <div className="mt-auto border-t border-border-default px-1 pt-5">
                       <ProjectActions project={project} />
                     </div>
-                  </Card>
+                  </TiltCard3D>
                 </StaggerItem>
               ))}
             </StaggerGroup>
