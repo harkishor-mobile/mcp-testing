@@ -1,24 +1,27 @@
-import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
+import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";
 import {
   ALLOWED_IMAGE_MIME_TYPES,
   MAX_IMAGE_DIMENSION_PX,
   MIN_IMAGE_DIMENSION_PX,
-} from './cloudinary.profiles';
+} from "./cloudinary.profiles";
 
-export type SupportedImageFormat = 'jpeg' | 'png' | 'webp';
+export type SupportedImageFormat = "jpeg" | "png" | "webp";
 
 export interface ValidatedImageMetadata {
   format: SupportedImageFormat;
-  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  mimeType: "image/jpeg" | "image/png" | "image/webp";
   width: number;
   height: number;
   sizeBytes: number;
 }
 
-const MIME_BY_FORMAT: Record<SupportedImageFormat, 'image/jpeg' | 'image/png' | 'image/webp'> = {
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
+const MIME_BY_FORMAT: Record<
+  SupportedImageFormat,
+  "image/jpeg" | "image/png" | "image/webp"
+> = {
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
 };
 
 /**
@@ -32,22 +35,24 @@ export function validateImageBuffer(
   maxBytes: number,
 ): ValidatedImageMetadata {
   if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) {
-    throw new BadRequestException('Image file is required.');
+    throw new BadRequestException("Image file is required.");
   }
 
   if (buffer.length > maxBytes) {
     const limitMb = (maxBytes / (1024 * 1024)).toFixed(0);
-    throw new PayloadTooLargeException(`Image file exceeds the maximum allowed size of ${limitMb} MB.`);
+    throw new PayloadTooLargeException(
+      `Image file exceeds the maximum allowed size of ${limitMb} MB.`,
+    );
   }
 
   if (looksLikeSvgOrMarkup(buffer)) {
-    throw new BadRequestException('SVG and markup files are not allowed.');
+    throw new BadRequestException("SVG and markup files are not allowed.");
   }
 
   const detected = detectFormatByMagicBytes(buffer);
   if (!detected) {
     throw new BadRequestException(
-      'Unsupported or invalid image file. Only JPEG, PNG, and WebP images are allowed.',
+      "Unsupported or invalid image file. Only JPEG, PNG, and WebP images are allowed.",
     );
   }
 
@@ -55,20 +60,20 @@ export function validateImageBuffer(
   if (normalizedMime) {
     if (!ALLOWED_IMAGE_MIME_TYPES.has(normalizedMime)) {
       throw new BadRequestException(
-        'Unsupported image MIME type. Only image/jpeg, image/png, and image/webp are allowed.',
+        "Unsupported image MIME type. Only image/jpeg, image/png, and image/webp are allowed.",
       );
     }
     const expectedMime = MIME_BY_FORMAT[detected];
     if (normalizedMime !== expectedMime) {
       throw new BadRequestException(
-        'Image content does not match the declared MIME type.',
+        "Image content does not match the declared MIME type.",
       );
     }
   }
 
   const dimensions = parseImageDimensions(buffer, detected);
   if (!dimensions) {
-    throw new BadRequestException('Unable to read valid image dimensions.');
+    throw new BadRequestException("Unable to read valid image dimensions.");
   }
 
   if (
@@ -92,8 +97,17 @@ export function validateImageBuffer(
 }
 
 function looksLikeSvgOrMarkup(buffer: Buffer): boolean {
-  const head = buffer.subarray(0, 256).toString('utf8').trimStart().toLowerCase();
-  return head.startsWith('<svg') || head.startsWith('<?xml') || head.startsWith('<!doctype html') || head.startsWith('<html');
+  const head = buffer
+    .subarray(0, 256)
+    .toString("utf8")
+    .trimStart()
+    .toLowerCase();
+  return (
+    head.startsWith("<svg") ||
+    head.startsWith("<?xml") ||
+    head.startsWith("<!doctype html") ||
+    head.startsWith("<html")
+  );
 }
 
 function detectFormatByMagicBytes(buffer: Buffer): SupportedImageFormat | null {
@@ -109,21 +123,26 @@ function detectFormatByMagicBytes(buffer: Buffer): SupportedImageFormat | null {
     buffer[6] === 0x1a &&
     buffer[7] === 0x0a
   ) {
-    return 'png';
+    return "png";
   }
 
   // JPEG: FF D8 FF
-  if (buffer.length >= 4 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-    return 'jpeg';
+  if (
+    buffer.length >= 4 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return "jpeg";
   }
 
   // WebP: "RIFF" <4 bytes size> "WEBP"
   if (
     buffer.length >= 16 &&
-    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP"
   ) {
-    return 'webp';
+    return "webp";
   }
 
   return null;
@@ -133,21 +152,23 @@ function parseImageDimensions(
   buffer: Buffer,
   format: SupportedImageFormat,
 ): { width: number; height: number } | null {
-  if (format === 'png') {
+  if (format === "png") {
     return parsePngDimensions(buffer);
   }
-  if (format === 'jpeg') {
+  if (format === "jpeg") {
     return parseJpegDimensions(buffer);
   }
   return parseWebpDimensions(buffer);
 }
 
-function parsePngDimensions(buffer: Buffer): { width: number; height: number } | null {
+function parsePngDimensions(
+  buffer: Buffer,
+): { width: number; height: number } | null {
   if (buffer.length < 24) {
     return null;
   }
-  const chunkType = buffer.subarray(12, 16).toString('ascii');
-  if (chunkType !== 'IHDR') {
+  const chunkType = buffer.subarray(12, 16).toString("ascii");
+  if (chunkType !== "IHDR") {
     return null;
   }
   return {
@@ -156,7 +177,9 @@ function parsePngDimensions(buffer: Buffer): { width: number; height: number } |
   };
 }
 
-function parseJpegDimensions(buffer: Buffer): { width: number; height: number } | null {
+function parseJpegDimensions(
+  buffer: Buffer,
+): { width: number; height: number } | null {
   let offset = 2;
   while (offset + 3 < buffer.length) {
     if (buffer[offset] !== 0xff) {
@@ -173,7 +196,12 @@ function parseJpegDimensions(buffer: Buffer): { width: number; height: number } 
     offset += 1;
 
     // Markers without payload length
-    if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
+    if (
+      marker === 0xd8 ||
+      marker === 0xd9 ||
+      (marker >= 0xd0 && marker <= 0xd7) ||
+      marker === 0x01
+    ) {
       continue;
     }
     if (offset + 1 >= buffer.length) {
@@ -205,19 +233,21 @@ function parseJpegDimensions(buffer: Buffer): { width: number; height: number } 
   return null;
 }
 
-function parseWebpDimensions(buffer: Buffer): { width: number; height: number } | null {
+function parseWebpDimensions(
+  buffer: Buffer,
+): { width: number; height: number } | null {
   if (buffer.length < 30) {
     return null;
   }
-  const chunk = buffer.subarray(12, 16).toString('ascii');
+  const chunk = buffer.subarray(12, 16).toString("ascii");
 
-  if (chunk === 'VP8X') {
+  if (chunk === "VP8X") {
     const width = 1 + buffer.readUIntLE(24, 3);
     const height = 1 + buffer.readUIntLE(27, 3);
     return { width, height };
   }
 
-  if (chunk === 'VP8L') {
+  if (chunk === "VP8L") {
     if (buffer[20] !== 0x2f) {
       return null;
     }
@@ -230,7 +260,7 @@ function parseWebpDimensions(buffer: Buffer): { width: number; height: number } 
     return { width, height };
   }
 
-  if (chunk === 'VP8 ') {
+  if (chunk === "VP8 ") {
     if (buffer[23] !== 0x9d || buffer[24] !== 0x01 || buffer[25] !== 0x2a) {
       return null;
     }
