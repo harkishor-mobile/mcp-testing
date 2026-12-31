@@ -27,7 +27,7 @@
 - **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
 - **Tasks Created (backend-first with `blocked_by` dependencies):**
-  - Backend: **`NK-1`–`NK-4` `Done`** · `NK-5` (B5) → `NK-8` (B8) `Todo` · `NK-15` `Done` · `NK-16` `Backlog` *(code/live HTTP done; Chrome DevTools pending)*
+  - Backend: **`NK-1`–`NK-5` `Done`** · `NK-6` (B6) → `NK-8` (B8) `Todo` · `NK-15` `Done` · `NK-16` `Backlog` *(code/live HTTP done; Chrome DevTools pending)*
   - Frontend: `NK-9` (F1) → `NK-14` (F6) `Backlog`
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
@@ -126,3 +126,10 @@
   - **`LocationModule` (Geoapify):** Greater Austin bounding-box proxy (`AUSTIN_BOUNDS_*`), `5s` timeout, `5m` in-memory cache (`max 500`), `20/min/IP` throttle, `GET /api/v1/location/autocomplete` (`@Public`, `q` 3–100) and `GET /api/v1/location/geocode` (Bearer).
   - **`NotificationsModule` (Resend):** 10 HTML-escaped reusable templates (Welcome, Email Verify OTP, Password Reset, Confirmed/Cancelled customer+owner, Payment Failed, Expired, Late-Payment Refund), `NotificationLog` `(eventType, recipient, sourceEventId)` dedupe, non-blocking failure logging; `AuthMailService` refactored to delegate (zero duplication); Welcome email wired on signup.
   - Verified: zero `any`/secrets, `typecheck`/lint/build, 7/7 unit suites (54/54), 3/3 E2E suites (14/14). No DB migrations needed.
+- **Completed `NK-5` (B5 – Categories, Business & Service Modules):**
+  - No new packages or DB migrations needed (reused `UploadsModule`, `LocationModule`, Prisma schema, `ADR-17` envelopes, `ADR-18` Bearer-only auth).
+  - **`CategoriesModule`:** `GET /api/v1/categories`, `GET /api/v1/categories/:slug` (`@Public`, active seeded categories).
+  - **`BusinessesModule`:** Public `GET /api/v1/businesses` (parameterized `pg_trgm` + Haversine miles + bounding box + explicit Postgres casts + matching `COUNT(*)` pagination, NO `nextAvailableSlot`, enforces `ACTIVE` + `owner.isActive` + `>= 1` active service), `GET /api/v1/businesses/:slug` (same active/owner/service check). Owner `/api/v1/owner/business`: `GET/POST/PATCH` (`ownerId @unique` `409`, Greater Austin geocode, immutable slug post-approval), `submit-for-review` (checklist), `pause`/`resume`, gallery CRUD (`max 15`, `4 MB`, compensating cleanup, atomic single `isCover`, auto-promote next cover on delete, cross-owner `403`).
+  - **`ServicesModule`:** Owner `/api/v1/owner/services`: `GET/POST/PATCH/DELETE`, `PATCH reorder` (declared before `:serviceId`), `POST/DELETE :serviceId/image`, `priceCents >= 50`, `15–480m`, cross-owner `403`, soft-deactivate last active service atomically pauses `ACTIVE` business with warning (confirmed bookings preserved).
+  - Real Neon smoke test caught & fixed Postgres `least(1.0, double precision)` type mismatch by adding explicit `::float8` / `::numeric` / `::int` / `::text` casts; all 4 sort modes verified `200 OK` against Neon `development` (`10` seeded categories returned).
+  - Verified: `prisma validate`, `migrate status` up to date, `typecheck`/lint/build, 11/11 unit suites (65/65), 4/4 E2E suites (16/16), live Neon smoke tests passed.

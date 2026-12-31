@@ -46,7 +46,7 @@
 | 2 | `NK-2` | B2 – Prisma & Neon PostgreSQL Setup | `NK-1` | **`Done`** |
 | 3 | `NK-3` | B3 – Authentication & User Management | `NK-1`, `NK-2` | **`Done`** |
 | 4 | `NK-4` | B4 – Cloudinary, Geoapify & Resend Integrations | `NK-1`, `NK-2` | **`Done`** |
-| 5 | `NK-5` | B5 – Categories, Business & Service Modules | `NK-2`, `NK-3`, `NK-4` | `Todo` |
+| 5 | `NK-5` | B5 – Categories, Business & Service Modules | `NK-2`, `NK-3`, `NK-4` | **`Done`** |
 | 6 | `NK-6` | B6 – Availability Engine & Reviews | `NK-5` | `Todo` |
 | 7 | `NK-7` | B7 – Bookings, Pricing & Stripe TEST-Mode Payments | `NK-3`, `NK-4`, `NK-5`, `NK-6` | `Todo` |
 | 8 | `NK-8` | B8 – Scheduled Jobs & Swagger Documentation | `NK-5`, `NK-6`, `NK-7` | `Todo` |
@@ -85,8 +85,8 @@
 - [x] **Authentication (`NK-3` / B3 — v1.2 baseline)** (committed in `74ab631`: register, login, `15m` access JWT, rotating `RefreshSession` + reuse detection, `@Public()` logout, logout-all, forgot/reset/change password, 6-digit OTP email verify with `AuthToken.attempts` lockout & dev-only `'123456'`, `ADMIN` self-reg blocked, global `JwtAuthGuard` + `RolesGuard`, Resend `AuthMailService`; `typecheck`/lint/build/50 unit/11 E2E verified) — *Status: Completed (pending v1.3 `ADR-17`/`ADR-18` refactor)*
 - [ ] **Backend v1.3 refactor (`NK-16` / B3b — `ADR-17` & `ADR-18`)** (cookies/`cookie-parser`/`CsrfOriginGuard` removed; `ResponseEnvelopeInterceptor`, unified filters, `{ field, message }[]` validation errors, empty `204`, Bearer-only `JwtAuthGuard`, JSON token pair responses, `bearerAuth` Swagger, Option W2 docs; `typecheck`/lint/build/41 unit/12 E2E/live HTTP against Neon passed; **Chrome DevTools UI verification pending remote debugging**) — *Status: In Progress*
 - [x] **User module (`NK-3` + `NK-4`)** (`GET/PATCH /users/me`, `POST/DELETE /users/me/avatar` with magic-byte Cloudinary upload, `512×512` `f_auto`/`q_auto`, safe replace + compensating cleanup) — *Status: Completed*
-- [ ] **Business module** (Greater Austin Haversine `$queryRaw` + `pg_trgm` search, single-business owner CRUD, `submit-for-review`, `pause`/`resume`, gallery max 15 + single `isCover`) — *Status: Pending*
-- [ ] **Service module** (CRUD, `priceCents >= 50`, `15–480m`, reorder, image upload/delete, soft deactivate) — *Status: Pending*
+- [x] **Business module (`NK-5` / B5)** (Greater Austin Haversine `$queryRaw` + `pg_trgm` search with explicit Postgres casts, single-business owner CRUD, `submit-for-review`, `pause`/`resume`, gallery max 15 + single `isCover`, `GET /categories`) — *Status: Completed*
+- [x] **Service module (`NK-5` / B5)** (CRUD, `priceCents >= 50`, `15–480m`, reorder, image upload/delete, soft deactivate with atomic auto-pause of last active service) — *Status: Completed*
 - [ ] **Availability module** (hours `0=Sun…6=Sat`, `openTime < closeTime`, blocked times + conflict warnings, configurable scheduling params, DST-safe `America/Chicago` engine) — *Status: Pending*
 - [ ] **Booking & review modules** (64-bit advisory lock, `Idempotency-Key`/hold resume, self-booking `403`, atomic cancel, `COMPLETED >= endAt`, `NO_SHOW >= startAt+15m`, non-self reviews + atomic rating agg) — *Status: Pending*
 - [ ] **Scheduled jobs** (`@nestjs/schedule`: 5m orphan-hold sweeper, 48h auto-complete, refund retry sweeper, daily 90d webhook PII redaction) — *Status: Pending*

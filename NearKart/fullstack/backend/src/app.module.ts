@@ -8,9 +8,12 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor';
 import { validateEnv } from './config/env.validation';
 import { AuthModule } from './modules/auth/auth.module';
+import { BusinessesModule } from './modules/businesses/businesses.module';
+import { CategoriesModule } from './modules/categories/categories.module';
 import { HealthModule } from './modules/health/health.module';
 import { LocationModule } from './modules/location/location.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ServicesModule } from './modules/services/services.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -37,6 +40,9 @@ import { PrismaModule } from './prisma/prisma.module';
     NotificationsModule,
     AuthModule,
     UsersModule,
+    CategoriesModule,
+    BusinessesModule,
+    ServicesModule,
     HealthModule,
   ],
   providers: [
