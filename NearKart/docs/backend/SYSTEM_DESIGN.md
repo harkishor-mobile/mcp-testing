@@ -1,0 +1,676 @@
+# NearKart — Backend System Design Specification
+
+> **Document Status:** Updated v1.2 — Targeted Patch Resolving `REVIEW_REPORT_V1_1.md` Findings · **Pending Fresh Architecture Review**  
+> **Last Updated:** 2026-12-31  
+> **Framework:** NestJS + TypeScript (strict mode)  
+> **Database:** Neon PostgreSQL + Prisma ORM  
+> **API Docs:** Swagger (`@nestjs/swagger`)  
+> **Deployment Target:** Render (Paid Always-On in Production, `ADR-14`)  
+> **Market Context:** Greater Austin Metro Area, TX · USD (`$`, integer cents) · `America/Chicago`
+
+> [!CAUTION]
+> **Pre-Production Blocker (`ADR-01` & `ADR-02`):** Do **not** enable live Stripe payments (`sk_live_*`) until professional legal and accounting validation confirms Texas/Austin sales-tax treatment and single-account payment/payout/1099-K compliance.
+
+---
+
+## 1. Overall Backend Architecture
+
+The NearKart backend (`fullstack/backend/`) is a **modular monolith** built with **NestJS**, designed for strict domain boundaries, transactional booking safety, idempotent payment reconciliation, and future extensibility to Stripe Connect (`ADR-01`) and the Phase 5 Admin Portal.
+
+```mermaid
+flowchart LR
+    Client["Next.js Frontend (Vercel / BFF Proxy)"] -->|HTTPS REST /api/v1 + HttpOnly Cookies| API["NestJS Backend (Render Always-On)"]
+    Stripe["Stripe Platform"] -->|POST /api/v1/webhooks/stripe (raw body)| API
+    API --> Prisma["Prisma ORM + $queryRaw"]
+    Prisma --> DB["Neon PostgreSQL (+ btree_gist, pg_trgm)"]
+    Cron["@nestjs/schedule Jobs"] --> API
+    API -->|Checkout & Refunds| Stripe
+    API -->|Transactional Emails| Resend["Resend API"]
+    API -->|Geocoding & Autocomplete| Geoapify["Geoapify API"]
+    API -->|Server-Side Image Upload| Cloudinary["Cloudinary API"]
+```
+
+### Architectural Principles
+1. **Backend as Single Source of Truth:** Totals, tax hooks, slot alignment, scheduling bounds, cancellation eligibility, and state transitions are computed and enforced exclusively server-side.
+2. **Modular Monolith:** Clean NestJS domain modules with no premature microservices.
+3. **Strict Layering:** `Controller → Service → Repository/Prisma → Integration Client`.
+4. **Defense-in-Depth Concurrency:** 64-bit PostgreSQL advisory lock + `btree_gist` `EXCLUDE` constraint on `CONFIRMED` bookings + scheduled orphan-hold sweeper (`ADR-14`, `ADR-15`).
+5. **Two-Step Webhook Idempotency & Auditability:** Every Stripe event is claimed/persisted outside domain transactions so failures/retries are never lost on rollback (`ADR-15`).
+6. **Connect-Ready Payment Abstraction:** Stripe calls isolated in `StripeService`/`PaymentsService` with decoupled `Payment`/`Refund` models so Stripe Connect can be added post-MVP without rewriting booking flows (`ADR-01`).
+
+---
+
+## 2. NestJS Module Architecture
+
+| Module | Responsibility | External Integrations |
+| --- | --- | --- |
+| `ConfigModule` (global) | Env loading & schema validation on startup (fail-fast) | Env vars |
+| `ScheduleModule` (global) | Scheduled jobs: orphan-hold sweeper (5m), auto-complete (15m/hourly), webhook PII pruning (daily) | — |
+| `PrismaModule` (global) | Managed `PrismaService` lifecycle, graceful shutdown | Neon PostgreSQL |
+| `HealthModule` | Liveness & DB readiness (`GET /api/v1/health`, `@SkipThrottle()`) | DB ping |
+| `AuthModule` | Register, login, refresh rotation + reuse detection, logout, logout-all, forgot/reset/change password, email verify | `bcrypt`, JWT, Resend |
+| `UsersModule` | Profile read/update, avatar upload/delete | Cloudinary |
+| `CategoriesModule` | Public active category list (10 seeded MVP categories) | — |
+| `BusinessesModule` | Public Greater Austin search/filter/sort/profile, owner single-business CRUD, submit-for-review, pause/resume, gallery CRUD | Geoapify, Cloudinary |
+| `ServicesModule` | Service CRUD, soft-deactivation, reorder, optional service image upload/delete | Cloudinary |
+| `AvailabilityModule` | Weekly hours (`0=Sun…6=Sat`), blocked times, business scheduling parameters, DST-safe slot computation | — |
+| `BookingsModule` | Transactional booking creation (`Idempotency-Key` / hold resume), customer & owner booking queries, atomic cancel, complete, no-show, auto-complete | Stripe (via PaymentsModule), NotificationsModule |
+| `PaymentsModule` | `PricingService`, Stripe Checkout creation, raw-body webhook controller, two-step idempotent webhook dispatcher, late-payment auto-refund, retry-safe `Refund` handling | Stripe SDK |
+| `ReviewsModule` | Review creation (`COMPLETED` bookings only, non-self), atomic rating aggregation | — |
+| `NotificationsModule` | Resend client, HTML-escaped templates, deduplicated `NotificationLog` | Resend |
+| `LocationModule` | Geoapify autocomplete & geocoding proxy (throttled + cached, key server-side) | Geoapify |
+| `UploadsModule` | Shared magic-byte image validator & Cloudinary upload/destroy helpers (no standalone public routes) | Cloudinary |
+
+---
+
+## 3. Layer Responsibilities
+
+| Layer | Responsibility | Must NOT Do |
+| --- | --- | --- |
+| **Controller** | Route mapping, Swagger decorators, DTO binding, guards (`JwtAuthGuard`, `RolesGuard`, `CsrfOriginGuard`), extracting `@CurrentUser()` or `req.rawBody` | Business logic, direct Prisma queries, external SDK calls |
+| **Service** | Domain rules, state machine validation, pricing (`PricingService`), transactions, ownership enforcement, scheduling rules | Direct HTTP response manipulation |
+| **Repository / Prisma** | Parameterized Prisma queries, `$queryRaw` Haversine search, advisory lock queries | HTTP concerns, Stripe/Resend HTTP calls |
+| **Integration Client** | Wrapping Stripe, Resend, Geoapify, Cloudinary SDKs; timeouts; idempotency keys; error normalization | Owning domain state transitions |
+| **DTOs & Mappers** | Strict `class-validator` rules + safe response serialization (never returning `passwordHash`, `tokenHash`, secrets, or private PII in public routes) | Returning raw Prisma models directly |
+
+---
+
+## 4. Database Architecture
+
+- **Engine:** Neon PostgreSQL (`btree_gist` and `pg_trgm` extensions enabled in initial migration).
+- **Connections:** Pooled `DATABASE_URL` for runtime; direct `DIRECT_URL` for Prisma migrations (`prisma migrate deploy` in Render Pre-Deploy step).
+- **Primary Keys:** UUID (`@default(uuid())`).
+- **Booking Reference Sequence:** PostgreSQL sequence `booking_number_seq` formatted as `NK-YYYY-XXXXXX` (race-safe, zero `count()+1` collisions).
+- **Timestamps:** UTC `TIMESTAMPTZ(6)` (`@db.Timestamptz(6)`). Local operating hours stored as `"HH:mm"` strings interpreted in `Business.timezone` (default `America/Chicago`).
+- **Money:** Integer cents (`Int`) everywhere + explicit `currency` (`"USD"`). Never `Float` for currency.
+- **Deletion Integrity (`onDelete: Restrict`):** All financial and historical relations (`Booking.customer`, `Booking.business`, `Booking.service`, `Payment.booking`, `Refund.payment`) **must** use `onDelete: Restrict`. Users/services/businesses are soft-deactivated (`isActive = false` / `status = SUSPENDED`) rather than hard-deleted.
+- **Key Indexes & Constraints:**
+  - `User`: `email` (unique, always stored lowercase/trimmed)
+  - `RefreshSession`: `tokenHash` (unique), `familyId`, `(userId, revokedAt)`, `expiresAt`
+  - `AuthToken`: `tokenHash` (unique), `(userId, type, expiresAt)`
+  - `Business`: `ownerId` (**unique**, `ADR-03`), `slug` (unique), `status`, `(latitude, longitude)`, `averageRating`, `pg_trgm` GIN index on `name` & `description`
+  - `BusinessImage`: `(businessId, displayOrder)`; partial unique index on `(businessId) WHERE is_cover = true` (single source of truth for cover image!)
+  - `BusinessHours`: unique `(businessId, dayOfWeek)`
+  - `Service`: `(businessId, isActive, displayOrder)`, `categoryId`, `priceCents`, `pg_trgm` GIN index on `name`
+  - `Booking`: `bookingNumber` (unique), `(businessId, startAt, endAt, status)`, `(customerId, status)`, `(status, expiresAt)`, `(status, endAt)` (for sweeper & auto-complete jobs), `@@unique([customerId, idempotencyKey])` *(PostgreSQL treats multiple `NULL`s as distinct natively, so standard Prisma `@@unique` supports optional keys cleanly)*
+  - `Booking` **DB Exclusion Constraint (`ADR-15` / `NEW-2`):**
+    ```sql
+    CREATE EXTENSION IF NOT EXISTS btree_gist;
+    ALTER TABLE "Booking"
+      ADD CONSTRAINT booking_no_overlap_confirmed
+      EXCLUDE USING gist (
+        business_id WITH =,
+        tstzrange(start_at, end_at, '[)') WITH &&
+      )
+      WHERE (status = 'CONFIRMED');
+    ```
+    *(Note: PostgreSQL treats `timestamptz + interval` as `STABLE`, not `IMMUTABLE`, so a `GENERATED ALWAYS AS` column for `buffered_end_at` is **not** valid in Postgres. To enforce buffers at the DB layer beyond the 64-bit advisory lock, either maintain a `buffered_end_at TIMESTAMPTZ(6)` column via a `BEFORE INSERT OR UPDATE` trigger and index `tstzrange(start_at, buffered_end_at, '[)')`, or keep `EXCLUDE` on `[start_at, end_at)` while relying on the advisory lock for trailing buffer enforcement. Recommended MVP baseline: trigger-maintained `buffered_end_at` optional during Phase 3 migration review; advisory lock always enforces trailing buffer.)*
+  - `Payment`: `bookingId` (unique), `stripeCheckoutSessionId` (unique), `stripePaymentIntentId` (unique)
+  - `Refund`: `paymentId`, `stripeRefundId` (unique nullable), `idempotencyKey` (unique)
+  - `StripeWebhookEvent`: `stripeEventId` (unique), `(processingStatus, createdAt)`
+  - `Review`: `bookingId` (unique), `(businessId, isVisible)`
+  - `NotificationLog`: `@@unique([eventType, recipient, sourceEventId])` *(prevents duplicate delivery for the same event/attempt while allowing distinct `PAYMENT_FAILED` emails across multiple declined cards using each Stripe `event.id`, `NEW-8`)*, `(status, createdAt)`
+
+---
+
+## 5. Prisma Data Models & Enums
+
+### Enums
+```prisma
+enum UserRole {
+  CUSTOMER
+  BUSINESS_OWNER
+  ADMIN // Reserved for Phase 5
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum BusinessStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  SUSPENDED
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  CANCELLED_BY_CUSTOMER
+  CANCELLED_BY_BUSINESS
+  COMPLETED
+  NO_SHOW
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUND_PENDING
+  PARTIALLY_REFUNDED
+  REFUNDED
+  EXPIRED
+}
+
+enum RefundReason {
+  CUSTOMER_CANCEL
+  BUSINESS_CANCEL
+  LATE_PAYMENT_CONFLICT
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum WebhookProcessingStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum NotificationChannel {
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+```
+*(Note: Unused `PaymentStatus.PROCESSING` removed for card-only Checkout MVP.)*
+
+### Core Model Summary (with Exact Scalar Types)
+| Model | Key Fields & Types | Notes |
+| --- | --- | --- |
+| `User` | `id` (UUID), `email` (`VarChar(255)` unique), `passwordHash` (`VarChar(255)`), `firstName` (`VarChar(100)`), `lastName` (`VarChar(100)`), `phone?` (`VarChar(30)`), `role` (`UserRole`), `avatarUrl?`, `avatarPublicId?`, `emailVerified` (`Boolean @default(false)`), `passwordChangedAt?` (`Timestamptz(6)`), `isActive` (`Boolean @default(true)`), timestamps | Never expose `passwordHash` |
+| `RefreshSession` | `id` (UUID), `userId` (FK User `Cascade`), `familyId` (UUID), `tokenHash` (`VarChar(64)` unique — SHA-256), `replacedBySessionId?` (UUID), `expiresAt` (`Timestamptz(6)`), `revokedAt?`, `revokedReason?`, `userAgent?`, `ipAddress?`, `createdAt` | Rotating refresh sessions + family reuse detection (`ADR-06`) |
+| `AuthToken` | `id` (UUID), `userId` (FK User `Cascade`), `type` (`AuthTokenType`), `tokenHash` (`VarChar(64)` unique), `expiresAt` (`Timestamptz(6)`), `usedAt?`, `createdAt` | Single-use email verify / password reset tokens (`ADR-05`) |
+| `Business` | `id` (UUID), `ownerId` (UUID **unique**, FK User `Restrict`), `name` (`VarChar(150)`), `slug` (`VarChar(180)` unique, immutable post-approval), `description` (`Text`), `phone` (`VarChar(30)`), `email` (`VarChar(255)`), `addressLine1`, `addressLine2?`, `city`, `state` (`VarChar(10)`), `postalCode` (`VarChar(20)`), `country` (`VarChar(2) @default("US")`), `latitude` (`Decimal(9,6)`), `longitude` (`Decimal(9,6)`), `timezone` (`VarChar(64) @default("America/Chicago")`), `status` (`BusinessStatus @default(DRAFT)`), `isVerified` (`Boolean @default(false)` — set `true` atomically when operator approves `PENDING_REVIEW → ACTIVE`, `NEW-7`), `submittedForReviewAt?`, `approvedAt?`, `cancellationHours` (`Int @default(24)` — presets `12\|24\|48`), `slotIntervalMinutes` (`Int @default(15)` — presets `15\|30\|60`), `minLeadTimeMinutes` (`Int @default(60)`), `bufferMinutes` (`Int @default(0)`), `maxAdvanceDays` (`Int @default(90)`), `averageRating` (`Decimal(3,2) @default(0)`), `reviewCount` (`Int @default(0)`), timestamps | Single owner 1:1 (`ADR-03`), manual approval (`ADR-04`), configurable scheduling (`ADR-11`), cover image lives solely on `BusinessImage.isCover` |
+| `Category` | `id` (UUID), `name` (`VarChar(100)`), `slug` (`VarChar(120)` unique), `description?`, `icon?`, `displayOrder` (`Int`), `isActive` (`Boolean @default(true)`), timestamps | 10 seeded MVP categories |
+| `BusinessCategory` | `businessId`, `categoryId` (composite PK) | Many-to-many |
+| `BusinessImage` | `id` (UUID), `businessId` (FK Business `Cascade`), `imageUrl`, `publicId`, `altText?` (`VarChar(200)`), `displayOrder` (`Int`), `isCover` (`Boolean @default(false)`), `createdAt` | Max 15 per business; single source of truth for cover |
+| `BusinessHours` | `id` (UUID), `businessId` (FK Business `Cascade`), `dayOfWeek` (`Int`: **`0=Sunday … 6=Saturday`**), `openTime?` (`VarChar(5)` `"09:00"`), `closeTime?` (`VarChar(5)` `"18:00"`), `isClosed` (`Boolean @default(false)`) | Unique `(businessId, dayOfWeek)`; `openTime < closeTime` |
+| `BusinessBlockedTime` | `id` (UUID), `businessId` (FK Business `Cascade`), `startAt` (`Timestamptz(6)`), `endAt` (`Timestamptz(6)`), `reason?` (`VarChar(200)`), `createdAt` | `startAt < endAt` |
+| `Service` | `id` (UUID), `businessId` (FK Business `Restrict`), `categoryId` (FK Category `Restrict`), `name` (`VarChar(150)`), `description?` (`Text`), `durationMinutes` (`Int`, `15–480`), `priceCents` (`Int`, `>= 50`), `currency` (`VarChar(3) @default("USD")`), `imageUrl?`, `imagePublicId?`, `isActive` (`Boolean @default(true)`), `displayOrder` (`Int`), timestamps | Soft-deactivate only |
+| `Booking` | `id` (UUID), `bookingNumber` (`VarChar(24)` unique), `idempotencyKey?` (`VarChar(100)`), `customerId` (FK User `Restrict`), `businessId` (FK Business `Restrict`), `serviceId` (FK Service `Restrict`), `serviceNameSnapshot` (`VarChar(150)`), `serviceDurationMinutesSnapshot` (`Int`), `cancellationHoursSnapshot` (`Int`), `bufferMinutesSnapshot` (`Int @default(0)`), `startAt` (`Timestamptz(6)`), `endAt` (`Timestamptz(6)`), `timezone` (`VarChar(64)`), `subtotalCents` (`Int`), `taxCents` (`Int`), `platformFeeCents` (`Int`), `totalCents` (`Int`), `currency` (`VarChar(3)`), `status` (`BookingStatus`), `customerNotes?` (`VarChar(500)`), `cancellationReason?` (`VarChar(500)`), `cancelledAt?`, `cancelledByUserId?`, `completedAt?`, `noShowMarkedAt?`, `autoCompleted` (`Boolean @default(false)`), `expiresAt?` (`Timestamptz(6)`), timestamps | Immutable snapshots; financial `Restrict` delete protection |
+| `Payment` | `id` (UUID), `bookingId` (unique, FK Booking `Restrict`), `stripeCheckoutSessionId?` (unique), `stripeCheckoutUrl?` (`Text`), `stripePaymentIntentId?` (unique), `stripeChargeId?`, `amountCents` (`Int` — **invariant: `Payment.amountCents === Booking.totalCents`**), `refundedAmountCents` (`Int @default(0)`), `currency` (`VarChar(3)` — **invariant: equals `Booking.currency`**), `status` (`PaymentStatus`), `paidAt?`, `refundedAt?`, `failureReason?`, `anomalyFlag` (`Boolean @default(false)`), timestamps | 1:1 with Booking; Connect-adaptable (`ADR-01`) |
+| `Refund` | `id` (UUID), `paymentId` (FK Payment `Restrict`), `stripeRefundId?` (unique), `idempotencyKey` (`VarChar(120)` unique), `amountCents` (`Int`), `currency` (`VarChar(3)`), `reason` (`RefundReason`), `status` (`RefundStatus @default(PENDING)`), `attemptCount` (`Int @default(0)`), `errorMessage?`, `succeededAt?`, timestamps | Supports late-payment & retry-safe refunds (`HIGH-1`, `ADR-10`) |
+| `StripeWebhookEvent` | `id` (UUID), `stripeEventId` (`VarChar(120)` unique), `eventType` (`VarChar(100)`), `apiVersion?`, `payload` (`Json`), `processingStatus` (`WebhookProcessingStatus`), `processedAt?`, `errorMessage?`, `retryCount` (`Int @default(0)`), `redactedAt?`, timestamps | Two-step persistence + 90-day PII redaction (`ADR-15`) |
+| `Review` | `id` (UUID), `bookingId` (unique, FK Booking `Restrict`), `customerId` (FK User `Restrict`), `businessId` (FK Business `Restrict`), `rating` (`Int`, `1–5`), `comment?` (`VarChar(1000)`), `isVisible` (`Boolean @default(true)`), timestamps | Non-self `COMPLETED` bookings only |
+| `NotificationLog` | `id` (UUID), `userId?`, `bookingId?`, `sourceEventId` (`VarChar(120)` — e.g., Stripe `event.id`, `booking:<id>:confirmed`, `auth:<tokenId>`), `channel` (`NotificationChannel`), `eventType` (`VarChar(80)`), `providerMessageId?`, `recipient` (`VarChar(255)`), `status` (`NotificationStatus`), `errorMessage?`, `sentAt?`, `createdAt` | Deduplicated Resend audit log (`ADR-13`, `NEW-8`) |
+
+---
+
+## 6. Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    User ||--o{ RefreshSession : has_sessions
+    User ||--o{ AuthToken : has_tokens
+    User ||--o| Business : owns_one
+    User ||--o{ Booking : books
+    User ||--o{ Review : writes
+    User ||--o{ NotificationLog : receives
+
+    Business ||--o{ BusinessCategory : categorized_as
+    Category ||--o{ BusinessCategory : includes
+    Category ||--o{ Service : classifies
+
+    Business ||--o{ BusinessImage : has_gallery
+    Business ||--o{ BusinessHours : defines_schedule
+    Business ||--o{ BusinessBlockedTime : blocks_time
+    Business ||--o{ Service : offers
+    Business ||--o{ Booking : receives
+    Business ||--o{ Review : gets
+
+    Service ||--o{ Booking : reserved_for
+    Booking ||--|| Payment : paid_by
+    Payment ||--o{ Refund : refunded_by
+    Booking ||--o| Review : reviewed_in
+    Booking ||--o{ NotificationLog : triggers
+```
+
+---
+
+## 7. REST API Design & Endpoint Contracts
+
+**Base Prefix:** `/api/v1`  
+**Swagger Docs:** `/api/docs` (documents both `cookieAuth` and optional dev `bearerAuth` schemes)
+
+### Standard Response Envelopes
+- **Paginated List:** `{ data: T[], meta: { page, limit, total, totalPages } }`
+- **Error Envelope:**
+```json
+{
+  "statusCode": 409,
+  "error": "Conflict",
+  "message": "The selected time slot is no longer available.",
+  "requestId": "req_...",
+  "timestamp": "2026-12-31T18:00:00.000Z",
+  "path": "/api/v1/bookings"
+}
+```
+
+### Endpoint Inventory
+
+#### Health
+| Method | Endpoint | Auth | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Public (`@SkipThrottle()`) | Liveness + `SELECT 1` DB check |
+
+#### Auth & Profile (`ADR-05`, `ADR-06`, `ADR-07`)
+| Method | Endpoint | Auth | Key Request / Response Notes |
+| --- | --- | --- | --- |
+| `POST` | `/auth/register` | Public (throttled) | `{ email, password (8–128), firstName, lastName, role: CUSTOMER \| BUSINESS_OWNER }`; lowercases email; sends Welcome + Verify emails; sets auth cookies |
+| `POST` | `/auth/login` | Public (throttled) | `{ email, password }`; generic `401 Invalid email or password`; issues `15m` access + rotating refresh cookie |
+| `POST` | `/auth/refresh` | Refresh Cookie | Rotates refresh token atomically; revokes family on token reuse |
+| `POST` | `/auth/logout` | **`@Public()`** (reads `nk_refresh` cookie) | Works even when `nk_access` (`15m`) is expired (`NEW-4`); revokes `RefreshSession` family if present; clears both cookies; returns `200` idempotently |
+| `POST` | `/auth/logout-all` | Auth | Revokes all `RefreshSession` rows for current user & clears cookies |
+| `POST` | `/auth/forgot-password` | Public (throttled) | `{ email }`; always returns `200` generic message (no user enumeration) |
+| `POST` | `/auth/reset-password` | Public (throttled) | `{ token, newPassword }`; validates single-use hashed token; revokes all sessions |
+| `POST` | `/auth/change-password` | Auth | `{ currentPassword, newPassword }`; identifies current `familyId` from `nk_refresh` cookie, revokes **all other** families, rotates current device's refresh token & reissues cookies (if no `nk_refresh` cookie e.g. Bearer test, revokes all sessions) (`NEW-4`) |
+| `POST` | `/auth/verify-email` | Public | `{ token }`; marks `emailVerified = true` |
+| `POST` | `/auth/resend-verification` | Auth (throttled) | Resends single-use verify link |
+| `GET` | `/auth/me` | Auth | Safe user DTO (`id, email, firstName, lastName, phone, role, avatarUrl, emailVerified, hasBusiness`) |
+| `PATCH` | `/users/me` | Auth | `{ firstName?, lastName?, phone? }` |
+| `POST` | `/users/me/avatar` | Auth | Multipart image (JPEG/PNG/WebP magic-byte, **≤ 4 MB**, `NEW-9`) → Cloudinary |
+
+#### Categories & Location (Public)
+| Method | Endpoint | Auth | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/categories` | Public | Active categories ordered by `displayOrder` |
+| `GET` | `/location/autocomplete?q=...` | Public (strictly throttled 20/min/IP) | `q` 3–100 chars; cached short-TTL; biased to Greater Austin metro |
+
+#### Businesses (Public Discovery — standardized on `:slug`)
+| Method | Endpoint | Auth | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/businesses` | Public | Filters: `q`, `category`, `lat`, `lng`, `radiusMiles`, `minPriceCents`, `maxPriceCents`, `minRating`, `sort` (`relevance\|distance\|rating\|price`), `page`, `limit` (max 50). No `nextAvailableSlot` (`ADR-13`). Only `status = 'ACTIVE' AND owner.isActive = true AND >= 1 active service` (`HIGH-4`). |
+| `GET` | `/businesses/:slug` | Public | Profile, gallery (cover first), hours (`0=Sun…6=Sat`), scheduling meta, cancellation preset, grouped active services |
+| `GET` | `/businesses/:slug/reviews` | Public | Paginated visible reviews (`firstName`, `lastInitial`, `rating`, `comment`, `createdAt` — zero private PII) |
+| `GET` | `/businesses/:slug/availability?serviceId=...&date=YYYY-MM-DD` | Public | Returns `{ timezone: "America/Chicago", date, slots: [{ startAtUtc, endAtUtc, displayTime }] }`. Rejects past dates or `> today + maxAdvanceDays`. |
+
+#### Owner — Business, Gallery, Services & Availability (`BUSINESS_OWNER`)
+| Method | Endpoint | Auth | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/owner/business` | `BUSINESS_OWNER` | Owner's single business (`404` if not yet created) |
+| `POST` | `/owner/business` | `BUSINESS_OWNER` | Creates `DRAFT` business (geocodes Greater Austin address via Geoapify; unique collision-safe slug). Returns `409` if owner already has a business (`ADR-03`). |
+| `PATCH` | `/owner/business` | `BUSINESS_OWNER` | Updates profile, categories, `cancellationHours` (`12\|24\|48`), scheduling params (`slotIntervalMinutes`, `minLeadTimeMinutes`, `bufferMinutes`, `maxAdvanceDays`). Slug immutable post-approval. |
+| `POST` | `/owner/business/submit-for-review` | `BUSINESS_OWNER` | Validates readiness checklist (geocoded address + ≥ 1 active service + weekly hours); `DRAFT → PENDING_REVIEW` (`ADR-04`) |
+| `POST` | `/owner/business/pause` | `BUSINESS_OWNER` | `ACTIVE → PAUSED` (warns about existing confirmed bookings; does not auto-cancel) |
+| `POST` | `/owner/business/resume` | `BUSINESS_OWNER` | `PAUSED → ACTIVE` (requires `>= 1` active service & `owner.isActive = true`) |
+| `POST` | `/owner/business/images` | `BUSINESS_OWNER` | Multipart upload (magic-byte, **≤ 4 MB**, max 15 images, `NEW-9`) → Cloudinary |
+| `PATCH` | `/owner/business/images/reorder` | `BUSINESS_OWNER` | `{ imageIds: string[], coverImageId: string }` — atomically sets `displayOrder` and single `isCover=true` |
+| `DELETE` | `/owner/business/images/:imageId` | `BUSINESS_OWNER` | Deletes DB record & Cloudinary asset; if deleted image was cover, promotes lowest `displayOrder` remaining image |
+| `GET` | `/owner/services` | `BUSINESS_OWNER` | All services (active & inactive) |
+| `POST` | `/owner/services` | `BUSINESS_OWNER` | `{ name, categoryId, description?, durationMinutes (15–480), priceCents (>= 50) }` |
+| `PATCH` | `/owner/services/:serviceId` | `BUSINESS_OWNER` | Update details / `isActive` |
+| `PATCH` | `/owner/services/reorder` | `BUSINESS_OWNER` | `{ serviceIds: string[] }` |
+| `POST` | `/owner/services/:serviceId/image` | `BUSINESS_OWNER` | Optional service image upload (Cloudinary) |
+| `DELETE` | `/owner/services/:serviceId/image` | `BUSINESS_OWNER` | Remove service image |
+| `DELETE` | `/owner/services/:serviceId` | `BUSINESS_OWNER` | Soft-deactivate (`isActive = false`). If this was the **last active service** of an `ACTIVE` business, atomically transition `Business.status` to `PAUSED` and return warning (existing `CONFIRMED` bookings preserved, `HIGH-4`). Same rule applies to `PATCH` setting `isActive: false`. |
+| `PUT` | `/owner/availability/hours` | `BUSINESS_OWNER` | Replaces 7-day hours (`dayOfWeek: 0–6`, `openTime < closeTime` if open); returns warning list of future `CONFIRMED` bookings now outside hours |
+| `GET` | `/owner/availability/blocked-times` | `BUSINESS_OWNER` | Lists upcoming blocked times |
+| `POST` | `/owner/availability/blocked-times` | `BUSINESS_OWNER` | `{ startAt, endAt, reason? }`; validates `startAt < endAt`; warns on overlapping `CONFIRMED` bookings |
+| `DELETE` | `/owner/availability/blocked-times/:id` | `BUSINESS_OWNER` | Deletes blocked time |
+
+#### Bookings, Checkout & Reviews (`ADR-08`–`ADR-12`, `ADR-15`)
+| Method | Endpoint | Auth | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/bookings` | `CUSTOMER \| BUSINESS_OWNER` | Body: `{ businessId, serviceId, startAt, customerNotes? }` + optional `Idempotency-Key` header. Rejects `customer.id === business.ownerId` (`403`). Returns `{ booking, checkoutUrl }`. |
+| `GET` | `/bookings/me` | `CUSTOMER \| BUSINESS_OWNER` | Current user's customer bookings (paginated, status filter) |
+| `GET` | `/bookings/:id` | Booking customer OR business owner | Returns booking, payment, refunds, and active `checkoutUrl` (if `PENDING_PAYMENT` & unexpired) |
+| `POST` | `/bookings/:id/checkout-session` | Booking customer | Resumes active `PENDING_PAYMENT` Checkout URL (idempotent, returns `409` if expired/confirmed) |
+| `POST` | `/bookings/:id/cancel` | Booking customer | Optional `{ reason? }`; blocked at/after `startAt`; atomic cancel + refund if `>= cancellationHoursSnapshot` before `startAt` |
+| `GET` | `/owner/bookings` | `BUSINESS_OWNER` | Incoming bookings filtered by status & date range |
+| `POST` | `/owner/bookings/:id/cancel` | `BUSINESS_OWNER` | Optional `{ reason? }`; always 100% refund if `CONFIRMED` |
+| `POST` | `/owner/bookings/:id/complete` | `BUSINESS_OWNER` | Allowed only when `now >= booking.endAt` |
+| `POST` | `/owner/bookings/:id/no-show` | `BUSINESS_OWNER` | Allowed only when `now >= booking.startAt + 15m` |
+| `POST` | `/bookings/:id/review` | Booking customer (`!= owner`) | `{ rating (1–5), comment? (<= 1000) }`; requires `COMPLETED` |
+
+#### Webhooks
+| Method | Endpoint | Auth | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/webhooks/stripe` | `Stripe-Signature` (`rawBody`) | Excluded from CSRF origin check & throttler; strict raw-body signature verification |
+
+### Core Field-Level DTO Contracts (Phase 3 Swagger Gate, `HIGH-3`)
+Before Phase 3 tasks are marked `Completed`, Swagger (`@nestjs/swagger`) must document exact request/response DTO classes for all endpoints. Baseline required constraints:
+
+| DTO | Key Fields & Constraints |
+| --- | --- |
+| `RegisterDto` | `email` (`@IsEmail`, normalized lowercase, ≤ 255), `password` (`8–128` chars), `firstName` (`1–100`), `lastName` (`1–100`), `role` (`@IsIn(['CUSTOMER', 'BUSINESS_OWNER'])`) |
+| `CreateBusinessDto` | `name` (`2–150`), `description` (`10–2000`), `categoryIds` (`UUID[]`, `1–5`), `phone` (`10–30`), `email`, `addressLine1`, `city`, `state`, `postalCode`, `country` (`"US"`) |
+| `CreateServiceDto` | `name` (`2–150`), `categoryId` (UUID), `description?` (`≤ 1000`), `durationMinutes` (`@IsInt @Min(15) @Max(480)`), `priceCents` (`@IsInt @Min(50) @Max(1000000)`) |
+| `UpdateSchedulingDto` | `cancellationHours` (`@IsIn([12,24,48])`), `slotIntervalMinutes` (`@IsIn([15,30,60])`), `minLeadTimeMinutes` (`0–10080`), `bufferMinutes` (`0–120`), `maxAdvanceDays` (`1–365`) |
+| `CreateBookingDto` | `businessId` (UUID), `serviceId` (UUID), `startAt` (ISO-8601 UTC string), `customerNotes?` (`≤ 500`) + optional header `Idempotency-Key` (`1–100` chars) |
+| `BookingResponseDto` | `id`, `bookingNumber`, `status`, `startAt`, `endAt`, `timezone`, snapshots, `subtotalCents`, `taxCents`, `platformFeeCents`, `totalCents`, `currency`, `payment { status, amountCents, refundedAmountCents, anomalyFlag }`, `refunds[]`, `checkoutUrl?` |
+| `CancelBookingDto` | `reason?` (`≤ 500`) |
+| `CreateReviewDto` | `rating` (`@IsInt @Min(1) @Max(5)`), `comment?` (`≤ 1000`) |
+| `PublicReviewDto` | `id`, `rating`, `comment?`, `createdAt`, `author { firstName, lastInitial }` *(no email/phone)* |
+| `SearchBusinessesQueryDto` | `q?` (`≤ 100`), `category?`, `lat?`, `lng?`, `radiusMiles?` (`1–50`), `minPriceCents?`, `maxPriceCents?`, `minRating?` (`1–5`), `sort?`, `page` (`≥ 1`), `limit` (`1–50`) |
+
+**Ownership Error Code Policy:** Return `403 Forbidden` when an authenticated user attempts to access or mutate a known resource belonging to another user (or attempts self-booking); return `404 Not Found` only when the resource ID does not exist.
+
+---
+
+## 8. Authentication, Session & CSRF Architecture (`ADR-05`, `ADR-06`, `ADR-07`, `CRIT-5`)
+
+- **Password Hashing:** `bcrypt` cost factor `12`.
+- **Tokens:**
+  - **Access JWT:** `HS256`, TTL **`15m`**, payload `{ sub, email, role }`. Stored in `HttpOnly; Secure (prod); SameSite=Lax; Path=/` cookie `nk_access`.
+  - **Refresh Token:** 32-byte CSPRNG opaque token, TTL **`14d`** (configurable `7–30d`), stored in `HttpOnly; Secure (prod); SameSite=Lax; Path=/api/v1/auth` cookie `nk_refresh`. Only SHA-256 hash stored in `RefreshSession`.
+- **BFF Proxy Cookie Path Parity (`NEW-3`):**
+  - **Production:** Same-parent custom domains (`www.nearkart.com` + `api.nearkart.com`) with `COOKIE_DOMAIN=.nearkart.com` (omitted locally). Frontend calls `https://api.nearkart.com/api/v1/*` directly; `nk_refresh` cookie `Path=/api/v1/auth` matches automatically.
+  - **Preview / Local Environments:** Next.js BFF proxy rewrites **`/api/v1/:path*` → `${API_ORIGIN}/api/v1/:path*`** *(matching the exact `/api/v1` prefix — NOT `/api/proxy/*`!)* so the browser receives and sends `nk_refresh` with `Path=/api/v1/auth` identically across local, preview, and production with **zero** `Set-Cookie` path rewriting!
+- **Refresh Rotation, Logout & Change-Password Rules (`NEW-4`):**
+  - `POST /auth/refresh` looks up SHA-256 hash inside transaction. If row is revoked or already rotated (`replacedBySessionId IS NOT NULL`) → **token reuse detected**: revoke **entire `familyId`**, clear cookies, return `401`. Else rotate within same `familyId` and issue fresh `nk_access` + `nk_refresh`.
+  - `POST /auth/logout` is **`@Public()`** — works even if `nk_access` (`15m`) is expired. Reads `nk_refresh`, revokes its `familyId` if valid, clears both cookies, returns `200`.
+  - `POST /auth/change-password` identifies current `familyId` from `nk_refresh`, rotates current device's session & reissues cookies, and revokes **all other** `familyId` sessions (if no `nk_refresh` present, revokes all sessions).
+  - Account deactivation (`User.isActive = false`) immediately revokes all `RefreshSession` rows and blocks login/refresh/protected routes; existing `CONFIRMED` bookings remain intact (`HIGH-4`).
+- **Concrete CSRF Contract (`NEW-10`):**
+  - **Mandatory MVP Mechanism:** `SameSite=Lax` cookies + strict **`CsrfOriginGuard`** on all state-changing routes (`POST/PUT/PATCH/DELETE`, excluding `/api/v1/webhooks/stripe`).
+  - `CsrfOriginGuard` checks the `Origin` header (falling back to `Referer` origin only when `Origin` is absent) against the explicit `ALLOWED_ORIGINS` allowlist; missing or non-matching origin on cookie-authenticated mutations returns **`403 Forbidden`**.
+  - **`X-CSRF-Token` double-submit header is NOT required for MVP** (explicitly deferred; no token-issuing endpoint needed).
+- **Swagger / Dev Testing:** Bearer header accepted only when cookie absent (precedence: Cookie → Bearer). Requests carrying explicit `Authorization: Bearer` without cookies bypass cookie-CSRF check only when no auth cookies are attached.
+- **Auth Tokens (`AuthToken`):** Email verification (`24h` TTL) & password reset (`1h` TTL) stored as SHA-256 hashes, single-use (`usedAt`), rate-limited.
+
+---
+
+## 9. Availability & Timezone Algorithm (`America/Chicago`, `ADR-11`)
+
+Inputs: `business.slug`, `serviceId`, `date` (`YYYY-MM-DD`).
+
+1. Validate business is `ACTIVE`, service is `isActive` and belongs to business.
+2. Parse `date` in `business.timezone` (`America/Chicago`); verify `today <= date <= today + business.maxAdvanceDays`.
+3. Determine `dayOfWeek` (`0 = Sunday … 6 = Saturday`); load `BusinessHours`. If missing or `isClosed`, return `[]`.
+4. Convert local `openTime` & `closeTime` (`openTime < closeTime`) to UTC instants `[windowStartUtc, windowEndUtc)` using Luxon / `date-fns-tz`:
+   - **Spring-forward gap** (nonexistent local time, e.g., `02:30` Mar): skip nonexistent candidate slots cleanly.
+   - **Fall-back overlap** (ambiguous local time, e.g., `01:30` Nov): deterministically resolve to first (CDT) occurrence and generate unique UTC instants monotonically.
+5. Load overlapping `BusinessBlockedTime` and overlapping `Booking` rows where:
+   - `status = 'CONFIRMED'`, OR
+   - `status = 'PENDING_PAYMENT' AND expiresAt > now`.
+6. Step candidate `slotStart` from `windowStartUtc` by `business.slotIntervalMinutes` (`15 | 30 | 60`). Compute `slotEnd = slotStart + service.durationMinutes`. Keep only if `slotEnd <= windowEndUtc` and `slotStart >= now + business.minLeadTimeMinutes`.
+7. Exclude candidate if:
+   - Overlaps any blocked time: `block.startAt < slotEnd && block.endAt > slotStart`.
+   - Overlaps any busy booking **accounting for trailing buffer**: `existing.startAt < (slotEnd + bufferMinutes) && (existing.endAt + existing.bufferMinutesSnapshot) > slotStart`.
+8. Return `{ timezone, date, slots }`.
+
+**Write-Time Validation:** `POST /bookings` re-runs steps 1–7 identically inside the booking transaction and rejects misaligned `startAt`, out-of-window dates, or violations with `400 Bad Request` / `409 Conflict`.
+
+---
+
+## 10. Booking & Payment State Machines + Concurrency (`ADR-09`, `ADR-10`, `ADR-15`)
+
+### Booking State Machine
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING_PAYMENT: POST /bookings (30m hold)
+    PENDING_PAYMENT --> CONFIRMED: checkout.session.completed (paid & amount verified)
+    PENDING_PAYMENT --> EXPIRED: checkout.session.expired / 5m sweeper
+    PENDING_PAYMENT --> CANCELLED_BY_CUSTOMER: Customer cancels unpaid hold
+    CONFIRMED --> COMPLETED: Owner (>= endAt) / Auto-complete (+48h post-endAt)
+    CONFIRMED --> NO_SHOW: Owner (>= startAt + 15m)
+    CONFIRMED --> CANCELLED_BY_CUSTOMER: Customer (< startAt; refund if >= preset)
+    CONFIRMED --> CANCELLED_BY_BUSINESS: Owner (100% refund)
+```
+
+### Payment State Machine
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: Checkout session created
+    PENDING --> SUCCEEDED: checkout.session.completed (paid, verified)
+    PENDING --> FAILED: payment_intent.payment_failed
+    PENDING --> EXPIRED: checkout.session.expired / sweeper
+    FAILED --> SUCCEEDED: Retry succeeds in same Checkout session
+    FAILED --> EXPIRED: Session expires
+    SUCCEEDED --> REFUND_PENDING: Backend creates Refund row & calls Stripe
+    REFUND_PENDING --> REFUNDED: charge.refunded (full amount)
+    REFUND_PENDING --> PARTIALLY_REFUNDED: charge.refunded (partial amount)
+    REFUND_PENDING --> SUCCEEDED: refund.failed (alert & retry path)
+```
+
+### Double-Booking Prevention & Booking Creation Flow (`HIGH-3`, `NEW-11`)
+1. **Idempotency & Active-Hold Resume Check (`NEW-11`):**
+   - Look up by `(customerId, idempotencyKey)` (when header provided) OR active `PENDING_PAYMENT` hold for same `(customerId, businessId, serviceId, startAt)`:
+     - If found with non-null, unexpired `stripeCheckoutUrl` → return **`200 OK` `{ booking, checkoutUrl }`** (idempotent replay).
+     - If found with `stripeCheckoutUrl === null` and `createdAt >= now - 30s` (Request #1 still awaiting Stripe API) → return **`409 Conflict` with header `Retry-After: 2` and `{ code: "CHECKOUT_IN_PROGRESS", bookingId }`** (never creates a duplicate Checkout Session!).
+     - If found with `stripeCheckoutUrl === null` and `createdAt < now - 30s` (crashed Request #1) → return **`409 Conflict`** instructing client to wait/pick again while orphan-hold sweeper expires the row (never creates a second session for the same `Idempotency-Key`).
+2. Validate `customer.id !== business.ownerId` (`403 Forbidden`), `business.status === 'ACTIVE'`, `business.owner.isActive === true`, `service.isActive === true`, `service.priceCents >= 50` (`HIGH-4`).
+3. Inside `prisma.$transaction`:
+   - Acquire **64-bit PostgreSQL advisory lock**:
+     `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))` (parameterized `businessId`).
+   - Re-validate hours, DST rules, slot alignment, lead time, advance window, blocked times, and overlapping bookings (with `bufferMinutes`). Return `409 Conflict` if occupied.
+   - Generate `bookingNumber` from PostgreSQL sequence `booking_number_seq`.
+   - Compute totals via `PricingService` (integer cents; `platformFeeCents = 0`, `taxCents` pluggable pending `ADR-02` validation).
+   - Insert `Booking` (`PENDING_PAYMENT`, `expiresAt = now + 30 min`, full snapshots) + `Payment` (`PENDING`).
+4. **Outside DB transaction:** Call `stripe.checkout.sessions.create(...)` with `expires_at = Math.floor(expiresAt / 1000)`, `unit_amount` in USD cents, and `metadata: { bookingId, bookingNumber, businessId, customerId }`.
+   - Persist `stripeCheckoutSessionId` and `stripeCheckoutUrl` on `Payment`.
+   - If Stripe API fails immediately → mark `Booking = EXPIRED`, `Payment = FAILED` to release slot right away and return `502`/`503`.
+5. Return `{ booking, checkoutUrl }`.
+
+*(Defense-in-Depth: `booking_no_overlap_confirmed` `btree_gist` `EXCLUDE` constraint guarantees PostgreSQL itself rejects overlapping `CONFIRMED` bookings even if a lock were bypassed.)*
+
+---
+
+## 11. Stripe Webhook Architecture (Two-Step Idempotency + Late Payment, `ADR-10`, `ADR-15`)
+
+### Raw-Body Setup
+- Bootstrap NestJS with `rawBody: true` (verify `express.json()` limit e.g. `1mb` does not exhaust memory and stream is preserved as `req.rawBody: Buffer`).
+- Verify `Stripe-Signature` header via `stripe.webhooks.constructEvent(req.rawBody, sig, STRIPE_WEBHOOK_SECRET)`.
+- Missing/invalid signature → `400 Bad Request`, log warning, zero DB mutations.
+
+### Two-Step Idempotent Processing Flow
+1. **Step 1 — Claim Event (OUTSIDE domain transaction):**
+   - Attempt `INSERT` into `StripeWebhookEvent` (`stripeEventId: event.id`, `eventType`, `payload`, `processingStatus: RECEIVED`).
+   - On `P2002` unique violation, read existing row:
+     - `PROCESSED` or `IGNORED` → return **`200 OK`** (safe no-op).
+     - `RECEIVED` and updated `< 2 min` ago → return **`503 Service Unavailable`** (let Stripe retry cleanly if in-flight worker crashes).
+     - `FAILED` or stale `RECEIVED` (`>= 2 min`) → atomically claim via `updateMany` (`processingStatus = 'RECEIVED'`, `retryCount: { increment: 1 }`).
+2. **Step 2 — Domain Transaction (`prisma.$transaction`):**
+   - **`checkout.session.completed`** *(only confirmation event!)*:
+     - Ignore unless `session.payment_status === 'paid'`.
+     - Verify `session.amount_total === payment.amountCents` and `session.currency.toLowerCase() === payment.currency.toLowerCase()`. On mismatch → flag `anomalyFlag = true`, alert ops, throw controlled error (never silently confirm!).
+     - Acquire 64-bit advisory lock on `booking.businessId`.
+     - **Normal case (`Booking.status === PENDING_PAYMENT`):** Atomically set `Payment` (`SUCCEEDED`, `stripePaymentIntentId`, `paidAt`) and `Booking` (`CONFIRMED`, `expiresAt = null`). Queue post-commit Resend confirmation emails (customer + owner).
+     - **Late-payment conflict (`Booking.status` is `EXPIRED` or `CANCELLED_BY_CUSTOMER`) (`ADR-10`):**
+       - Set `Payment` (`SUCCEEDED`, `stripePaymentIntentId`, `paidAt`, `anomalyFlag = true`).
+       - **Never** confirm the booking!
+       - Create `Refund` row (`reason: LATE_PAYMENT_CONFLICT`, `idempotencyKey: 'late-refund-' + booking.id`, `status: PENDING`).
+       - Commit, then immediately execute automatic full Stripe refund outside DB transaction + send late-payment refund email + log high-severity ops alert.
+     - **Already `CONFIRMED`:** Safe idempotent no-op.
+   - **`checkout.session.expired`:** If still `PENDING_PAYMENT`, set `Booking = EXPIRED`, `Payment = EXPIRED`. Send expired email post-commit (`ADR-13`).
+   - **`payment_intent.succeeded`:** Mark `StripeWebhookEvent` as `IGNORED` (prevents dual-event races with `checkout.session.completed`).
+   - **`payment_intent.payment_failed`:** If `Payment` is `PENDING` or `FAILED` (monotonicity guard — **never** overwrite `SUCCEEDED`!), set `Payment = FAILED` + `failureReason`. Send payment-failed email (`ADR-13`).
+   - **`charge.refunded` / `charge.refund.updated` / `refund.failed` (`HIGH-1`, `NEW-5`):**
+     - Match `Refund` row by `stripeRefundId` first. If not found (early webhook arriving before HTTP response persisted `stripeRefundId`), **fallback match by `metadata.refundId`** and backfill `stripeRefundId` atomically!
+     - Enforce monotonic transitions (`PENDING → SUCCEEDED | FAILED`). Recompute `Payment.refundedAmountCents` & status (`REFUNDED` / `PARTIALLY_REFUNDED` / `SUCCEEDED` alert if failed).
+   - **Other event types:** Mark `IGNORED`.
+   - Mark `StripeWebhookEvent = PROCESSED` (or `IGNORED`), `processedAt = now` inside the transaction.
+3. **Error Handling (`catch` OUTSIDE rolled-back domain transaction):**
+   - Update `StripeWebhookEvent` to `FAILED`, store sanitized `errorMessage`, return `500` so Stripe retries automatically.
+4. **PII Retention (`ADR-15` #6, `NEW-6`):**
+   - Daily cron redacts sensitive customer billing PII in `StripeWebhookEvent.payload` older than `WEBHOOK_PAYLOAD_RETENTION_DAYS` (default **`90`**, sets `redactedAt`), while keeping audit metadata (`stripeEventId`, `eventType`, `processingStatus`, timestamps) and financial tables (`Booking`, `Payment`, `Refund`) permanently (`onDelete: Restrict`).
+   - **Pre-Production Review Note (`NEW-6`):** Because `maxAdvanceDays` defaults to `90` days and card-network chargeback windows commonly run up to `120` days *post-service*, legal/accounting must confirm whether `WEBHOOK_PAYLOAD_RETENTION_DAYS` stays `90` (relying on Stripe as authoritative dispute evidence store) or should be extended (e.g., `180–210` days) before production launch.
+
+---
+
+## 12. Cancellation & Refund Handling (`ADR-08`, `ADR-15`)
+
+1. Verify ownership (`CUSTOMER` owns booking, or `BUSINESS_OWNER` owns business).
+2. **Customer cutoff:** Reject if `now >= booking.startAt` (`400`/`409`).
+3. **Atomic transition (no double-cancel race):**
+   Inside `prisma.$transaction`, execute `updateMany` where `id = bookingId AND status IN ('PENDING_PAYMENT', 'CONFIRMED')`. If `count === 0`, return `409 Conflict`.
+4. **If previously `PENDING_PAYMENT` (`NEW-1`):**
+   - Call `stripe.checkout.sessions.expire(sessionId)` outside DB tx (skip if `stripeCheckoutSessionId` is `null`).
+   - If Stripe reports session **already completed/paid**: do **NOT** return `409 Conflict` (Step 3 already committed `CANCELLED_BY_CUSTOMER`!). Return **`202 Accepted`** with `{ booking, paymentStatus: 'FINALIZING_AUTO_REFUND', message: 'Booking cancelled. Your payment completed just before cancellation; an automatic full refund is being processed.' }` (webhook `ADR-10` completes the auto-refund deterministically).
+5. **If previously `CONFIRMED`:**
+   - Refund check:
+     - `BUSINESS_OWNER` cancel → **100% refund** (`BUSINESS_CANCEL`).
+     - `CUSTOMER` cancel → elapsed UTC `(startAt - now) / 3600s >= cancellationHoursSnapshot` → **100% refund** (`CUSTOMER_CANCEL`); else **0% refund**.
+   - If refundable: create `Refund` row (`PENDING`, `idempotencyKey: 'refund-' + booking.id`) & set `Payment.status = REFUND_PENDING` inside tx.
+   - **Outside DB transaction:** Call `stripe.refunds.create({ payment_intent, amount, metadata: { refundId: refund.id, bookingId: booking.id, reason: refund.reason } }, { idempotencyKey })` (`NEW-5`).
+     - Success → store `stripeRefundId` (finalized via `charge.refunded` webhook; if webhook arrived first, `metadata.refundId` fallback already matched & backfilled!).
+     - API failure → increment `attemptCount`, store `errorMessage` on `Refund` (booking stays cancelled, Refund Retry Sweeper picks it up safely!).
+6. Send cancellation emails (customer + owner) post-commit via Resend.
+
+---
+
+## 13. Scheduled Background Jobs (`ADR-09`, `ADR-14`, `ADR-15`)
+
+| Job | Cadence | Responsibility |
+| --- | --- | --- |
+| **Orphan-Hold Sweeper** | Every 5 min | Finds `PENDING_PAYMENT` bookings where `expiresAt + 5m < now`. If `stripeCheckoutSessionId` exists, retrieves session status from Stripe first (skips if `paid`, leaving confirmation/late-refund to webhook; expires if `open`). Marks `EXPIRED` + `Payment = EXPIRED`. Handles crashed pre-Stripe rows with `null` session ID safely! |
+| **Booking Auto-Complete** | Every 15 min (or hourly) | Transitions `CONFIRMED` bookings where `endAt + 48h <= now` to `COMPLETED`, `completedAt = now`, `autoCompleted = true`. |
+| **Refund Retry Sweeper** | Every 15 min | Retries `Refund` rows where `status = 'PENDING' AND attemptCount < 5 AND updatedAt < now - 2m` — covers **both** failed initial API calls **and** crash-before-first-Stripe-call rows (`stripeRefundId IS NULL`, `NEW-5`). For rows older than 20h with `stripeRefundId IS NULL`, queries `stripe.refunds.list({ payment_intent })` matching `metadata.refundId` before retrying to prevent duplicate refunds past Stripe's 24h idempotency-key TTL. |
+| **Webhook PII Redaction** | Daily | Redacts customer PII from `StripeWebhookEvent.payload` older than `WEBHOOK_PAYLOAD_RETENTION_DAYS` (default `90`, subject to pre-production review per `NEW-6`). |
+
+*(Ensure multi-instance lock safety if scaled horizontally in future via DB advisory lock per job run.)*
+
+---
+
+## 14. External Service Integrations
+
+- **Resend (Email):** Templates for Welcome, Verify Email, Password Reset, Booking Confirmed (customer + owner), Booking Cancelled + Refund Info (customer + owner), Payment Failed, Booking Expired, Late-Payment Auto-Refund (`ADR-13`). **All user-supplied text HTML-escaped.** Logged in `NotificationLog` with unique `(eventType, recipient, sourceEventId)` so redelivery of the same event is deduped while multiple distinct `PAYMENT_FAILED` attempts send properly (`NEW-8`). Non-blocking.
+- **Geoapify (Location):** Server-side proxy only. Greater Austin metro bounding box bias/validation (env-configurable defaults: `AUSTIN_BOUNDS_MIN_LAT=29.95`, `AUSTIN_BOUNDS_MAX_LAT=30.75`, `AUSTIN_BOUNDS_MIN_LNG=-98.15`, `AUSTIN_BOUNDS_MAX_LNG=-97.35`, `NEW-2`). `/location/autocomplete` strictly throttled (20/min/IP), `q` 3–100 chars, short-TTL cache. Distance search via parameterized `$queryRaw` Haversine SQL + bounding-box index pre-filter with matching `COUNT(*)` pagination.
+- **Cloudinary (Images):** Server-side multipart upload via `UploadsModule`. Validates MIME **and file magic bytes** (JPEG/PNG/WebP), **max `4 MB` (`4,194,304` bytes)** across frontend, BFF proxy (safe under Vercel's `4.5 MB` serverless limit!), backend Multer, and Cloudinary (`NEW-9`). Max 15 gallery images per business. Destroys old `publicId` on replace/delete.
+
+---
+
+## 15. Validation, Exception Handling & Security
+
+- **Global `ValidationPipe`:** `whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`.
+- **Exception Filters:** `HttpExceptionFilter` + `PrismaExceptionFilter` mapping `P2002 → 409`, `P2025 → 404`, validation → `400`, unknown → generic `500` (full stack logged server-side only).
+- **Security Hardening:** `helmet()`, strict CORS allowlist (`FRONTEND_URL`, `credentials: true`), `CsrfOriginGuard`, `@nestjs/throttler` (global + stricter `/auth/*`, `POST /bookings`, `/location/autocomplete`; `@SkipThrottle()` on `/health` & `/webhooks/stripe`), parameterized SQL, no sensitive fields in logs.
+- **Logging:** Structured JSON logger with `requestId`, `method`, `path`, `statusCode`, `durationMs`, `userId`.
+
+---
+
+## 16. Environment Variables
+
+```env
+# Runtime
+NODE_ENV=development
+PORT=4000
+API_PREFIX=api/v1
+FRONTEND_URL=http://localhost:3000
+ALLOWED_ORIGINS=http://localhost:3000
+
+# Database (Neon PostgreSQL)
+DATABASE_URL=postgresql://...pooled...
+DIRECT_URL=postgresql://...direct...
+
+# Auth (ADR-06, ADR-07)
+JWT_SECRET=replace-with-strong-random-secret
+JWT_ACCESS_EXPIRES_IN=15m
+REFRESH_TOKEN_EXPIRES_DAYS=14
+# Omit COOKIE_DOMAIN on localhost; set .nearkart.com in production
+COOKIE_DOMAIN=
+COOKIE_SECURE=false
+
+# Stripe (ADR-01, ADR-02 — test keys only until legal/accounting sign-off!)
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+STRIPE_SUCCESS_URL=http://localhost:3000/checkout/result?bookingId={BOOKING_ID}&session_id={CHECKOUT_SESSION_ID}
+STRIPE_CANCEL_URL=http://localhost:3000/checkout/result?bookingId={BOOKING_ID}&cancelled=true
+# Backend substitutes {BOOKING_ID}; {CHECKOUT_SESSION_ID} is substituted verbatim by Stripe
+
+# Resend
+RESEND_API_KEY=re_...
+RESEND_FROM_EMAIL=NearKart <no-reply@example.com>
+
+# Geoapify
+GEOAPIFY_API_KEY=...
+
+# Cloudinary
+CLOUDINARY_CLOUD_NAME=...
+CLOUDINARY_API_KEY=...
+CLOUDINARY_API_SECRET=...
+
+# Defaults & Operational Config
+DEFAULT_TIMEZONE=America/Chicago
+DEFAULT_CURRENCY=USD
+BOOKING_HOLD_MINUTES=30
+DEFAULT_CANCELLATION_HOURS=24
+MAX_IMAGE_UPLOAD_BYTES=4194304
+WEBHOOK_PAYLOAD_RETENTION_DAYS=90
+AUSTIN_BOUNDS_MIN_LAT=29.95
+AUSTIN_BOUNDS_MAX_LAT=30.75
+AUSTIN_BOUNDS_MIN_LNG=-98.15
+AUSTIN_BOUNDS_MAX_LNG=-97.35
+```
+
+Frontend (`.env.local` / Vercel):
+```env
+NEXT_PUBLIC_API_BASE_URL=http://localhost:4000/api/v1
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+---
+
+## 17. Deployment Architecture (`ADR-07`, `ADR-14`)
+
+- **Frontend (Vercel):** Deployed from `fullstack/frontend/`. Production on custom domain (`www.nearkart.com`); preview deployments rewrite `/api/v1/:path*` → `${API_ORIGIN}/api/v1/:path*` for first-party cookies matching `Path=/api/v1/auth` (`NEW-3`).
+- **Backend (Render):** Deployed from `fullstack/backend/`.
+  - **Production:** **Paid always-on instance** (prevents cold-start webhook timeouts). Free tier permitted in dev/testing only.
+  - **Build Command:** `npx prisma generate && npm run build`
+  - **Pre-Deploy Command:** `npx prisma migrate deploy` (uses `DIRECT_URL`; never inside `npm start`!)
+  - **Start Command:** `node dist/main` with `app.enableShutdownHooks()`.
+  - **Health Check Path:** `/api/v1/health` (`@SkipThrottle()`).
+- **Database (Neon):** Separate branches for `dev`, `staging`, `production`. Pooled `DATABASE_URL` + direct `DIRECT_URL`.
+- **Stripe Webhooks:** Production endpoint → `https://api.<domain>/api/v1/webhooks/stripe`. Local CLI → `stripe listen --forward-to localhost:4000/api/v1/webhooks/stripe` (separate signing secret!).
+
+---
+
+## 18. Recommended NestJS Folder Structure
+
+```text
+fullstack/backend/
+├── prisma/
+│   ├── schema.prisma
+│   ├── migrations/              # Includes btree_gist, pg_trgm, booking_number_seq SQL
+│   └── seed.ts                  # 10 MVP categories
+├── src/
+│   ├── common/
+│   │   ├── decorators/          # @CurrentUser, @Roles, @Public, @SkipCsrf
+│   │   ├── filters/             # HttpExceptionFilter, PrismaExceptionFilter
+│   │   ├── guards/              # JwtAuthGuard, RolesGuard, CsrfOriginGuard
+│   │   ├── interceptors/        # LoggingInterceptor
+│   │   ├── dto/                 # PaginationDto, ApiErrorDto
+│   │   └── utils/               # timezone (DST), currency, slug, htmlEscape
+│   ├── config/
+│   │   └── env.validation.ts
+│   ├── prisma/
+│   ├── jobs/                    # orphanHoldSweeper, autoComplete, refundRetry, webhookPiiRedaction
+│   ├── modules/
+│   │   ├── health/
+│   │   ├── auth/
+│   │   ├── users/
+│   │   ├── categories/
+│   │   ├── businesses/
+│   │   ├── services/
+│   │   ├── availability/
+│   │   ├── bookings/
+│   │   ├── payments/            # pricing.service, stripe.service, payments.service, webhooks.controller
+│   │   ├── reviews/
+│   │   ├── notifications/       # resend.service, templates/, notifications.service
+│   │   ├── location/            # geoapify.service
+│   │   └── uploads/             # cloudinary.service, magicByteValidator
+│   ├── app.module.ts
+│   └── main.ts
+├── test/
+│   ├── unit/
+│   └── e2e/
+├── .env.example
+├── nest-cli.json
+├── tsconfig.json
+└── package.json
+```
+
+> **Note:** No backend code, migrations, or dependencies have been created yet. Ready for fresh architecture review prior to Phase 3.

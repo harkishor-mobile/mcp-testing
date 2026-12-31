@@ -1,0 +1,190 @@
+# NearKart — Frontend Design & Architecture Specification
+
+> **Document Status:** Updated v1.2 — Targeted Patch Resolving `REVIEW_REPORT_V1_1.md` Findings · **Pending Fresh Architecture Review**  
+> **Last Updated:** 2026-12-31  
+> **Framework:** Next.js (App Router) + TypeScript (strict mode)  
+> **Approved Tooling (`ADR-16`):** Tailwind CSS + accessible Radix-based UI primitives + TanStack Query  
+> **Deployment Target:** Vercel (`ADR-07`)  
+> **Market Context:** Greater Austin Metro Area, TX · USD (`$`) · `America/Chicago`
+
+---
+
+## 1. Frontend Architecture Overview
+
+The NearKart frontend (`fullstack/frontend/`) uses **Next.js (App Router)**, **TypeScript (`strict: true`)**, **Tailwind CSS**, **Radix-based accessible UI primitives**, and **TanStack Query** (`ADR-16`).
+
+### Rendering Strategy by Route Type
+| Route Type | Rendering Strategy | Rationale |
+| --- | --- | --- |
+| Landing (`/`), Categories (`/categories`), Business Profile (`/businesses/[slug]`) | Server Component (SSR / short ISR) | Fast TTFB, full SEO metadata & Open Graph previews |
+| Search & Discovery (`/search`) | Server Component shell + Client filters synced to URL query params | Shareable URLs, back/forward history, fast initial render |
+| Booking Flow (`/book/[businessSlug]`, `/checkout/result`) | Client Component + TanStack Query | Live slot queries, `Idempotency-Key` checkout submit, clean webhook status polling |
+| Auth (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`) | Client Component forms inside minimal layout | Clear validation, error/success states |
+| Customer & Owner Dashboards (`/dashboard/**`, `/owner/**`) | Protected Client workspace + TanStack Query cache | Smooth mutations, optimistic updates, invalidation |
+
+---
+
+## 2. Core User Journeys
+
+### Journey A — Discovery → Booking → Payment
+1. Land on `/` → choose category or search keyword + Greater Austin location (Geoapify autocomplete).
+2. Browse `/search` → filter (category, price range, min rating, radius in miles) & sort (`relevance`, `distance`, `rating`, `price`). *(No `nextAvailableSlot` on search cards — `ADR-13`.)*
+3. Open `/businesses/[slug]` → view gallery, hours (`America/Chicago`), cancellation preset (`12/24/48h`), grouped active services, and customer reviews (`firstName` + last initial).
+4. Click **Book** → `/book/[businessSlug]?serviceId=...`. If unauthenticated → `/login?next=/book/...`. If the signed-in `BUSINESS_OWNER` owns *this* business → show disabled state (*"You cannot book your own business"*, `ADR-12`).
+5. Pick date (respecting `maxAdvanceDays`) → select slot (generated using business `slotIntervalMinutes`, `minLeadTimeMinutes`, `bufferMinutes` — `ADR-11`) → add optional notes (≤ 500 chars) → review itemized summary (no tipping in MVP — `ADR-13`) & snapshotted cancellation policy → click **Proceed to Payment**.
+6. Client sends `POST /api/v1/bookings` with `Idempotency-Key` → redirects to Stripe Checkout URL. *(Double-click/retry safely resumes active hold.)*
+7. Stripe redirects to `/checkout/result?bookingId=...&session_id=...`. TanStack Query polls `GET /api/v1/bookings/:id` briefly:
+   - Shows *"Confirming your payment…"* until webhook transitions booking to `CONFIRMED`.
+   - If `EXPIRED`/`CANCELLED_BY_CUSTOMER` with late-payment anomaly (`ADR-10`), shows clear *"Your session expired before payment finalized — a full refund has been automatically initiated"* notice.
+   - If still pending past poll timeout, links to `/dashboard/bookings/[id]` with **Resume Payment** CTA (if hold still active) — **never** falsely displays Confirmed!
+
+### Journey B — Customer Cancellation & Review
+1. Open `/dashboard/bookings/[id]`.
+2. If `now < startAt` and booking is `CONFIRMED`/`PENDING_PAYMENT`, click **Cancel Booking** → modal previews refund eligibility from `cancellationHoursSnapshot` (`12/24/48h`): 100% if `>= cutoff`, `$0` warning if `< cutoff`. Disabled once `now >= startAt` (`ADR-08`).
+3. After `COMPLETED` (marked by owner at/after `endAt`, or auto-completed `+48h` after `endAt` — `ADR-09`), customer submits 1–5 star review + optional comment (≤ 1000 chars).
+
+### Journey C — Business Owner Onboarding & Operations
+1. Register as `BUSINESS_OWNER` → verify email banner shown (non-blocking) → redirected to `/owner/onboarding`.
+2. Complete **one** business profile (`ADR-03`), Greater Austin address (Geoapify), cover/gallery photos (max 15, Cloudinary), ≥ 1 service, weekly hours (`0=Sun…6=Sat`), scheduling parameters (`ADR-11`), and cancellation preset (`12/24/48h`, `ADR-08`).
+3. Click **Submit for Review** (`DRAFT → PENDING_REVIEW`, `ADR-04`). Banner displays *Pending Manual Approval* until NearKart activates the business (`ACTIVE`). Once approved, owner can toggle `ACTIVE ↔ PAUSED`.
+4. Manage bookings under `/owner/bookings`: mark `COMPLETED` (enabled at/after `endAt`), mark `NO_SHOW` (enabled at/after `startAt + 15m`), or cancel with reason (100% refund). Owners may also access `My Bookings` (`/dashboard/bookings`) to book *other* businesses (`ADR-12`).
+
+---
+
+## 3. Sitemap
+
+```text
+/                                    (Public — Landing & Discovery Home)
+├── /search                          (Public — Search, Filters, Compare)
+├── /categories                      (Public — 10 Beauty & Wellness Categories)
+├── /businesses/[slug]               (Public — Business Profile, Services & Reviews)
+├── /book/[businessSlug]             (Auth: CUSTOMER or other BUSINESS_OWNER)
+├── /checkout/result                 (Auth — Post-Stripe Verification State)
+├── /login                           (Guest — Sign In)
+├── /register                        (Guest — Sign Up: Customer or Business Owner)
+├── /forgot-password                 (Guest — Request Reset Email, ADR-05)
+├── /reset-password                  (Guest — Set New Password via Token, ADR-05)
+├── /verify-email                    (Public/Auth — Confirm Verification Token, ADR-05)
+├── /how-it-works                    (Public)
+├── /policies/cancellation           (Public — 12/24/48h Presets & Refund Rules)
+├── /policies/privacy                (Public)
+├── /policies/terms                  (Public)
+│
+├── /dashboard                       (Auth: CUSTOMER & BUSINESS_OWNER for personal bookings)
+│   ├── /dashboard/bookings          (Upcoming, Past, Cancelled, Expired)
+│   ├── /dashboard/bookings/[id]     (Receipt, Resume Payment, Cancel, Review)
+│   └── /dashboard/profile           (Profile, Avatar, Change Password, Verify Banner)
+│
+└── /owner                           (Auth: BUSINESS_OWNER — Overview & KPIs)
+    ├── /owner/onboarding            (Checklist Setup Wizard)
+    ├── /owner/business              (Profile, Address, Gallery, Preset, Submit/Pause)
+    ├── /owner/services              (CRUD, Reorder, Image Upload, Soft Disable)
+    ├── /owner/availability          (Weekly Hours, Blocked Times, Scheduling Params)
+    ├── /owner/bookings              (Bookings Queue, Filters, Complete/No-Show/Cancel)
+    └── /owner/profile               (Personal Account, Avatar, Change Password)
+```
+
+---
+
+## 4. Navigation Structure
+
+- **Public / Logged Out:** Wordmark (`/`), `Explore`, `Categories`, `For Businesses`, `Sign In`, `Join NearKart`.
+- **Logged In (`CUSTOMER`):** `My Bookings`, avatar menu (`Dashboard`, `Profile`, `Sign Out`, `Sign Out All Devices`).
+- **Logged In (`BUSINESS_OWNER`, dual-role `ADR-12`):** `My Bookings` (`/dashboard/bookings`) + `Owner Portal` (`/owner`), avatar menu (`Owner Overview`, `Business & Photos`, `Services`, `Availability`, `Incoming Bookings`, `Personal Profile`, `Sign Out`, `Sign Out All Devices`).
+- **Unverified Email Banner (`ADR-05`):** Subtle dismissible-per-session top banner with `Resend verification email` action until `emailVerified === true`.
+- **Footer:** Positioning statement (`Greater Austin, TX · USD ($) · America/Chicago`), navigation & policy links.
+
+---
+
+## 5. Responsive Design & Design System (`ADR-16`)
+
+- **Breakpoints:** Mobile `< 640px` · Tablet `640–1023px` · Desktop `1024–1279px` · Wide `≥ 1280px` (`max-w-7xl` container). Minimum `44×44px` touch targets.
+- **Design Tokens (Tailwind CSS custom theme / CSS variables):**
+  - Canvas `#FAF9F7`, Surface `#FFFFFF`, Muted `#F3F0EC`, Border `#E6E0D8`
+  - Primary Text `#1C1917`, Secondary `#57534E`, Muted `#78716C`
+  - Brand Primary `#1F4E46` (hover `#163A34`), Accent `#C88A5B` (ratings)
+  - Semantic: Success `#15803D`, Warning `#B45309`, Danger `#B91C1C`, Info `#1D4ED8`
+- **Typography:** Clean sans-serif (`Inter` / `DM Sans`) + optional editorial serif display (`Fraunces`) via `next/font`; `tabular-nums` for USD prices, durations, and times.
+- **UI Primitives (Radix-based):** `Dialog`, `Sheet/Drawer`, `DropdownMenu`, `Tabs`, `Select`, `RadioGroup`, `Tooltip`, `Popover` for guaranteed focus trapping, keyboard navigation, and ARIA roles.
+- **Status Badges:** Covers `PENDING_PAYMENT`, `CONFIRMED`, `COMPLETED` (with subtle `Auto-completed` caption if `autoCompleted`), `CANCELLED_BY_CUSTOMER`, `CANCELLED_BY_BUSINESS`, `NO_SHOW`, `EXPIRED`, `REFUND_PENDING`, `REFUNDED`, `PARTIALLY_REFUNDED`, `DRAFT`, `PENDING_REVIEW`, `ACTIVE`, `PAUSED`, `SUSPENDED`.
+
+---
+
+## 6. Routing, State Management & API Client (`ADR-06`, `ADR-07`, `ADR-16`)
+
+- **URL State:** Search query, category, Greater Austin coordinates/radius (`radiusMiles`), price range, rating, sort, page.
+- **Server State (TanStack Query):** Dedicated query keys (`['businesses', params]`, `['availability', slug, serviceId, date]`, `['booking', id]`, `['owner', 'business']`). Handles polling cleanly on `/checkout/result` (`refetchInterval` stops once terminal/confirmed or timeout reached).
+- **Auth State (`AuthProvider`):** Hydrated from `GET /api/v1/auth/me`.
+- **Single API Client (`src/lib/api-client.ts`):**
+  - Sends `credentials: 'include'` always (first-party `HttpOnly; Secure; SameSite=Lax` cookies).
+  - **Production:** Calls `https://api.<domain>/api/v1` directly (same-parent domain, `ADR-07`).
+  - **Previews / Local:** Next.js BFF proxy rewrites **`/api/v1/:path*` → `${API_ORIGIN}/api/v1/:path*`** *(matching `/api/v1` directly so `nk_refresh` cookie `Path=/api/v1/auth` works identically with zero cookie rewriting, `NEW-3`!)*
+  - **Single-Flight Refresh Interceptor:** On `401 Unauthorized` (outside auth endpoints), queues concurrent requests, calls `POST /api/v1/auth/refresh` **once**, retries queued requests on success, or clears auth and redirects to `/login?next=...` on failure.
+  - **Logout & Change Password (`NEW-4`):** Logout calls `POST /api/v1/auth/logout` even if `nk_access` is expired (backend revokes `nk_refresh` and clears both cookies). `change-password` keeps the current device signed in while revoking all other sessions.
+  - Sends `Idempotency-Key` header on `POST /api/v1/bookings`. On `409 CHECKOUT_IN_PROGRESS` with `Retry-After: 2`, retries once cleanly after 2 seconds instead of creating a duplicate booking (`NEW-11`).
+  - **CSRF (`NEW-10`):** No custom `X-CSRF-Token` header required in MVP — browsers send `Origin` automatically and backend enforces `SameSite=Lax` + strict `Origin`/`Referer` allowlist validation.
+- **Shared Helpers:** `src/lib/formatters.ts` (`formatUsdFromCents`, `formatInChicagoTime`), `src/lib/routes.ts`.
+
+---
+
+## 7. Key Feature UI Flows & States
+
+- **Discovery (`/search`):** Geoapify autocomplete (`min 3 chars`, debounced `300ms` to protect backend rate limit), filter sidebar/mobile sheet, distance in **miles**, no `nextAvailableSlot` on cards.
+- **Owner Business Settings (`/owner/business`):** Readiness checklist bar (`Address ✓`, `≥1 Service ✓`, `Hours ✓`), `Submit for Review` button, `Pause / Resume` toggle once `ACTIVE` (disabled if 0 active services), `cancellationHours` preset selector (`12h`, `24h`, `48h`), gallery manager (drag/button reorder, cover selection, max 15 images, **≤ `4 MB`** JPEG/PNG/WebP — safe across Vercel preview proxy, backend & Cloudinary, `NEW-9`).
+- **Owner Services (`/owner/services`):** Warn before deactivating the **last active service** of an `ACTIVE` business (*"Deactivating your last active service will automatically pause your listing"*, `HIGH-4`).
+- **Owner Availability (`/owner/availability`):** Weekly hours editor (`0=Sun…6=Sat`, prevents `closeTime <= openTime`), scheduling parameters form (`slotIntervalMinutes: 15|30|60`, `minLeadTimeMinutes`, `bufferMinutes`, `maxAdvanceDays`), blocked time CRUD, warning banner listing any existing `CONFIRMED` bookings impacted by hours/block changes.
+- **Owner Bookings (`/owner/bookings`):** Action buttons disabled with tooltip explanation until time-eligible (`Mark Completed` at/after `endAt`, `Mark No-Show` at/after `startAt + 15m`); strong irreversible confirmation dialogs.
+- **Booking & Checkout (`/book/[businessSlug]`):** Disables dates beyond `maxAdvanceDays`; handles `409 Conflict` by reloading slots (and `409 CHECKOUT_IN_PROGRESS` by retrying briefly per `Retry-After`); disables submit button immediately; stores session `Idempotency-Key` per attempt so retries safely resume; **no tipping input** (`ADR-13`); itemized breakdown notes tax policy pending validation (`ADR-02`). Handles `202 Accepted` on cancel-vs-payment race by displaying automatic refund notice (`NEW-1`).
+- **Required States on Every View:** Skeleton loading, clear empty state + CTA, human-readable error + retry, toast/banner success, conflict/expired/late-payment-refund states.
+
+---
+
+## 8. Accessibility & SEO
+
+- **WCAG 2.1 AA:** Semantic HTML landmarks, single `<h1>`, labeled form fields, `aria-describedby` errors, keyboard focus indicators, `4.5:1` contrast, Radix modal focus traps & `Escape` handling, `aria-live="polite"` on slot loading & payment verification.
+- **SEO:** `generateMetadata` on public routes, `LocalBusiness` / `BeautySalon` JSON-LD, clean immutable slugs, dynamic `sitemap.xml` (`ACTIVE` businesses + categories), `robots.txt` disallowing `/dashboard`, `/owner`, `/book`, `/checkout`, `/reset-password`, `/verify-email`.
+
+---
+
+## 9. Recommended Frontend Folder Structure
+
+```text
+fullstack/frontend/
+├── public/
+├── src/
+│   ├── app/
+│   │   ├── (public)/                # /, /search, /categories, /businesses/[slug], /how-it-works, /policies/*
+│   │   ├── (auth)/                  # /login, /register, /forgot-password, /reset-password, /verify-email
+│   │   ├── (booking)/               # /book/[businessSlug], /checkout/result
+│   │   ├── (customer)/dashboard/    # /dashboard, /bookings, /bookings/[id], /profile
+│   │   ├── (owner)/owner/           # /owner, /onboarding, /business, /services, /availability, /bookings, /profile
+│   │   ├── layout.tsx               # QueryClientProvider + AuthProvider
+│   │   ├── globals.css              # Tailwind v4/v3 tokens
+│   │   ├── not-found.tsx
+│   │   ├── error.tsx
+│   │   ├── robots.ts
+│   │   └── sitemap.ts
+│   ├── components/
+│   │   ├── ui/                      # Radix-based accessible primitives
+│   │   ├── layout/
+│   │   ├── discovery/
+│   │   ├── business/
+│   │   ├── booking/
+│   │   └── owner/
+│   ├── contexts/auth-context.tsx
+│   ├── hooks/                       # TanStack Query hooks
+│   ├── lib/
+│   │   ├── api-client.ts            # credentials: include + single-flight refresh interceptor
+│   │   ├── api/                     # auth, categories, businesses, services, availability, bookings, reviews
+│   │   ├── formatters.ts
+│   │   ├── routes.ts
+│   │   └── validators.ts
+│   ├── types/
+│   └── middleware.ts
+├── .env.example
+├── next.config.ts                   # Optional BFF rewrite proxy for preview/local
+├── tsconfig.json
+└── package.json
+```
+
+> **Note:** No frontend application code or dependencies have been created yet. Ready for fresh architecture review prior to Phase 2.

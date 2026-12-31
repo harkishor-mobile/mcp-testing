@@ -1,0 +1,44 @@
+# NearKart — Strict Project Rules
+
+These rules apply to all developers and AI coding agents working inside the `NearKart/` project.
+
+---
+
+## 1. TypeScript & Code Quality
+1. **TypeScript Strict Mode:** Enable and maintain `strict: true` across frontend and backend `tsconfig.json` files.
+2. **Avoid `any`:** Never use `any`. Use explicit interfaces, discriminated unions, `unknown` with runtime narrowing, or generics.
+3. **Reusable & Maintainable Code:** Favor small, cohesive, single-responsibility functions and shared utilities over copy-pasted logic.
+4. **Separation of Concerns:** Keep UI, TanStack Query state, API clients, controllers, business services, DB queries, and third-party SDK wrappers cleanly separated.
+5. **No Overengineering:** Build the simplest solution that satisfies documented requirements cleanly (modular monolith, no premature microservices).
+6. **No Unnecessary Dependencies:** Do not install packages beyond the frozen stack and approved tooling (`ADR-16`: Tailwind CSS, Radix-based primitives, TanStack Query) without explicit approval.
+
+## 2. Security, Auth & Configuration
+7. **No Hardcoded Secrets:** Never hardcode API keys, DB URLs, JWT secrets, Stripe secrets, or credentials anywhere in code, tests, or docs.
+8. **Use Environment Variables:** Load all secrets and runtime config via validated environment variables; keep `.env.example` updated with placeholders only. Rely on the single root `Learning/.gitignore` — never create duplicate `.gitignore` files inside `NearKart/`.
+9. **Secure Auth & CSRF (`ADR-05`–`ADR-07`):**
+   - Hash passwords with `bcrypt` (cost 12); hash refresh/reset/verify tokens with SHA-256.
+   - Use `15m` access JWT + rotating DB-backed `RefreshSession` with family reuse detection.
+   - Use `HttpOnly; Secure; SameSite=Lax` cookies (`nk_refresh` `Path=/api/v1/auth`) on same-parent domains in production and `/api/v1/*` Next.js BFF rewrite in preview/local (`NEW-3`) + mandatory `Origin`/`Referer` allowlist guard (`X-CSRF-Token` not required in MVP, `NEW-10`).
+   - `POST /auth/logout` is `@Public()` (revokes `nk_refresh` even if `nk_access` expired); `change-password` keeps current `familyId` rotated while revoking all other sessions (`NEW-4`).
+   - Never allow `ADMIN` self-registration; normalize emails lowercase.
+10. **Strict Authorization & Ownership:** Enforce RBAC + resource ownership checks in services (`403` for cross-owner/self-booking violations; `404` for nonexistent IDs). Remember `BUSINESS_OWNER` can book *other* businesses, never their own (`ADR-12`).
+11. **Strict Input & Upload Validation:** Use global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`). Validate image uploads by MIME **and** magic bytes (JPEG/PNG/WebP, **≤ `4 MB`**, max 15 gallery images per business — safe across Vercel `4.5 MB` proxy limit, `NEW-9`). HTML-escape user text in Resend email templates.
+12. **Proper Error Handling:** Return normalized, safe JSON errors via `HttpExceptionFilter` / `PrismaExceptionFilter`. Never leak stack traces, SQL errors, `passwordHash`, or `tokenHash`.
+
+## 3. Payments, Booking & Concurrency Safety (`ADR-01`, `ADR-02`, `ADR-08`–`ADR-15`)
+13. **No Live Payments Before Legal/Accounting Sign-Off:** Never enable Stripe live keys until Texas/Austin sales-tax treatment (`ADR-02`) and single-account payment/payout compliance (`ADR-01`) are professionally validated.
+14. **Backend-Only Pricing:** Compute `subtotalCents`, `taxCents`, `platformFeeCents`, and `totalCents` strictly server-side in integer cents (`priceCents >= 50`). Never trust frontend totals or redirects (`success_url`).
+15. **Double-Booking & Lifecycle Safety:** Always use 64-bit PostgreSQL advisory locks (`hashtextextended`), preserve the `btree_gist` `EXCLUDE` constraint on `CONFIRMED` bookings, enforce `onDelete: Restrict` on financial relations, and enforce business scheduling parameters identically in slot calculation and `POST /bookings`.
+16. **Two-Step Idempotent Webhooks & Safe Refunds:**
+    - Verify `Stripe-Signature` on raw unparsed body (`POST /api/v1/webhooks/stripe`).
+    - Claim/persist `StripeWebhookEvent` outside the domain transaction so `FAILED` logs persist on rollback.
+    - Confirm Checkout bookings solely on `checkout.session.completed` (`payment_status === 'paid'`), verifying `amount_total` and `currency`.
+    - Auto-refund late payments on `EXPIRED` or `CANCELLED_BY_CUSTOMER` bookings (`ADR-10`); pass `metadata: { refundId, bookingId }` on all Stripe refunds & recover `stripeRefundId IS NULL` stuck rows (`NEW-5`).
+    - Enforce `Payment.amountCents === Booking.totalCents` invariant (`NEW-2`).
+    - Perform atomic conditional cancellation updates before calling Stripe Refunds outside DB transactions (return `202 Accepted` on cancel-vs-payment race, `NEW-1`).
+
+## 4. Architecture, Documentation & Workflow Integrity
+17. **Preserve Frozen Stack & Folder Structure:** Do not change the frozen technology stack or rename/move/delete `docs/`, `fullstack/frontend/`, `fullstack/backend/`, `fullstack/admin/`.
+18. **No Unrelated Changes:** Keep edits strictly scoped to the task. Do not silently invent business policies.
+19. **Keep Docs Synchronized:** Update `docs/`, `MEMORY.md`, `TASKS.md`, and `ARCHITECTURE_DECISIONS.md` whenever decisions change.
+20. **Documentation-First & Verification Gate:** Follow `Requirements → Design → Architecture Review → Development`. Do not start coding until a fresh architecture review confirms all critical issues are resolved. Never mark tasks `Completed` in `TASKS.md` without verification. Never commit or push unless explicitly instructed.

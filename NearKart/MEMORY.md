@@ -1,0 +1,81 @@
+# NearKart — Project Memory
+
+> Concise source of truth for approved decisions, frozen stack, business rules, blockers, and current phase.  
+> **Last Updated:** 2026-12-31
+
+---
+
+## Project Overview
+- **Name:** NearKart
+- **Positioning:** Discover, Compare & Book Local Beauty and Wellness Services
+- **Initial Market:** Greater Austin metro area, Texas, USA (`ADR-13`)
+- **Currency:** USD (`$`), integer cents (`priceCents >= 50`); no tipping in MVP (`ADR-13`)
+- **Primary Timezone:** `America/Chicago` (UTC `TIMESTAMPTZ(6)` in PostgreSQL)
+- **Git Ignore Location:** Single root `Learning/.gitignore` (no duplicate in `NearKart/`)
+
+## Current Project Phase
+- **Development Phase – In Progress** *(explicitly authorized 2026-12-31 after v1.2 independent architecture review `APPROVED` in `docs/REVIEW_REPORT_V1_2.md`)*
+- **Stripe Mode:** **TEST mode only** (`STRIPE_LIVE_MODE=false`). Live payments remain **STRICTLY BLOCKED**.
+
+## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
+- Single boolean env var `STRIPE_LIVE_MODE` (strict parsing: accepts only literal `"true"` or `"false"`; reject arbitrary strings at startup).
+- `false` → **Stripe TEST mode** (validate `sk_test_` / `pk_test_` prefixes; test webhook secret `whsec_`).
+- `true` → **Stripe LIVE mode** (validate `sk_live_` / `pk_live_` prefixes; **MUST FAIL CLOSED** with an explicit configuration error until legal/accounting validation and explicit production authorization complete — never silently fall back from live to test!).
+- Never expose `STRIPE_SECRET_KEY` or `STRIPE_WEBHOOK_SECRET` to frontend code.
+- Keep live-payment webhook rejection active while unauthorized (do not confirm bookings from live events while blocked).
+
+## Additional v1.2 Architecture Notes
+- **Image Upload Limit (`NEW-9`):** Standardized at **`4 MB` (`4,194,304` bytes)** across frontend, BFF proxy (`4.5 MB` Vercel limit), backend Multer, and Cloudinary.
+- **CSRF Contract (`NEW-10`):** Mandatory `SameSite=Lax` + strict `Origin`/`Referer` allowlist (`CsrfOriginGuard`); `X-CSRF-Token` NOT required in MVP.
+- **BFF Proxy Path (`NEW-3`):** Preview/local Next.js proxy mirrors `/api/v1/:path*` directly so `nk_refresh` `Path=/api/v1/auth` works identically without cookie-path rewriting.
+- Development **cannot** begin until a **fresh architecture review** confirms all critical issues are resolved.
+
+## Frozen Technology Stack & Approved Tooling (`ADR-16`)
+- **Frontend:** Next.js (App Router) + TypeScript (`strict: true`) + Tailwind CSS + Radix-based UI primitives + TanStack Query → **Vercel** (`fullstack/frontend/`)
+- **Backend:** NestJS + TypeScript (`strict: true`) → **Render** (paid always-on in production; free tier dev-only, `ADR-14`) (`fullstack/backend/`)
+- **Database:** Neon PostgreSQL (`btree_gist`, `pg_trgm`, `booking_number_seq`) + Prisma ORM
+- **Auth:** `15m` access JWT + rotating DB-backed refresh tokens (`RefreshSession`) + `bcrypt` (cost 12) + `AuthToken`
+- **Email:** Resend | **Location:** Geoapify (server proxy) | **Images:** Cloudinary (server upload + magic bytes)
+- **Payments:** Stripe Checkout + Webhooks (single platform account MVP, Connect deferred)
+- **API Docs:** Swagger (`@nestjs/swagger`) | **Repo:** GitHub
+- **Future Admin App (Phase 5):** `fullstack/admin/`
+
+## Approved ADR Summary (`docs/ARCHITECTURE_DECISIONS.md`)
+- **ADR-01 (Option A — Legal/Accounting Validation Pending):** Single Stripe platform account for MVP; Stripe Connect deferred (architecture kept adaptable).
+- **ADR-02 (Option A — Legal/Accounting Validation Pending):** `0%` platform commission in MVP; **do not assume sales tax is zero or settled.**
+- **ADR-03 (Option A):** 1 business per owner (`Business.ownerId @unique`).
+- **ADR-04 (Option B):** Manual business approval before activation (`DRAFT → PENDING_REVIEW → ACTIVE`).
+- **ADR-05 (Option A):** Complete auth lifecycle (forgot/reset/change password + email verification, non-blocking reminder banner).
+- **ADR-06 (Option B):** Short-lived access JWT (`15m`) + rotating SHA-256-hashed `RefreshSession` with family reuse detection.
+- **ADR-07 (Option A + B):** Custom same-parent domain `HttpOnly; Secure; SameSite=Lax` cookies + CSRF checks in prod; BFF proxy for preview/local as needed.
+- **ADR-08 (Option B):** Owner-configurable cancellation presets (`12 | 24 | 48h`, default `24h`, snapshotted on `Booking`); no customer cancel at/after `startAt`.
+- **ADR-09 (Option B):** `COMPLETED >= endAt`; `NO_SHOW >= startAt + 15m`; auto-complete `+48h` post-`endAt`.
+- **ADR-10 (Option A):** Automatic full refund for late payment after booking expiry/cancellation (`LATE_PAYMENT_CONFLICT`).
+- **ADR-11 (Option B):** Business-configurable scheduling params (defaults: `15m` step, `60m` lead, `0m` buffer, `90d` max advance).
+- **ADR-12 (Option B):** `BUSINESS_OWNER` may book/review *other* businesses; self-booking strictly blocked (`403`).
+- **ADR-13:** Search `nextAvailableSlot` **OUT**; Welcome + Expired/Payment-Failed + Confirmed/Cancelled (customer+owner) emails **IN**; Greater Austin metro **IN**; Tipping **OUT**.
+- **ADR-14:** Production = paid always-on Render + 5m orphan-hold sweeper + pre-deploy migrations + graceful shutdown; Dev = free tier OK.
+- **ADR-15:** All 6 hardening items approved (64-bit advisory lock, `btree_gist` `EXCLUDE` on `CONFIRMED` [note: Postgres `timestamptz + interval` is `STABLE`, so buffer via advisory lock or optional trigger], two-step webhook persistence, single `checkout.session.completed` confirmation + amount check, atomic cancel + `Refund` table with `metadata.refundId` correlation, configurable webhook PII redaction pending `NEW-6`).
+- **ADR-16:** Tailwind CSS + Radix-based UI primitives + TanStack Query.
+
+## Pre-Production Legal & Accounting Blockers (MUST NOT Ignore)
+- [ ] **Texas / Austin Sales Tax Validation (`ADR-02`):** Professional confirmation of taxability across beauty/wellness services, local Greater Austin rates, and marketplace facilitator obligations.
+- [ ] **Single-Account Payment / Payout Compliance (`ADR-01`):** Professional validation of money-transmission considerations, 1099-K tax reporting, payout terms, and chargeback liability.
+- [ ] **Cancellation & Refund T&C Disclosures (`ADR-08`, `ADR-10`):** Review consumer-facing policy wording, DST elapsed-hours clarity, and Stripe fee non-return implications.
+- **Hard Gate:** Do **not** enable Stripe live keys (`sk_live_*`) until required validation is completed.
+
+- **Remaining Open / Technical Follow-Ups**
+- Implementation-time notes from `REVIEW_REPORT_V1_2.md` §8: cross-tab refresh rotation coordination (`BroadcastChannel` / brief grace), reading `charge.refunds.data[]` on Stripe `charge.refunded`, passing `metadata` on `ADR-10` late-payment refund calls, applying `owner.isActive = true` on `GET /businesses/:slug`, and using `ALLOWED_ORIGINS` consistently in CORS + `CsrfOriginGuard`.
+- Confirm `WEBHOOK_PAYLOAD_RETENTION_DAYS` (`90` default) vs. `maxAdvanceDays=90` + 120-day chargeback windows (`NEW-6`).
+- Confirm production custom domains (`www.*` / `api.*`) and verified Resend sender domain (`RESEND_FROM_EMAIL`).
+- Finalize concrete post-launch KPI targets (`BG-1`–`BG-5` in `REQUIREMENTS.md`).
+- Complete full Swagger/OpenAPI DTO classes during Phase 3 implementation (`HIGH-3`).
+- Optional migration review: trigger-maintained `buffered_end_at` column for `EXCLUDE USING gist` (`NEW-2`).
+
+## Completed Documentation Work
+- Initialized documentation foundation, completed initial review (`docs/REVIEW_REPORT.md`), v1.1 re-review (`docs/REVIEW_REPORT_V1_1.md`), and v1.2 independent re-review (`docs/REVIEW_REPORT_V1_2.md` — **APPROVED** for test-mode development).
+- Consolidated `.gitignore` to root `Learning/.gitignore` (removed `NearKart/.gitignore`).
+- Created and recorded all 16 approved ADRs in `docs/ARCHITECTURE_DECISIONS.md` (frozen).
+- Applied v1.2 targeted patch resolving `CRIT-1`–`5`, `HIGH-1`–`8`, `MED-1`–`8`, `LOW-1`–`5`, and `NEW-1`–`11` across project docs.
+- Transitioned project phase to **Development Phase – In Progress** (Stripe TEST mode only).
+- No application code, apps, packages, or database migrations created yet.
