@@ -1,0 +1,51 @@
+{
+  "name": "nearkart-backend",
+  "version": "0.1.0",
+  "description": "NearKart Backend API (NestJS + TypeScript)",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "nest build",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:debug": "nest start --debug --watch",
+    "start:prod": "node dist/main",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"{src,test}/**/*.ts\"",
+    "test": "jest --no-watchman",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --no-watchman --coverage",
+    "test:e2e": "jest --no-watchman --config ./test/jest-e2e.json"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.8.0",
+    "@nestjs/config": "^12.1.2",
+    "@nestjs/core": "^12.8.0",
+    "@nestjs/platform-express": "^12.8.0",
+    "@nestjs/swagger": "^12.2.0",
+    "@nestjs/throttler": "^6.8.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0",
+    "joi": "^18.3.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.1.0",
+    "@nestjs/testing": "^12.8.0",
+    "@types/cookie-parser": "^1.4.8",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.0.0",
+    "@types/supertest": "^6.0.3",
+    "eslint": "^10.17.0",
+    "jest": "^30.5.2",
+    "supertest": "^7.0.0",
+    "ts-jest": "^29.4.16",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.79.0"
+  }
+}

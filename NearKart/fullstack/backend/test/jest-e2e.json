@@ -1,0 +1,14 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "..",
+  "testEnvironment": "node",
+  "setupFiles": ["<rootDir>/test/e2e/setup-env.ts"],
+  "testRegex": "test/e2e/.*\\.e2e-spec\\.ts$",
+  "transform": {
+    "^.+\\.ts$": "ts-jest",
+    "^.+\\.js$": "<rootDir>/test/esm-cjs.transformer.js"
+  },
+  "transformIgnorePatterns": [
+    "/node_modules/(?!(@nestjs|file-type|strtok3|token-types|peek-readable|uint8array-extras|@borewit|load-esm)/)"
+  ]
+}

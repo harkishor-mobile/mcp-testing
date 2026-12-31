@@ -16,6 +16,7 @@
 .env
 .env.*
 !.env.example
+!example.env
 
 # Python cache files
 __pycache__/
@@ -28,6 +29,13 @@ venv/
 
 # Node.js dependencies
 node_modules/
+
+# Node.js build output
+dist/
+build/
+.next/
+out/
+coverage/
 
 # Debug and log files
 *.log

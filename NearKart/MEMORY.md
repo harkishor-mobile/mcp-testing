@@ -26,9 +26,9 @@
 - **Workspace:** `MCP Testing` (`slug`: `mcp-testing-dev`, `id`: `5bb0780b-81b5-4934-931e-3b282ef513b4`)
 - **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
-- **Tasks Created (all in `Backlog`, backend-first with `blocked_by` dependencies):**
-  - Backend: `NK-1` (B1) → `NK-8` (B8)
-  - Frontend: `NK-9` (F1) → `NK-14` (F6)
+- **Tasks Created (backend-first with `blocked_by` dependencies):**
+  - Backend: **`NK-1` (B1) `Done`** · `NK-2` (B2) → `NK-8` (B8) `Backlog`
+  - Frontend: `NK-9` (F1) → `NK-14` (F6) `Backlog`
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
 - Single boolean env var `STRIPE_LIVE_MODE` (strict parsing: accepts only literal `"true"` or `"false"`; reject arbitrary strings at startup).
@@ -94,4 +94,9 @@
 - Created Plane project `NearKart` (`NK`) with 14 dependency-linked `Backlog` tasks (`NK-1`–`NK-8` backend, `NK-9`–`NK-14` frontend) assigned to `harkishor`.
 - Added permanent Mandatory Plane Task Status Workflow rule across `.agent/rules/PROJECT_RULES.md`, `.agent/skills/nearkart/SKILL.md`, `MEMORY.md`, `TASKS.md`, and `README.md`.
 - Created development environment templates: `NearKart/fullstack/backend/example.env` and `NearKart/fullstack/frontend/example.env` (safe placeholders only, `STRIPE_LIVE_MODE=false`, zero backend secrets in frontend).
-- No application code, apps, packages, or database migrations created yet.
+- **Completed `NK-1` (B1 – NestJS Scaffold & Runtime Hardening):**
+  - NestJS 12.8 (`@nestjs/common`, `core`, `platform-express`), `@nestjs/config@12.1.2`, `@nestjs/swagger@12.2.0`, `@nestjs/throttler@6.8.0`, `class-validator@0.14.1`, `class-transformer@0.5.1`, `joi@18.3.2`, `helmet@9.0.0`, `cookie-parser@1.4.7`, `express@5.3.0`, TypeScript `5.9.3` (`strict: true`), Jest `30.5.2`, `ts-jest@29.4.16`, ESLint `10.17.0`, `typescript-eslint@8.79.0`.
+  - Verified: `typecheck` pass, `lint` pass, `build` pass, 26/26 unit tests pass, 7/7 E2E tests pass, live `dist/main.js` startup/health/Swagger/`SIGTERM` and fail-closed env exits verified.
+  - Note: NestJS 12 ships ESM; added lightweight `test/esm-cjs.transformer.js` (with `getCacheKey`) so Jest 30 runs cleanly with zero downgrades.
+  - Plane task `NK-1` moved `In Progress → Done` with verified completion comment.
+  - No Prisma, Next.js, or Stripe Checkout/webhook code added yet.

@@ -41,7 +41,7 @@
 
 | Order | Plane ID | Task | Blocked By | Plane Status |
 | --- | --- | --- | --- | --- |
-| 1 | `NK-1` | B1 – NestJS Scaffold & Runtime Hardening | — | `Backlog` |
+| 1 | `NK-1` | B1 – NestJS Scaffold & Runtime Hardening | — | **`Done`** |
 | 2 | `NK-2` | B2 – Prisma & Neon PostgreSQL Setup | `NK-1` | `Backlog` |
 | 3 | `NK-3` | B3 – Authentication & User Management | `NK-1`, `NK-2` | `Backlog` |
 | 4 | `NK-4` | B4 – Cloudinary, Geoapify & Resend Integrations | `NK-1`, `NK-2` | `Backlog` |
@@ -77,7 +77,7 @@
 
 ## Phase 3 – Backend Development (`fullstack/backend/`)
 
-- [ ] **NestJS setup** (strict TS, modular structure, env validation, Helmet, CORS, `CsrfOriginGuard`, Throttler, `ValidationPipe`, exception filters, `enableShutdownHooks`, `@SkipThrottle()` `/health`) — *Status: Pending*
+- [x] **NestJS setup (`NK-1` / B1)** (NestJS 12, strict TS, Joi env validation + strict boolean `STRIPE_LIVE_MODE=false` fail-closed gate, Helmet, `ALLOWED_ORIGINS` CORS, `CsrfOriginGuard`, Throttler, `ValidationPipe`, `HttpExceptionFilter`, `enableShutdownHooks`, `1mb` JSON + `rawBody`, `@SkipThrottle()` `/api/v1/health`, Swagger `/api/docs`; `typecheck`/lint/build/26 unit/7 E2E/live smoke verified) — *Status: Completed*
 - [ ] **Prisma and database** (Neon PostgreSQL, `schema.prisma` with `ownerId @unique`, `RefreshSession`, `AuthToken`, `Refund`, `onDelete: Restrict`, exact types, `btree_gist` `EXCLUDE`, `pg_trgm`, `booking_number_seq`, 10-category seed) — *Status: Pending*
 - [ ] **Authentication** (register, login, `15m` access JWT, rotating `RefreshSession` + reuse detection, logout, logout-all, forgot/reset/change password, email verify, `ADMIN` self-reg blocked) — *Status: Pending*
 - [ ] **User module** (profile fetch/update, magic-byte avatar upload) — *Status: Pending*
