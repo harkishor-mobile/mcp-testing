@@ -28,7 +28,7 @@
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
 - **Tasks Created (backend-first with `blocked_by` dependencies):**
   - Backend: **`NK-1`–`NK-8` `Done`** · `NK-15` `Done` · `NK-16` `Backlog` *(code/live HTTP done; Chrome DevTools pending)*
-  - Frontend: `NK-9` (F1) → `NK-14` (F6) `Backlog`
+  - Frontend: `NK-9` (F1) `Backlog` *(code/typecheck/lint/build/HTTP smoke done; browser check pending)* · `NK-10` (F2) → `NK-14` (F6) `Todo`
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
 - Single boolean env var `STRIPE_LIVE_MODE` (strict parsing: accepts only literal `"true"` or `"false"`; reject arbitrary strings at startup).
@@ -159,3 +159,9 @@
     - `GET /bookings/me` & `GET /owner/bookings` (`search`, `serviceId`, allowlisted `sortBy`/`sortOrder`)
   - **Swagger Audit & Self-Hosted Global Search Plugin:** `47 paths / 56 ops / 14 tags`, zero duplicate/missing `operationId`, public webhook excludes `bearerAuth`, same-origin CSP-safe `/api/docs/swagger-global-search.js` & `.css` searching tag/path/method/summary/description across the loaded OpenAPI doc (syntax checked via `vm.Script`).
   - Verified: zero `any`/secrets, `prisma validate`, `migrate status` (`2 migrations`, up to date), `typecheck`/lint/build, 20/20 unit suites (133/133), 7/7 E2E suites (23/23), live Neon smoke test passed (`0` leftover temp rows). **User Manual Browser Verification = PASS** (2026-12-31: user personally verified all 7 Swagger Global Search checks, Bearer `Authorize`, and `Try it out` with `GET /api/v1/health`). Automated Chrome DevTools MCP was unavailable (`DevToolsActivePort ENOENT`).
+- **Implemented `NK-9` (F1 – Next.js Scaffold & Tooling — returned to `Backlog` pending browser checks):**
+  - Stack: `next@16.5.3` (App Router, Turbopack), `react@19.3.1`, `tailwindcss@4.3.5`, `@tanstack/react-query@5.109.0`, `next-themes@0.4.6`, `sonner@2.0.7`, `lucide-react`, `cva`/`clsx`/`tailwind-merge`, Radix UI (`dialog`, `alert-dialog`, `dropdown-menu`, `tabs`, `select`, `tooltip`, `label`, `slot`), TypeScript `5.9.3` (`strict: true`, `noUncheckedIndexedAccess: true`). Zero vulnerabilities (`423` packages).
+  - Design system & animations (`src/styles/globals.css`): Light (`#FAF9F7` / `#1F4E46` / `#C88A5B`) & Dark (`#0F1211` / `#4DA395` / `#DCA070`) tokens, `Fraunces` + `Plus Jakarta Sans`, 60fps CSS keyframes (`prefers-reduced-motion` safe), responsive `SiteHeader`/`SiteFooter` + `ThemeToggle` (`useSyncExternalStore`).
+  - Reusable UI primitives (`src/components/ui/`): `Button`, `Card`, `Badge`, `Alert`, `Input`, `Label`, `Skeleton`/`Spinner`, `EmptyState`, `Dialog`, `Sheet`, `ConfirmDialog`, `DropdownMenu`, `Tabs`, `Select`, `Tooltip` + `DesignSystemPreview` on `/`.
+  - Foundation (`src/lib/`): `api-client.ts` (`ADR-17` envelope unwrapper + strict `ADR-18` Option W2 in-memory-only Bearer token store, `credentials: 'omit'`, zero Web Storage/cookies), `formatters.ts`, `routes.ts`, `cn.ts`, `hooks/use-debounced-value.ts`, `config/site.ts`, `robots.ts`, `sitemap.ts`, `error.tsx`, `not-found.tsx`.
+  - Verified: `typecheck` pass, `lint` pass, `next build` pass (5 static routes), HTTP smoke (`/` `200`, `/robots.txt` `200`, `/sitemap.xml` `200`, `/does-not-exist-nk9` `404`, `x-powered-by=null`), security scan clean (zero `any`, zero forbidden storage/cookies/secrets). Note: frontend `.env` has `STRIPE_PUBLISHABLE_KEY` without `NEXT_PUBLIC_` prefix (flagged for `NK-13`). **Blocked:** automated browser visual/theme/responsive check (`DevToolsActivePort ENOENT`).

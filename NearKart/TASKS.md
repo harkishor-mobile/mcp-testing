@@ -50,7 +50,7 @@
 | 6 | `NK-6` | B6 – Availability Engine & Reviews | `NK-5` | **`Done`** |
 | 7 | `NK-7` | B7 – Bookings, Pricing & Stripe TEST-Mode Payments | `NK-3`, `NK-4`, `NK-5`, `NK-6` | **`Done`** |
 | 8 | `NK-8` | B8 – Scheduled Jobs & Swagger Documentation | `NK-5`, `NK-6`, `NK-7` | **`Done`** |
-| 9 | `NK-9` | F1 – Next.js Scaffold & Tooling | `NK-1` | `Backlog` |
+| 9 | `NK-9` | F1 – Next.js Scaffold & Tooling | `NK-1` | `Backlog` *(code/build/HTTP smoke verified; browser check pending)* |
 | 10 | `NK-10` | F2 – API Client, Authentication & Layout | `NK-9`, `NK-3` | `Backlog` |
 | 11 | `NK-11` | F3 – Authentication Lifecycle Pages | `NK-10`, `NK-3` | `Backlog` |
 | 12 | `NK-12` | F4 – Public Discovery & Business Profiles | `NK-10`, `NK-4`, `NK-5`, `NK-6` | `Backlog` |
@@ -63,8 +63,8 @@
 
 ## Phase 2 – Frontend Development (`fullstack/frontend/`)
 
-- [ ] **Next.js setup** (App Router, TypeScript strict mode, Tailwind CSS, Radix UI primitives, TanStack Query, BFF rewrite proxy config, `.env.example`) — *Status: Pending*
-- [ ] **Design system** (tokens, typography, Radix-based accessible primitives, responsive layout shell) — *Status: Pending*
+- [ ] **Next.js setup (`NK-9` / F1)** (Next.js `16.5.3` App Router, React `19.3.1`, strict TS, Tailwind CSS v4, Radix UI primitives, TanStack Query `5.109.0`, `next-themes`, `sonner`, optional `/api/v1/*` proxy rewrite, `ADR-17`/`ADR-18` in-memory `api-client.ts`, `formatters.ts`, `routes.ts`, `robots.ts`, `sitemap.ts`, `example.env`; `typecheck`/`lint`/`build`/HTTP smoke/security scan passed — **browser Light/Dark/responsive/Radix check pending**) — *Status: In Progress (Returned to Backlog pending browser check)*
+- [x] **Design system (`NK-9` / F1)** (Light & Dark luxury wellness tokens, `Fraunces` + `Plus Jakarta Sans`, WCAG-minded contrast, CSS keyframes honoring `prefers-reduced-motion`, 15 reusable accessible UI primitives + interactive preview on `/`) — *Status: Completed (pending browser visual QA)*
 - [ ] **Authentication** (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, single-flight refresh interceptor, unverified-email banner, dual-role nav) — *Status: Pending*
 - [ ] **Customer pages** (landing `/`, `/categories`, `/how-it-works`, policies, SEO metadata, JSON-LD) — *Status: Pending*
 - [ ] **Business discovery** (`/search`, Geoapify autocomplete debounced, filters, distance in miles, sorting, pagination — no `nextAvailableSlot`) — *Status: Pending*

@@ -1,0 +1,223 @@
+@import "tailwindcss";
+
+/* Class-based dark mode via next-themes (`<html class="dark">`) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+ * NearKart Design Tokens — Luxury Beauty & Wellness Palette
+ * Light: Warm Alabaster · Deep Eucalyptus · Champagne Terracotta
+ * Dark:  Obsidian Charcoal · Luminous Sage · Burnished Bronze
+ * ============================================================================ */
+:root {
+  --nk-background: #faf9f7;
+  --nk-surface: #ffffff;
+  --nk-surface-elevated: #ffffff;
+  --nk-surface-muted: #f3f0ec;
+  --nk-border: #e6e0d8;
+  --nk-border-strong: #d5ccc0;
+
+  --nk-text-primary: #1c1917;
+  --nk-text-secondary: #57534e;
+  --nk-text-muted: #78716c;
+
+  --nk-brand: #1f4e46;
+  --nk-brand-hover: #163a34;
+  --nk-brand-soft: #e6f0ee;
+  --nk-brand-foreground: #ffffff;
+
+  --nk-accent: #c88a5b;
+  --nk-accent-hover: #b27548;
+  --nk-accent-soft: #f7ece3;
+  --nk-accent-foreground: #1c1917;
+
+  --nk-success: #15803d;
+  --nk-success-soft: #ecfdf3;
+  --nk-warning: #b45309;
+  --nk-warning-soft: #fffbeb;
+  --nk-danger: #b91c1c;
+  --nk-danger-soft: #fef2f2;
+  --nk-info: #1d4ed8;
+  --nk-info-soft: #eff6ff;
+
+  --nk-ring: #1f4e46;
+  --nk-shadow-sm: 0 1px 2px 0 rgb(28 25 23 / 0.05);
+  --nk-shadow-md: 0 6px 20px -4px rgb(28 25 23 / 0.08), 0 2px 6px -2px rgb(28 25 23 / 0.04);
+  --nk-shadow-lg: 0 16px 40px -10px rgb(28 25 23 / 0.14), 0 4px 12px -4px rgb(28 25 23 / 0.06);
+  --nk-hero-glow: radial-gradient(60% 50% at 75% 20%, rgb(200 138 91 / 0.14), transparent 70%),
+    radial-gradient(50% 45% at 15% 15%, rgb(31 78 70 / 0.1), transparent 70%);
+}
+
+.dark {
+  --nk-background: #0f1211;
+  --nk-surface: #161b19;
+  --nk-surface-elevated: #1c2320;
+  --nk-surface-muted: #212926;
+  --nk-border: #2c3531;
+  --nk-border-strong: #3a4640;
+
+  --nk-text-primary: #f5f2ed;
+  --nk-text-secondary: #c7c1b8;
+  --nk-text-muted: #989289;
+
+  --nk-brand: #4da395;
+  --nk-brand-hover: #62b6a8;
+  --nk-brand-soft: #1a2f2b;
+  --nk-brand-foreground: #091412;
+
+  --nk-accent: #dca070;
+  --nk-accent-hover: #e5b186;
+  --nk-accent-soft: #2e241b;
+  --nk-accent-foreground: #1c1917;
+
+  --nk-success: #4ade80;
+  --nk-success-soft: #11261a;
+  --nk-warning: #fbbf24;
+  --nk-warning-soft: #2b2110;
+  --nk-danger: #f87171;
+  --nk-danger-soft: #2b1515;
+  --nk-info: #60a5fa;
+  --nk-info-soft: #142033;
+
+  --nk-ring: #4da395;
+  --nk-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --nk-shadow-md: 0 8px 24px -4px rgb(0 0 0 / 0.45);
+  --nk-shadow-lg: 0 20px 48px -12px rgb(0 0 0 / 0.6);
+  --nk-hero-glow: radial-gradient(60% 50% at 75% 20%, rgb(220 160 112 / 0.14), transparent 70%),
+    radial-gradient(50% 45% at 15% 15%, rgb(77 163 149 / 0.16), transparent 70%);
+}
+
+@theme inline {
+  --color-background: var(--nk-background);
+  --color-surface: var(--nk-surface);
+  --color-surface-elevated: var(--nk-surface-elevated);
+  --color-surface-muted: var(--nk-surface-muted);
+  --color-border: var(--nk-border);
+  --color-border-strong: var(--nk-border-strong);
+
+  --color-foreground: var(--nk-text-primary);
+  --color-secondary: var(--nk-text-secondary);
+  --color-muted: var(--nk-text-muted);
+
+  --color-brand: var(--nk-brand);
+  --color-brand-hover: var(--nk-brand-hover);
+  --color-brand-soft: var(--nk-brand-soft);
+  --color-brand-foreground: var(--nk-brand-foreground);
+
+  --color-accent: var(--nk-accent);
+  --color-accent-hover: var(--nk-accent-hover);
+  --color-accent-soft: var(--nk-accent-soft);
+  --color-accent-foreground: var(--nk-accent-foreground);
+
+  --color-success: var(--nk-success);
+  --color-success-soft: var(--nk-success-soft);
+  --color-warning: var(--nk-warning);
+  --color-warning-soft: var(--nk-warning-soft);
+  --color-danger: var(--nk-danger);
+  --color-danger-soft: var(--nk-danger-soft);
+  --color-info: var(--nk-info);
+  --color-info-soft: var(--nk-info-soft);
+
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --shadow-nk-sm: var(--nk-shadow-sm);
+  --shadow-nk-md: var(--nk-shadow-md);
+  --shadow-nk-lg: var(--nk-shadow-lg);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--nk-background);
+  color: var(--nk-text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+.nk-hero-backdrop {
+  background-image: var(--nk-hero-glow);
+}
+
+/* ============================================================================
+ * Reusable Animation Keyframes (60fps GPU-friendly, respects reduced motion)
+ * ============================================================================ */
+@keyframes nk-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes nk-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes nk-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nk-dialog-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes nk-dialog-out {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+}
+
+@keyframes nk-sheet-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes nk-sheet-out-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes nk-popover-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes nk-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.nk-animate-fade-up {
+  animation: nk-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nk-dialog-overlay[data-state="open"] { animation: nk-fade-in 180ms ease-out; }
+.nk-dialog-overlay[data-state="closed"] { animation: nk-fade-out 140ms ease-in; }
+.nk-dialog-content[data-state="open"] { animation: nk-dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.nk-dialog-content[data-state="closed"] { animation: nk-dialog-out 140ms ease-in; }
+
+.nk-sheet-content[data-state="open"] { animation: nk-sheet-in-right 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+.nk-sheet-content[data-state="closed"] { animation: nk-sheet-out-right 180ms ease-in; }
+
+.nk-popover-content[data-state="open"] { animation: nk-popover-in 150ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+.nk-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--nk-surface-muted) 25%,
+    var(--nk-border) 50%,
+    var(--nk-surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: nk-shimmer 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
