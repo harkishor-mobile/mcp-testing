@@ -31,6 +31,19 @@ describe('validateEnv', () => {
     expect(result.DEFAULT_CURRENCY).toBe('USD');
   });
 
+  it.each(['sk_test_placeholder_key', 'rk_test_placeholder_key'])(
+    'accepts valid Stripe TEST secret key prefix in TEST mode: %s',
+    (secretKey) => {
+      const result = validateEnv({
+        ...baseTestEnv(),
+        STRIPE_SECRET_KEY: secretKey,
+      });
+
+      expect(result.STRIPE_LIVE_MODE).toBe(false);
+      expect(result.STRIPE_SECRET_KEY).toBe(secretKey);
+    },
+  );
+
   it.each(['yes', '1', '0', 'TRUE', 'FALSE', '', undefined, true, false, 1])(
     'rejects non-strict STRIPE_LIVE_MODE value: %p',
     (invalidValue) => {
@@ -43,29 +56,112 @@ describe('validateEnv', () => {
     },
   );
 
-  it('rejects live Stripe keys when STRIPE_LIVE_MODE=false', () => {
-    expect(() =>
-      validateEnv({
-        ...baseTestEnv(),
-        STRIPE_SECRET_KEY: 'sk_live_should_fail',
-      }),
-    ).toThrow(/sk_test_/);
+  it.each(['pk_test_secret_leak_check', 'pk_live_secret_leak_check'])(
+    'rejects publishable key passed as STRIPE_SECRET_KEY without leaking value (%s)',
+    (publishableKey) => {
+      let caughtError: Error | undefined;
+      try {
+        validateEnv({
+          ...baseTestEnv(),
+          STRIPE_SECRET_KEY: publishableKey,
+        });
+      } catch (err) {
+        caughtError = err as Error;
+      }
 
-    expect(() =>
+      expect(caughtError).toBeDefined();
+      expect(caughtError?.message).toMatch(/publishable key/i);
+      expect(caughtError?.message).not.toContain(publishableKey);
+    },
+  );
+
+  it('rejects publishable key passed as STRIPE_SECRET_KEY in LIVE mode without leaking value', () => {
+    const leaked = 'pk_live_should_never_appear';
+    let caughtError: Error | undefined;
+    try {
       validateEnv({
         ...baseTestEnv(),
-        STRIPE_PUBLISHABLE_KEY: 'pk_live_should_fail',
-      }),
-    ).toThrow(/pk_test_/);
+        STRIPE_LIVE_MODE: 'true',
+        STRIPE_SECRET_KEY: leaked,
+        STRIPE_PUBLISHABLE_KEY: 'pk_live_placeholder_key',
+      });
+    } catch (err) {
+      caughtError = err as Error;
+    }
+
+    expect(caughtError).toBeDefined();
+    expect(caughtError?.message).toMatch(/publishable key/i);
+    expect(caughtError?.message).not.toContain(leaked);
   });
 
-  it('refuses to fall back when STRIPE_LIVE_MODE=true has test keys', () => {
+  it.each([
+    'sk_live_should_fail',
+    'rk_live_should_fail',
+    'whsec_wrong_field',
+    'invalid_secret_value',
+  ])('rejects invalid STRIPE_SECRET_KEY when STRIPE_LIVE_MODE=false without leaking value (%s)', (badKey) => {
+    let caughtError: Error | undefined;
+    try {
+      validateEnv({
+        ...baseTestEnv(),
+        STRIPE_SECRET_KEY: badKey,
+      });
+    } catch (err) {
+      caughtError = err as Error;
+    }
+
+    expect(caughtError).toBeDefined();
+    expect(caughtError?.message).toMatch(/sk_test_.*rk_test_/);
+    expect(caughtError?.message).not.toContain(badKey);
+  });
+
+  it('rejects live publishable key when STRIPE_LIVE_MODE=false without leaking value', () => {
+    const livePk = 'pk_live_should_fail';
+    let caughtError: Error | undefined;
+    try {
+      validateEnv({
+        ...baseTestEnv(),
+        STRIPE_PUBLISHABLE_KEY: livePk,
+      });
+    } catch (err) {
+      caughtError = err as Error;
+    }
+
+    expect(caughtError).toBeDefined();
+    expect(caughtError?.message).toMatch(/pk_test_/);
+    expect(caughtError?.message).not.toContain(livePk);
+  });
+
+  it.each(['sk_test_placeholder_key', 'rk_test_placeholder_key', 'rk_live_placeholder_key'])(
+    'refuses to fall back when STRIPE_LIVE_MODE=true has non-sk_live_ key (%s)',
+    (badLiveKey) => {
+      let caughtError: Error | undefined;
+      try {
+        validateEnv({
+          ...baseTestEnv(),
+          STRIPE_LIVE_MODE: 'true',
+          STRIPE_SECRET_KEY: badLiveKey,
+          STRIPE_PUBLISHABLE_KEY: 'pk_live_placeholder_key',
+        });
+      } catch (err) {
+        caughtError = err as Error;
+      }
+
+      expect(caughtError).toBeDefined();
+      expect(caughtError?.message).toMatch(/sk_live_/);
+      expect(caughtError?.message).not.toContain(badLiveKey);
+    },
+  );
+
+  it('rejects test publishable key when STRIPE_LIVE_MODE=true', () => {
     expect(() =>
       validateEnv({
         ...baseTestEnv(),
         STRIPE_LIVE_MODE: 'true',
+        STRIPE_SECRET_KEY: 'sk_live_placeholder_key',
+        STRIPE_PUBLISHABLE_KEY: 'pk_test_placeholder_key',
       }),
-    ).toThrow(/sk_live_/);
+    ).toThrow(/pk_live_/);
   });
 
   it('fails closed when STRIPE_LIVE_MODE=true even with live key prefixes', () => {
@@ -83,13 +179,21 @@ describe('validateEnv', () => {
     ).toThrow(/not authorized/i);
   });
 
-  it('rejects invalid STRIPE_WEBHOOK_SECRET prefix', () => {
-    expect(() =>
+  it('rejects invalid STRIPE_WEBHOOK_SECRET prefix without leaking value', () => {
+    const badWhsec = 'invalid_secret_value';
+    let caughtError: Error | undefined;
+    try {
       validateEnv({
         ...baseTestEnv(),
-        STRIPE_WEBHOOK_SECRET: 'invalid_secret',
-      }),
-    ).toThrow(/whsec_/);
+        STRIPE_WEBHOOK_SECRET: badWhsec,
+      });
+    } catch (err) {
+      caughtError = err as Error;
+    }
+
+    expect(caughtError).toBeDefined();
+    expect(caughtError?.message).toMatch(/whsec_/);
+    expect(caughtError?.message).not.toContain(badWhsec);
   });
 
   it('requires DATABASE_URL and DIRECT_URL outside test mode', () => {

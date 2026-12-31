@@ -27,7 +27,7 @@
 - **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
 - **Tasks Created (backend-first with `blocked_by` dependencies):**
-  - Backend: **`NK-1`–`NK-5` `Done`** · `NK-6` (B6) → `NK-8` (B8) `Todo` · `NK-15` `Done` · `NK-16` `Backlog` *(code/live HTTP done; Chrome DevTools pending)*
+  - Backend: **`NK-1`–`NK-6` `Done`** · `NK-7` (B7) → `NK-8` (B8) `Todo` · `NK-15` `Done` · `NK-16` `Backlog` *(code/live HTTP done; Chrome DevTools pending)*
   - Frontend: `NK-9` (F1) → `NK-14` (F6) `Backlog`
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
@@ -133,3 +133,9 @@
   - **`ServicesModule`:** Owner `/api/v1/owner/services`: `GET/POST/PATCH/DELETE`, `PATCH reorder` (declared before `:serviceId`), `POST/DELETE :serviceId/image`, `priceCents >= 50`, `15–480m`, cross-owner `403`, soft-deactivate last active service atomically pauses `ACTIVE` business with warning (confirmed bookings preserved).
   - Real Neon smoke test caught & fixed Postgres `least(1.0, double precision)` type mismatch by adding explicit `::float8` / `::numeric` / `::int` / `::text` casts; all 4 sort modes verified `200 OK` against Neon `development` (`10` seeded categories returned).
   - Verified: `prisma validate`, `migrate status` up to date, `typecheck`/lint/build, 11/11 unit suites (65/65), 4/4 E2E suites (16/16), live Neon smoke tests passed.
+- **Completed `NK-6` (B6 – Availability Engine & Reviews):**
+  - Zero new packages and zero DB migrations needed (reused existing `BusinessHours`, `BusinessBlockedTime`, `Business` scheduling/rating columns, and `Review` with `bookingId @unique`).
+  - **`timezone.util.ts` (zero-dep `Intl.DateTimeFormat`):** `America/Chicago` DST-safe helpers (`resolveLocalDateTimeToUtc` skips spring-forward gaps and picks first/CDT occurrence on fall-back overlaps; calendar-day diffing and local display formatting).
+  - **`AvailabilityModule`:** `@Public() GET /api/v1/businesses/:slug/availability` (exports reusable `computeAvailableSlots` for `NK-7`; trailing buffer overlap, `owner.isActive = true`, past/out-of-window `400`, closed day `[]`); owner `/api/v1/owner/availability` (`GET/PUT /hours`, `GET/POST /blocked-times`, `DELETE /blocked-times/:id`) returning `impactedBookings` warnings without auto-cancelling. Scheduling params remain on `PATCH /api/v1/owner/business` (`NK-5`).
+  - **`ReviewsModule`:** `POST /api/v1/bookings/:id/review` (`COMPLETED` only, customer owner, non-self `403`, duplicate `409`, atomic `$transaction` recalc of `Business.averageRating`/`reviewCount`); `@Public() GET /api/v1/businesses/:slug/reviews` (paginated, `newest|highest|lowest`, visible only, exposes only `author: { firstName, lastInitial }` — zero private PII).
+  - Verified: zero `any`/secrets, `prisma validate`, `migrate status` (`2 migrations`, up to date), `typecheck`/lint/build, 14/14 unit suites (80/80), 5/5 E2E suites (17/17), live Neon `development` smoke test on temp port `4097` passed (all 6 paths / 8 Swagger ops, hours, blocked-time warning, closed/past/out-of-window, `CONFIRMED` `400`, self-review `403`, duplicate `409`, atomic rating persistence, zero PII; all temp rows cleaned up). Note: local `.env` `STRIPE_SECRET_KEY` starts with `rk_test_` instead of `sk_test_`, flagged for `NK-7`.

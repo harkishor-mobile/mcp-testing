@@ -47,7 +47,7 @@
 | 3 | `NK-3` | B3 – Authentication & User Management | `NK-1`, `NK-2` | **`Done`** |
 | 4 | `NK-4` | B4 – Cloudinary, Geoapify & Resend Integrations | `NK-1`, `NK-2` | **`Done`** |
 | 5 | `NK-5` | B5 – Categories, Business & Service Modules | `NK-2`, `NK-3`, `NK-4` | **`Done`** |
-| 6 | `NK-6` | B6 – Availability Engine & Reviews | `NK-5` | `Todo` |
+| 6 | `NK-6` | B6 – Availability Engine & Reviews | `NK-5` | **`Done`** |
 | 7 | `NK-7` | B7 – Bookings, Pricing & Stripe TEST-Mode Payments | `NK-3`, `NK-4`, `NK-5`, `NK-6` | `Todo` |
 | 8 | `NK-8` | B8 – Scheduled Jobs & Swagger Documentation | `NK-5`, `NK-6`, `NK-7` | `Todo` |
 | 9 | `NK-9` | F1 – Next.js Scaffold & Tooling | `NK-1` | `Backlog` |
@@ -87,8 +87,8 @@
 - [x] **User module (`NK-3` + `NK-4`)** (`GET/PATCH /users/me`, `POST/DELETE /users/me/avatar` with magic-byte Cloudinary upload, `512×512` `f_auto`/`q_auto`, safe replace + compensating cleanup) — *Status: Completed*
 - [x] **Business module (`NK-5` / B5)** (Greater Austin Haversine `$queryRaw` + `pg_trgm` search with explicit Postgres casts, single-business owner CRUD, `submit-for-review`, `pause`/`resume`, gallery max 15 + single `isCover`, `GET /categories`) — *Status: Completed*
 - [x] **Service module (`NK-5` / B5)** (CRUD, `priceCents >= 50`, `15–480m`, reorder, image upload/delete, soft deactivate with atomic auto-pause of last active service) — *Status: Completed*
-- [ ] **Availability module** (hours `0=Sun…6=Sat`, `openTime < closeTime`, blocked times + conflict warnings, configurable scheduling params, DST-safe `America/Chicago` engine) — *Status: Pending*
-- [ ] **Booking & review modules** (64-bit advisory lock, `Idempotency-Key`/hold resume, self-booking `403`, atomic cancel, `COMPLETED >= endAt`, `NO_SHOW >= startAt+15m`, non-self reviews + atomic rating agg) — *Status: Pending*
+- [x] **Availability module (`NK-6` / B6)** (hours `0=Sun…6=Sat`, `openTime < closeTime`, blocked times + `impactedBookings` conflict warnings without auto-cancel, DST-safe `America/Chicago` `timezone.util.ts` + reusable `computeAvailableSlots`, trailing buffer overlap, `owner.isActive` enforcement; scheduling params remain on `PATCH /owner/business`) — *Status: Completed*
+- [ ] **Booking & review modules** (**Reviews completed in `NK-6`**: `POST /bookings/:id/review` non-self/`COMPLETED`/atomic rating recalc, `GET /businesses/:slug/reviews` zero-PII pagination; **Bookings pending `NK-7`**: 64-bit advisory lock, `Idempotency-Key`/hold resume, self-booking `403`, atomic cancel, `COMPLETED >= endAt`, `NO_SHOW >= startAt+15m`) — *Status: In Progress (Reviews Completed; Bookings Pending `NK-7`)*
 - [ ] **Scheduled jobs** (`@nestjs/schedule`: 5m orphan-hold sweeper, 48h auto-complete, refund retry sweeper, daily 90d webhook PII redaction) — *Status: Pending*
 - [ ] **Stripe Checkout & `PricingService`** (strict boolean `STRIPE_LIVE_MODE=false` mode switch with prefix validation & fail-closed live gate, single account test mode, `0%` commission, pluggable tax pending `ADR-02`, 30m aligned expiry, resume session endpoint) — *Status: Pending*
 - [ ] **Stripe webhooks & refunds** (raw-body verification, two-step `StripeWebhookEvent` persistence, `checkout.session.completed` + amount/currency check, late-payment auto-refund, `charge.refunded`/`refund.failed`) — *Status: Pending*

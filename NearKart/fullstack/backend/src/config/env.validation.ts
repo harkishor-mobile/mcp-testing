@@ -183,6 +183,14 @@ export function validateStripeConfig(env: {
     );
   }
 
+  // Never allow a publishable key to be configured in STRIPE_SECRET_KEY, and
+  // never include actual key values in validation errors.
+  if (STRIPE_SECRET_KEY.startsWith('pk_')) {
+    throw new Error(
+      'Environment validation error: STRIPE_SECRET_KEY must not be a publishable key.',
+    );
+  }
+
   if (STRIPE_LIVE_MODE) {
     if (!STRIPE_SECRET_KEY.startsWith('sk_live_')) {
       throw new Error(
@@ -202,9 +210,11 @@ export function validateStripeConfig(env: {
     );
   }
 
-  if (!STRIPE_SECRET_KEY.startsWith('sk_test_')) {
+  const isValidTestSecretKey =
+    STRIPE_SECRET_KEY.startsWith('sk_test_') || STRIPE_SECRET_KEY.startsWith('rk_test_');
+  if (!isValidTestSecretKey) {
     throw new Error(
-      'Environment validation error: STRIPE_LIVE_MODE=false requires STRIPE_SECRET_KEY starting with "sk_test_".',
+      'Environment validation error: STRIPE_LIVE_MODE=false requires STRIPE_SECRET_KEY starting with "sk_test_" or "rk_test_".',
     );
   }
   if (!STRIPE_PUBLISHABLE_KEY.startsWith('pk_test_')) {
