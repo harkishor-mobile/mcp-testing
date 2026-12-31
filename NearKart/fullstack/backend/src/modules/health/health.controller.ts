@@ -8,6 +8,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import { Public } from '../../common/decorators/public.decorator';
 import type { ValidatedEnv } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -32,6 +33,7 @@ export class HealthResponseDto {
 }
 
 @ApiTags('Health')
+@Public()
 @SkipThrottle()
 @Controller('health')
 export class HealthController {

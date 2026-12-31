@@ -79,8 +79,14 @@ const rawEnvSchema = Joi.object<Record<string, unknown>>({
       otherwise: Joi.required(),
     }),
 
-  // Auth (optional in NK-1; required starting NK-3)
-  JWT_SECRET: Joi.string().min(16).allow('').optional(),
+  // Auth (required outside offline test mode; use >= 32 bytes random secret)
+  JWT_SECRET: Joi.string()
+    .min(16)
+    .when('NODE_ENV', {
+      is: 'test',
+      then: Joi.allow('').optional(),
+      otherwise: Joi.required(),
+    }),
   JWT_ACCESS_EXPIRES_IN: Joi.string().trim().default('15m'),
   REFRESH_TOKEN_EXPIRES_DAYS: Joi.number().integer().min(1).max(90).default(14),
   COOKIE_DOMAIN: Joi.string().trim().allow('').optional(),

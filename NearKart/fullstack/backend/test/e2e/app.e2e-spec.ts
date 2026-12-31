@@ -3,12 +3,14 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
+import { Public } from '../../src/common/decorators/public.decorator';
 import { SkipCsrf } from '../../src/common/decorators/skip-csrf.decorator';
 import { configureApp, type RawBodyRequest } from '../../src/main.config';
 
 @Controller('__test-probe')
 class RawBodyProbeController {
   @Post('raw')
+  @Public()
   @SkipCsrf()
   echoRaw(@Req() req: RawBodyRequest): { hasRawBody: boolean; rawLength: number } {
     return {

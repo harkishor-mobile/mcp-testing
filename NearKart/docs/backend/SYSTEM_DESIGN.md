@@ -192,7 +192,7 @@ enum NotificationStatus {
 | --- | --- | --- |
 | `User` | `id` (UUID), `email` (`VarChar(255)` unique), `passwordHash` (`VarChar(255)`), `firstName` (`VarChar(100)`), `lastName` (`VarChar(100)`), `phone?` (`VarChar(30)`), `role` (`UserRole`), `avatarUrl?`, `avatarPublicId?`, `emailVerified` (`Boolean @default(false)`), `passwordChangedAt?` (`Timestamptz(6)`), `isActive` (`Boolean @default(true)`), timestamps | Never expose `passwordHash` |
 | `RefreshSession` | `id` (UUID), `userId` (FK User `Cascade`), `familyId` (UUID), `tokenHash` (`VarChar(64)` unique — SHA-256), `replacedBySessionId?` (UUID), `expiresAt` (`Timestamptz(6)`), `revokedAt?`, `revokedReason?`, `userAgent?`, `ipAddress?`, `createdAt` | Rotating refresh sessions + family reuse detection (`ADR-06`) |
-| `AuthToken` | `id` (UUID), `userId` (FK User `Cascade`), `type` (`AuthTokenType`), `tokenHash` (`VarChar(64)` unique), `expiresAt` (`Timestamptz(6)`), `usedAt?`, `createdAt` | Single-use email verify / password reset tokens (`ADR-05`) |
+| `AuthToken` | `id` (UUID), `userId` (FK User `Cascade`), `type` (`AuthTokenType`), `tokenHash` (`VarChar(64)` unique), `attempts` (`Int @default(0)`), `expiresAt` (`Timestamptz(6)`), `usedAt?`, `createdAt` | Single-use email verify OTP (`15m`, max `5` attempts) / password reset tokens (`1h`) (`ADR-05`) |
 | `Business` | `id` (UUID), `ownerId` (UUID **unique**, FK User `Restrict`), `name` (`VarChar(150)`), `slug` (`VarChar(180)` unique, immutable post-approval), `description` (`Text`), `phone` (`VarChar(30)`), `email` (`VarChar(255)`), `addressLine1`, `addressLine2?`, `city`, `state` (`VarChar(10)`), `postalCode` (`VarChar(20)`), `country` (`VarChar(2) @default("US")`), `latitude` (`Decimal(9,6)`), `longitude` (`Decimal(9,6)`), `timezone` (`VarChar(64) @default("America/Chicago")`), `status` (`BusinessStatus @default(DRAFT)`), `isVerified` (`Boolean @default(false)` — set `true` atomically when operator approves `PENDING_REVIEW → ACTIVE`, `NEW-7`), `submittedForReviewAt?`, `approvedAt?`, `cancellationHours` (`Int @default(24)` — presets `12\|24\|48`), `slotIntervalMinutes` (`Int @default(15)` — presets `15\|30\|60`), `minLeadTimeMinutes` (`Int @default(60)`), `bufferMinutes` (`Int @default(0)`), `maxAdvanceDays` (`Int @default(90)`), `averageRating` (`Decimal(3,2) @default(0)`), `reviewCount` (`Int @default(0)`), timestamps | Single owner 1:1 (`ADR-03`), manual approval (`ADR-04`), configurable scheduling (`ADR-11`), cover image lives solely on `BusinessImage.isCover` |
 | `Category` | `id` (UUID), `name` (`VarChar(100)`), `slug` (`VarChar(120)` unique), `description?`, `icon?`, `displayOrder` (`Int`), `isActive` (`Boolean @default(true)`), timestamps | 10 seeded MVP categories |
 | `BusinessCategory` | `businessId`, `categoryId` (composite PK) | Many-to-many |
@@ -277,11 +277,11 @@ erDiagram
 | `POST` | `/auth/forgot-password` | Public (throttled) | `{ email }`; always returns `200` generic message (no user enumeration) |
 | `POST` | `/auth/reset-password` | Public (throttled) | `{ token, newPassword }`; validates single-use hashed token; revokes all sessions |
 | `POST` | `/auth/change-password` | Auth | `{ currentPassword, newPassword }`; identifies current `familyId` from `nk_refresh` cookie, revokes **all other** families, rotates current device's refresh token & reissues cookies (if no `nk_refresh` cookie e.g. Bearer test, revokes all sessions) (`NEW-4`) |
-| `POST` | `/auth/verify-email` | Public | `{ token }`; marks `emailVerified = true` |
-| `POST` | `/auth/resend-verification` | Auth (throttled) | Resends single-use verify link |
+| `POST` | `/auth/verify-email` | Public (throttled) | `{ email, otp }` (6-digit numeric OTP, `15m` TTL, single-use, locks after `5` failed attempts; dev/test static `'123456'`, CSPRNG in prod); marks `emailVerified = true` |
+| `POST` | `/auth/resend-verification` | Auth (throttled) | Invalidates prior unused OTPs & sends fresh 6-digit verification OTP |
 | `GET` | `/auth/me` | Auth | Safe user DTO (`id, email, firstName, lastName, phone, role, avatarUrl, emailVerified, hasBusiness`) |
 | `PATCH` | `/users/me` | Auth | `{ firstName?, lastName?, phone? }` |
-| `POST` | `/users/me/avatar` | Auth | Multipart image (JPEG/PNG/WebP magic-byte, **≤ 4 MB**, `NEW-9`) → Cloudinary |
+| `POST` | `/users/me/avatar` | Auth | Multipart image (JPEG/PNG/WebP magic-byte, **≤ 4 MB**, `NEW-9`) → Cloudinary *(deferred to `NK-4`)* |
 
 #### Categories & Location (Public)
 | Method | Endpoint | Auth | Notes |
@@ -379,7 +379,7 @@ Before Phase 3 tasks are marked `Completed`, Swagger (`@nestjs/swagger`) must do
   - `CsrfOriginGuard` checks the `Origin` header (falling back to `Referer` origin only when `Origin` is absent) against the explicit `ALLOWED_ORIGINS` allowlist; missing or non-matching origin on cookie-authenticated mutations returns **`403 Forbidden`**.
   - **`X-CSRF-Token` double-submit header is NOT required for MVP** (explicitly deferred; no token-issuing endpoint needed).
 - **Swagger / Dev Testing:** Bearer header accepted only when cookie absent (precedence: Cookie → Bearer). Requests carrying explicit `Authorization: Bearer` without cookies bypass cookie-CSRF check only when no auth cookies are attached.
-- **Auth Tokens (`AuthToken`):** Email verification (`24h` TTL) & password reset (`1h` TTL) stored as SHA-256 hashes, single-use (`usedAt`), rate-limited.
+- **Auth Tokens (`AuthToken`):** Email verification uses a single-use 6-digit OTP (`15m` TTL, max `5` failed attempts tracked via `attempts`, domain-separated SHA-256 hash `email-otp:<userId>:<otp>`, static `'123456'` only in `development`/`test` and CSPRNG `randomInt` in `production`); password reset uses a single-use opaque 32-byte token (`1h` TTL, domain-separated SHA-256 hash `password-reset:<token>`). All auth endpoints are rate-limited.
 
 ---
 

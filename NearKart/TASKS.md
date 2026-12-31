@@ -43,7 +43,7 @@
 | --- | --- | --- | --- | --- |
 | 1 | `NK-1` | B1 – NestJS Scaffold & Runtime Hardening | — | **`Done`** |
 | 2 | `NK-2` | B2 – Prisma & Neon PostgreSQL Setup | `NK-1` | **`Done`** |
-| 3 | `NK-3` | B3 – Authentication & User Management | `NK-1`, `NK-2` | `Todo` |
+| 3 | `NK-3` | B3 – Authentication & User Management | `NK-1`, `NK-2` | **`Done`** |
 | 4 | `NK-4` | B4 – Cloudinary, Geoapify & Resend Integrations | `NK-1`, `NK-2` | `Todo` |
 | 5 | `NK-5` | B5 – Categories, Business & Service Modules | `NK-2`, `NK-3`, `NK-4` | `Todo` |
 | 6 | `NK-6` | B6 – Availability Engine & Reviews | `NK-5` | `Todo` |
@@ -79,8 +79,8 @@
 
 - [x] **NestJS setup (`NK-1` / B1)** (NestJS 12, strict TS, Joi env validation + strict boolean `STRIPE_LIVE_MODE=false` fail-closed gate, Helmet, `ALLOWED_ORIGINS` CORS, `CsrfOriginGuard`, Throttler, `ValidationPipe`, `HttpExceptionFilter`, `enableShutdownHooks`, `1mb` JSON + `rawBody`, `@SkipThrottle()` `/api/v1/health`, Swagger `/api/docs`; `typecheck`/lint/build/26 unit/7 E2E/live smoke verified) — *Status: Completed*
 - [x] **Prisma and database (`NK-2` / B2)** (Prisma `7.10.1` + `@prisma/adapter-pg`, `prisma.config.ts` → `DIRECT_URL`, pooled `DATABASE_URL`, full v1.2 schema + migration `20261231093000_init_nearkart_schema` with `btree_gist`/`pg_trgm`/`booking_number_seq`/cover index/`booking_no_overlap_confirmed`/8 `CHECK`s applied to Neon `development` branch; 10-category idempotent seed, `PrismaExceptionFilter`, live `/health` DB ping; constraints, 27 unit, 7 E2E, live health/shutdown verified) — *Status: Completed*
-- [ ] **Authentication** (register, login, `15m` access JWT, rotating `RefreshSession` + reuse detection, logout, logout-all, forgot/reset/change password, email verify, `ADMIN` self-reg blocked) — *Status: Pending*
-- [ ] **User module** (profile fetch/update, magic-byte avatar upload) — *Status: Pending*
+- [x] **Authentication (`NK-3` / B3)** (register, login, `15m` access JWT, rotating `RefreshSession` + reuse detection, `@Public()` logout, logout-all, forgot/reset/change password, 6-digit OTP email verify with `AuthToken.attempts` lockout & dev-only `'123456'`, `ADMIN` self-reg blocked, global `JwtAuthGuard` + `RolesGuard`, Resend `AuthMailService`; `typecheck`/lint/build/50 unit/11 E2E verified) — *Status: Completed*
+- [ ] **User module** (`GET/PATCH /users/me` completed in `NK-3`; magic-byte avatar upload `POST /users/me/avatar` deferred to `NK-4` Cloudinary module) — *Status: In Progress*
 - [ ] **Business module** (Greater Austin Haversine `$queryRaw` + `pg_trgm` search, single-business owner CRUD, `submit-for-review`, `pause`/`resume`, gallery max 15 + single `isCover`) — *Status: Pending*
 - [ ] **Service module** (CRUD, `priceCents >= 50`, `15–480m`, reorder, image upload/delete, soft deactivate) — *Status: Pending*
 - [ ] **Availability module** (hours `0=Sun…6=Sat`, `openTime < closeTime`, blocked times + conflict warnings, configurable scheduling params, DST-safe `America/Chicago` engine) — *Status: Pending*

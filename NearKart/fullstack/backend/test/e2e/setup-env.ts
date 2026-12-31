@@ -4,6 +4,7 @@ process.env.API_PREFIX = 'api/v1';
 process.env.FRONTEND_URL = 'http://localhost:3000';
 process.env.ALLOWED_ORIGINS = 'http://localhost:3000';
 process.env.COOKIE_SECURE = 'false';
+process.env.JWT_SECRET = 'test-only-jwt-secret-min-32-chars-ok';
 process.env.STRIPE_LIVE_MODE = 'false';
 process.env.STRIPE_SECRET_KEY = 'sk_test_e2e_placeholder';
 process.env.STRIPE_PUBLISHABLE_KEY = 'pk_test_e2e_placeholder';

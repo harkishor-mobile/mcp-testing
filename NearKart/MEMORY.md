@@ -27,7 +27,7 @@
 - **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
 - **Tasks Created (backend-first with `blocked_by` dependencies):**
-  - Backend: **`NK-1` (B1) `Done`** · **`NK-2` (B2) `Done`** · `NK-3` (B3) → `NK-8` (B8) `Todo`
+  - Backend: **`NK-1` (B1) `Done`** · **`NK-2` (B2) `Done`** · **`NK-3` (B3) `Done`** · `NK-4` (B4) → `NK-8` (B8) `Todo`
   - Frontend: `NK-9` (F1) → `NK-14` (F6) `Backlog`
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
@@ -106,4 +106,12 @@
   - Idempotent `prisma/seed.ts` (10 MVP categories), `PrismaExceptionFilter`, live `SELECT 1` DB ping in `GET /api/v1/health`, `tsconfig.build.json` excluding `prisma/` so `dist/main.js` is preserved.
   - Verified: `prisma validate`/`generate`/`migrate status`, seed x2 (`10` categories), rolled-back constraint tests (`23505`/`23P01`), `typecheck`/`lint`/`build`, 27/27 unit, 7/7 E2E, live Neon health (`database: "up"`), graceful `SIGTERM` disconnect.
   - Plane task `NK-2` moved `In Progress → Done` with verified completion comment.
-  - No Auth, Bookings, Payments, or Business modules added yet.
+  - No Bookings, Payments, or Business modules added yet.
+- **Completed `NK-3` (B3 – Authentication & User Management):**
+  - Packages added: `@nestjs/jwt@12.0.6`, `bcrypt@6.0.0`, `resend@6.51.3`, `@types/bcrypt@6.0.0` (dev).
+  - Migration `20261231094600_add_auth_token_attempts` applied to Neon `development` branch (adds `AuthToken.attempts Int @default(0)`).
+  - Auth & security: `AuthModule` (11 `/api/v1/auth/*` endpoints: register, login, refresh, `@Public()` logout, logout-all, verify-email OTP, resend-verification, forgot-password, reset-password, change-password, me), `UsersModule` (`GET/PATCH /api/v1/users/me`), global `JwtAuthGuard` + `RolesGuard` (`ThrottlerGuard → CsrfOriginGuard → JwtAuthGuard → RolesGuard`), `@Public()` / `@Roles()` / `@CurrentUser()`.
+  - Token/OTP hardening: `JWT_SECRET` required outside `NODE_ENV=test`; `15m` access JWT (`nk_access`); rotating SHA-256 `RefreshSession` (`nk_refresh`, `Path=/api/v1/auth`) with family reuse detection; 6-digit email OTP (`15m` TTL, single-use, max `5` attempts, domain-separated hash `email-otp:<userId>:<otp>`, static `'123456'` **only** in `development`/`test`, CSPRNG in `production`); `AuthMailService` skips safely if `RESEND_API_KEY` is unconfigured without logging raw OTPs/reset tokens.
+  - Deferred to `NK-4`: `POST /users/me/avatar` (depends on Cloudinary `UploadsModule`).
+  - Verified: `prisma validate`/`generate`/`migrate status`, `typecheck`/`lint`/`build` (`dist/main.js`), 50/50 unit tests, 11/11 E2E tests.
+  - Plane task `NK-3` moved `In Progress → Done` with verified completion comment.

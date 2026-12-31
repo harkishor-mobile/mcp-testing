@@ -77,6 +77,7 @@ describe('validateEnv', () => {
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://user:pass@localhost:5432/nearkart',
         DIRECT_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+        JWT_SECRET: 'test-only-jwt-secret-min-16-chars',
         COOKIE_SECURE: 'true',
         STRIPE_LIVE_MODE: 'true',
         STRIPE_SECRET_KEY: 'sk_live_placeholder_key',
@@ -101,6 +102,7 @@ describe('validateEnv', () => {
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://user:pass@localhost:5432/nearkart',
         DIRECT_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+        JWT_SECRET: 'test-only-jwt-secret-min-16-chars',
         COOKIE_SECURE: 'false',
       }),
     ).toThrow(/COOKIE_SECURE/);
@@ -111,8 +113,30 @@ describe('validateEnv', () => {
       validateEnv({
         ...baseTestEnv(),
         NODE_ENV: 'development',
+        JWT_SECRET: 'test-only-jwt-secret-min-16-chars',
       }),
     ).toThrow(/DATABASE_URL/);
+  });
+
+  it('requires JWT_SECRET (min 16 chars) outside test mode', () => {
+    expect(() =>
+      validateEnv({
+        ...baseTestEnv(),
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+        DIRECT_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+      }),
+    ).toThrow(/JWT_SECRET/);
+
+    expect(() =>
+      validateEnv({
+        ...baseTestEnv(),
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+        DIRECT_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+        JWT_SECRET: 'too-short',
+      }),
+    ).toThrow(/JWT_SECRET/);
   });
 
   it('rejects ALLOWED_ORIGINS entries containing paths', () => {

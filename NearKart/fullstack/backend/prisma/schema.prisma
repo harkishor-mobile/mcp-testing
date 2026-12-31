@@ -131,6 +131,7 @@ model AuthToken {
   userId    String        @db.Uuid
   type      AuthTokenType
   tokenHash String        @unique @db.VarChar(64)
+  attempts  Int           @default(0)
   expiresAt DateTime      @db.Timestamptz(6)
   usedAt    DateTime?     @db.Timestamptz(6)
   createdAt DateTime      @default(now()) @db.Timestamptz(6)
