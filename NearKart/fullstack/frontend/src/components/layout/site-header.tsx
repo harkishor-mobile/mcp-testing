@@ -29,13 +29,14 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { siteConfig } from '@/config/site';
+import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
 import { routes } from '@/lib/routes';
 
 const publicLinks = [
-  { href: routes.search, label: 'Explore' },
-  { href: routes.categories, label: 'Categories' },
-  { href: routes.howItWorks, label: 'How It Works' },
+  { href: routes.search, label: strings.nav.explore },
+  { href: routes.categories, label: strings.nav.categories },
+  { href: routes.howItWorks, label: strings.nav.howItWorks },
 ] as const;
 
 export function SiteHeader() {
@@ -86,7 +87,7 @@ export function SiteHeader() {
             </span>
           </AppLink>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
+          <nav aria-label={strings.nav.primary} className="hidden items-center gap-6 md:flex">
             {publicLinks.map((link) => (
               <AppLink
                 key={link.href}
@@ -101,7 +102,7 @@ export function SiteHeader() {
                 href={routes.dashboard.bookings}
                 className="text-sm font-medium text-secondary transition-colors hover:text-foreground"
               >
-                My Bookings
+                {strings.nav.myBookings}
               </AppLink>
             ) : null}
             {isAuthenticated && isOwner ? (
@@ -110,7 +111,7 @@ export function SiteHeader() {
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand transition-colors hover:text-brand-hover"
               >
                 <Store className="h-4 w-4" aria-hidden="true" />
-                Owner Portal
+                {strings.nav.ownerPortal}
               </AppLink>
             ) : null}
           </nav>
@@ -125,7 +126,7 @@ export function SiteHeader() {
                     variant="outline"
                     size="sm"
                     className="gap-2 rounded-full pl-1.5 pr-3"
-                    aria-label="Open account menu"
+                    aria-label={strings.nav.openAccountMenu}
                   >
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand">
                       {initials}
@@ -144,50 +145,50 @@ export function SiteHeader() {
                   <DropdownMenuItem asChild>
                     <AppLink href={routes.dashboard.home}>
                       <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-                      Dashboard
+                      {strings.nav.dashboard}
                     </AppLink>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <AppLink href={routes.dashboard.bookings}>
                       <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-                      My Bookings
+                      {strings.nav.myBookings}
                     </AppLink>
                   </DropdownMenuItem>
                   {isOwner ? (
                     <DropdownMenuItem asChild>
                       <AppLink href={routes.owner.home}>
                         <Store className="h-4 w-4" aria-hidden="true" />
-                        Owner Portal
+                        {strings.nav.ownerPortal}
                       </AppLink>
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem asChild>
                     <AppLink href={isOwner ? routes.owner.profile : routes.dashboard.profile}>
                       <User className="h-4 w-4" aria-hidden="true" />
-                      Profile
+                      {strings.nav.profile}
                     </AppLink>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => setLogoutConfirmOpen(true)}>
                     <LogOut className="h-4 w-4" aria-hidden="true" />
-                    Sign Out
+                    {strings.nav.signOut}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     className="text-danger focus:text-danger"
                     onSelect={() => setLogoutAllConfirmOpen(true)}
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
-                    Sign Out All Devices
+                    {strings.nav.signOutAll}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
               <>
                 <Button variant="ghost" size="sm" asChild>
-                  <AppLink href={routes.auth.login}>Sign In</AppLink>
+                  <AppLink href={routes.auth.login}>{strings.common.signIn}</AppLink>
                 </Button>
                 <Button variant="primary" size="sm" asChild>
-                  <AppLink href={routes.auth.register}>Join NearKart</AppLink>
+                  <AppLink href={routes.auth.register}>{strings.nav.join}</AppLink>
                 </Button>
               </>
             )}
@@ -197,7 +198,7 @@ export function SiteHeader() {
             <ThemeToggle />
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Open navigation menu">
+                <Button variant="ghost" size="icon" aria-label={strings.nav.openMenu}>
                   <Menu className="h-5 w-5" aria-hidden="true" />
                 </Button>
               </SheetTrigger>
@@ -208,7 +209,7 @@ export function SiteHeader() {
                     ? `${user.firstName} ${user.lastName} · ${user.role.replace('_', ' ')}`
                     : siteConfig.market}
                 </SheetDescription>
-                <nav aria-label="Mobile navigation" className="mt-4 flex flex-col gap-1.5">
+                <nav aria-label={strings.nav.mobile} className="mt-4 flex flex-col gap-1.5">
                   {publicLinks.map((link) => (
                     <AppLink
                       key={link.href}
@@ -228,7 +229,7 @@ export function SiteHeader() {
                         onClick={() => setMobileOpen(false)}
                         className="rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-surface-muted"
                       >
-                        My Bookings
+                        {strings.nav.myBookings}
                       </AppLink>
                       {isOwner ? (
                         <AppLink
@@ -236,7 +237,7 @@ export function SiteHeader() {
                           onClick={() => setMobileOpen(false)}
                           className="rounded-lg px-3 py-2.5 text-base font-semibold text-brand transition-colors hover:bg-brand-soft"
                         >
-                          Owner Portal
+                          {strings.nav.ownerPortal}
                         </AppLink>
                       ) : null}
                       <AppLink
@@ -244,7 +245,7 @@ export function SiteHeader() {
                         onClick={() => setMobileOpen(false)}
                         className="rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-surface-muted"
                       >
-                        Profile
+                        {strings.nav.profile}
                       </AppLink>
                       <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
                         <Button
@@ -254,7 +255,7 @@ export function SiteHeader() {
                             setLogoutConfirmOpen(true);
                           }}
                         >
-                          Sign Out
+                          {strings.nav.signOut}
                         </Button>
                         <Button
                           variant="ghost"
@@ -264,17 +265,17 @@ export function SiteHeader() {
                             setLogoutAllConfirmOpen(true);
                           }}
                         >
-                          Sign Out All Devices
+                          {strings.nav.signOutAll}
                         </Button>
                       </div>
                     </>
                   ) : (
                     <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
                       <Button variant="outline" asChild onClick={() => setMobileOpen(false)}>
-                        <AppLink href={routes.auth.login}>Sign In</AppLink>
+                        <AppLink href={routes.auth.login}>{strings.common.signIn}</AppLink>
                       </Button>
                       <Button variant="primary" asChild onClick={() => setMobileOpen(false)}>
-                        <AppLink href={routes.auth.register}>Join NearKart</AppLink>
+                        <AppLink href={routes.auth.register}>{strings.nav.join}</AppLink>
                       </Button>
                     </div>
                   )}
@@ -288,9 +289,9 @@ export function SiteHeader() {
       <ConfirmDialog
         open={logoutConfirmOpen}
         onOpenChange={setLogoutConfirmOpen}
-        title="Sign out of NearKart?"
-        description="Your current in-memory session will be revoked and cleared from this browser."
-        confirmLabel="Sign Out"
+        title={strings.nav.signOutTitle}
+        description={strings.nav.signOutDescription}
+        confirmLabel={strings.nav.signOut}
         isLoading={signingOut}
         onConfirm={handleConfirmLogout}
       />
@@ -298,9 +299,9 @@ export function SiteHeader() {
       <ConfirmDialog
         open={logoutAllConfirmOpen}
         onOpenChange={setLogoutAllConfirmOpen}
-        title="Sign out of all devices?"
-        description="Every active refresh session across all browsers and devices will be revoked immediately."
-        confirmLabel="Sign Out All"
+        title={strings.nav.signOutAllTitle}
+        description={strings.nav.signOutAllDescription}
+        confirmLabel={strings.nav.signOutAllConfirm}
         destructive
         isLoading={signingOut}
         onConfirm={handleConfirmLogoutAll}

@@ -6,7 +6,16 @@
  * link to it becomes active. `tests/route-availability.test.ts` fails if this list and `src/app`
  * drift apart.
  */
-export const implementedRoutes: readonly string[] = ['/'];
+export const implementedRoutes: readonly string[] = [
+  '/',
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/dashboard/profile',
+  '/owner/profile',
+];
 
 function matchesPattern(pattern: string, pathname: string): boolean {
   const patternParts = pattern.split('/');

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsService, type SendEmailResult } from '../notifications/notifications.service';
 
 /**
  * Thin auth email facade delegating directly to the reusable NotificationsService
@@ -23,8 +23,8 @@ export class AuthMailService {
     firstName: string;
     otp: string;
     tokenId: string;
-  }): Promise<void> {
-    await this.notificationsService.sendEmailVerificationOtp(params);
+  }): Promise<SendEmailResult> {
+    return this.notificationsService.sendEmailVerificationOtp(params);
   }
 
   async sendPasswordResetLink(params: {

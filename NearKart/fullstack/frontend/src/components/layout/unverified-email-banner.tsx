@@ -1,11 +1,15 @@
 'use client';
 
 import { MailWarning, X } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
 import { ApiClientError } from '@/lib/api-client';
+import { routes } from '@/lib/routes';
 
 /**
  * Non-blocking unverified-email reminder banner (ADR-05).
@@ -13,10 +17,11 @@ import { ApiClientError } from '@/lib/api-client';
  */
 export function UnverifiedEmailBanner() {
   const { user, isAuthenticated, resendVerification } = useAuth();
+  const pathname = usePathname();
   const [dismissed, setDismissed] = React.useState(false);
   const [sending, setSending] = React.useState(false);
 
-  if (!isAuthenticated || !user || user.emailVerified || dismissed) {
+  if (!isAuthenticated || !user || user.emailVerified || dismissed || pathname === routes.auth.verifyEmail) {
     return null;
   }
 
@@ -28,7 +33,7 @@ export function UnverifiedEmailBanner() {
       const msg =
         error instanceof ApiClientError
           ? error.message
-          : 'Could not resend verification code right now.';
+          : strings.emailBanner.resendFailed;
       toast.error(msg);
     } finally {
       setSending(false);
@@ -44,11 +49,13 @@ export function UnverifiedEmailBanner() {
         <div className="flex items-center gap-2.5">
           <MailWarning className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <span>
-            Please verify your email address (<strong>{user.email}</strong>) to protect your
-            account.
+            {strings.emailBanner.beforeEmail}<strong>{user.email}</strong>{strings.emailBanner.afterEmail}
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <Button size="sm" asChild>
+            <Link href={routes.auth.verifyEmail}>{strings.emailBanner.enterCode}</Link>
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -58,11 +65,11 @@ export function UnverifiedEmailBanner() {
               void handleResend();
             }}
           >
-            Resend code
+            {strings.emailBanner.resend}
           </Button>
           <button
             type="button"
-            aria-label="Dismiss email verification reminder"
+            aria-label={strings.emailBanner.dismiss}
             onClick={() => setDismissed(true)}
             className="rounded-md p-1 text-secondary transition-colors hover:bg-warning/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >

@@ -4,23 +4,24 @@ import { AppLink } from '@/components/layout/app-link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { siteConfig } from '@/config/site';
+import { strings } from '@/config/strings';
 import { routes } from '@/lib/routes';
 
 const highlights = [
   {
     icon: MapPin,
-    title: 'Curated in Greater Austin',
-    description: 'Verified beauty salons, spas, barbershops, and wellness studios near you.',
+    title: strings.home.curatedTitle,
+    description: strings.home.curatedText,
   },
   {
     icon: Star,
-    title: 'Transparent Comparison',
-    description: 'Clear USD pricing, durations, cancellation windows, and real verified reviews.',
+    title: strings.home.comparisonTitle,
+    description: strings.home.comparisonText,
   },
   {
     icon: ShieldCheck,
-    title: 'Protected Checkout',
-    description: 'Backend-calculated totals and secure Stripe TEST-mode checkout during development.',
+    title: strings.home.checkoutTitle,
+    description: strings.home.checkoutText,
   },
 ] as const;
 
@@ -35,23 +36,21 @@ export default function HomePage() {
               {siteConfig.market}
             </Badge>
             <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-              Discover, compare &amp; book local beauty and wellness.
+              {strings.home.title}
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-secondary sm:text-lg">
-              Thoughtfully vetted salons, skincare studios, massage therapists, and wellness
-              professionals across Austin — with clear scheduling in{' '}
-              <span className="font-medium text-foreground">{siteConfig.timezone}</span> and
-              upfront USD pricing.
+              {strings.home.introBeforeTimezone}{' '}
+              <span className="font-medium text-foreground">{siteConfig.timezone}</span> {strings.home.introAfterTimezone}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Button size="lg" asChild>
                 <AppLink href={routes.search}>
-                  Explore Studios
+                  {strings.home.exploreStudios}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </AppLink>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <AppLink href={routes.auth.register}>List Your Studio</AppLink>
+                <AppLink href={routes.auth.registerBusiness}>{strings.home.listStudio}</AppLink>
               </Button>
             </div>
           </div>

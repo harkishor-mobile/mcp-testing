@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
@@ -174,7 +175,18 @@ function createFakePrisma(store: MockStore) {
       ),
     },
     authToken: {
+      deleteMany: jest.fn(async (args: { where: { userId: string; tokenHash: string } }) => {
+        const before = store.tokens.length;
+        store.tokens = store.tokens.filter(
+          (t) => t.userId !== args.where.userId || t.tokenHash !== args.where.tokenHash,
+        );
+        return { count: before - store.tokens.length };
+      }),
       create: jest.fn(async (args: { data: Partial<MockAuthToken> }) => {
+        // Mirrors the AuthToken.tokenHash unique constraint.
+        if (store.tokens.some((t) => t.tokenHash === args.data.tokenHash)) {
+          throw new Error('Unique constraint failed on tokenHash');
+        }
         const token: MockAuthToken = {
           id: nextId('tok'),
           userId: args.data.userId ?? '',
@@ -282,7 +294,7 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
     prismaMock = createFakePrisma(store);
     mailMock = {
       sendWelcomeEmail: jest.fn().mockResolvedValue(undefined),
-      sendEmailVerificationOtp: jest.fn().mockResolvedValue(undefined),
+      sendEmailVerificationOtp: jest.fn().mockResolvedValue({ outcome: 'sent' }),
       sendPasswordResetLink: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<AuthMailService>;
 
@@ -438,6 +450,23 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
       otp: '123456',
     });
     expect(again).toEqual({ emailVerified: true, alreadyVerified: true });
+  });
+
+  it('reports an error instead of success when a resent code is not accepted by the provider', async () => {
+    const registered = await authService.register(
+      {
+        email: 'undelivered@example.com',
+        password: 'Password123!',
+        firstName: 'No',
+        lastName: 'Mail',
+        role: 'CUSTOMER',
+      },
+      createMockReq(),
+    );
+    mailMock.sendEmailVerificationOtp.mockResolvedValueOnce({ outcome: 'failed' });
+    await expect(authService.resendVerification(registered.user.id)).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
   });
 
   it('rejects expired OTP tokens', async () => {

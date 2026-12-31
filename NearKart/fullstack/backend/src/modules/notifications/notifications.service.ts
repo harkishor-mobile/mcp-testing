@@ -24,6 +24,25 @@ export interface SendEmailResult {
   providerMessageId?: string;
 }
 
+/**
+ * Maps a Resend rejection to a safe, actionable reason for server logs and NotificationLog.
+ * The raw provider message is never stored because it can contain account email addresses.
+ */
+export function describeProviderRejection(statusCode: number | null): string {
+  switch (statusCode) {
+    case 401:
+      return 'Email provider rejected the API key (check RESEND_API_KEY).';
+    case 403:
+      return 'Email provider refused the sender or recipient (verify the RESEND_FROM_EMAIL domain).';
+    case 422:
+      return 'Email provider rejected the message format (check RESEND_FROM_EMAIL).';
+    case 429:
+      return 'Email provider rate limit or sending quota reached.';
+    default:
+      return 'Email provider rejected the delivery request.';
+  }
+}
+
 export interface SendTemplateParams {
   userId?: string;
   bookingId?: string;
@@ -283,11 +302,14 @@ export class NotificationsService {
       });
 
       if (response.error) {
+        const reason = describeProviderRejection(response.error.statusCode);
         this.logger.warn(
           JSON.stringify({
             event: 'email_provider_rejected',
             eventType,
             sourceEventId: params.sourceEventId,
+            providerStatus: response.error.statusCode,
+            reason,
           }),
         );
         await this.recordLog({
@@ -297,7 +319,7 @@ export class NotificationsService {
           eventType,
           sourceEventId: params.sourceEventId,
           status: NotificationStatus.FAILED,
-          errorMessage: 'Email provider rejected the delivery request.',
+          errorMessage: reason,
         });
         return { outcome: 'failed' };
       }

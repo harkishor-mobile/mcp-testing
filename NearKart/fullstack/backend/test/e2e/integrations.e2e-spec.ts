@@ -157,6 +157,7 @@ describe('NearKart Integrations NK-4 (e2e)', () => {
       }),
     },
     authToken: {
+      deleteMany: jest.fn(async () => ({ count: 0 })),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       create: jest.fn().mockResolvedValue({ id: 'tok-1' }),
     },

@@ -52,12 +52,14 @@
 | 8 | `NK-8` | B8 – Scheduled Jobs & Swagger Documentation | `NK-5`, `NK-6`, `NK-7` | **`Done`** |
 | 9 | `NK-9` | F1 – Next.js Scaffold & Tooling | `NK-1` | `Backlog` *(code/build/HTTP smoke verified; browser check pending)* |
 | 10 | `NK-10` | F2 – API Client, Authentication & Layout | `NK-9`, `NK-3` | `Backlog` *(code/11 unit/build/live backend+Neon integration verified; browser QA pending)* |
-| 11 | `NK-11` | F3 – Authentication Lifecycle Pages | `NK-10`, `NK-3` | `Todo` |
+| 11 | `NK-11` | F3 – Authentication Lifecycle Pages | `NK-10`, `NK-3` | `Todo` *(implemented & browser verified; email delivery on hold; Plane update pending)* |
 | 12 | `NK-12` | F4 – Public Discovery & Business Profiles | `NK-10`, `NK-4`, `NK-5`, `NK-6` | `Todo` |
 | 13 | `NK-13` | F5 – Booking & Checkout UI | `NK-10`, `NK-12`, `NK-6`, `NK-7` | `Todo` |
 | 14 | `NK-14` | F6 – Customer & Owner Dashboards | `NK-10`, `NK-11`, `NK-13`, `NK-5`, `NK-6`, `NK-7`, `NK-8` | `Todo` |
 | 15 | `NK-15` | ARCH – Unified API Response & JSON Token Auth (`ADR-17`/`ADR-18`) | `NK-3` | **`Done`** |
 | 16 | `NK-16` | B3b – Backend v1.3 Refactor (`ADR-17` & `ADR-18`) | `NK-15` | `Todo` *(code & live HTTP verified; Chrome DevTools check pending)* |
+| 17 | `NK-17` | F1 – Firebase Push Notifications (Web + Future Mobile) *(additional feature)* | `NK-1`–`NK-8` | `Backlog` *(High priority; planning only)* |
+| 18 | `NK-18` | F2 – Payment Email Notifications via Resend *(additional feature)* | `NK-4`, `NK-7` | `Backlog` *(High priority; planning only)* |
 
 ---
 
@@ -65,7 +67,7 @@
 
 - [ ] **Next.js setup (`NK-9` / F1)** (Next.js `16.5.3` App Router, React `19.3.1`, strict TS, Tailwind CSS v4, Radix UI primitives, TanStack Query `5.109.0`, `next-themes`, `sonner`, optional `/api/v1/*` proxy rewrite, `ADR-17`/`ADR-18` in-memory `api-client.ts`, `formatters.ts`, `routes.ts`, `robots.ts`, `sitemap.ts`, `example.env`; `typecheck`/`lint`/`build`/HTTP smoke/security scan passed — **browser Light/Dark/responsive/Radix check pending**) — *Status: In Progress (Returned to Backlog pending browser check)*
 - [x] **Design system (`NK-9` / F1)** (Light & Dark luxury wellness tokens, `Fraunces` + `Plus Jakarta Sans`, WCAG-minded contrast, CSS keyframes honoring `prefers-reduced-motion`, 15 reusable accessible UI primitives + interactive preview on `/`) — *Status: Completed (pending browser visual QA)*
-- [ ] **Authentication** (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, single-flight refresh interceptor, unverified-email banner, dual-role nav) — *Status: Pending*
+- [ ] **Authentication** (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, single-flight refresh interceptor, unverified-email banner, dual-role nav) — **pages, change password and central `strings.ts` implemented; tests, build and Chrome flow pass; real email delivery on hold** — *Status: Implemented, Plane update pending*
 - [ ] **Customer pages** (landing `/`, `/categories`, `/how-it-works`, policies, SEO metadata, JSON-LD) — *Status: Pending*
 - [ ] **Business discovery** (`/search`, Geoapify autocomplete debounced, filters, distance in miles, sorting, pagination — no `nextAvailableSlot`) — *Status: Pending*
 - [ ] **Business profiles** (`/businesses/[slug]`, gallery, hours `America/Chicago`, cancellation preset, reviews showing `firstName` + last initial) — *Status: Pending*
@@ -92,6 +94,7 @@
 - [x] **Scheduled jobs — booking/payment cleanup & 90d webhook PII redaction (`NK-7` + `NK-8`)** (`@nestjs/schedule` outside `test`, `America/Chicago`: 5m orphan-hold sweeper, 15m 48h auto-complete, 15m refund retry sweeper incl. >20h `listRefundsForPaymentIntent`, daily `03:00` 90d `WebhookPiiRedactionService` with `pg_try_advisory_xact_lock`, batches of `50`, partial-failure isolation, zero PII in logs) — *Status: Completed*
 - [x] **Stripe Checkout & `PricingService` (`NK-7` — TEST mode only)** (`STRIPE_LIVE_MODE=false` supporting `sk_test_`/`rk_test_`, fail-closed live gate, `0%` commission, pluggable tax pending `ADR-02`, 30m aligned expiry, resume endpoint) — *Status: Completed*
 - [x] **Stripe webhooks & refunds (`NK-7` — TEST mode only)** (raw-body HMAC verification, two-step `StripeWebhookEvent` persistence, `checkout.session.completed` + `async_payment_succeeded` + amount/currency check, `payment_intent.succeeded` ignored, `ADR-10` late-payment auto-refund, `charge.refunded` parsing `charge.refunds.data[]` + `metadata.refundId` backfill) — *Status: Completed*
+- [ ] **OTP email delivery fix** (`RESEND_API_KEY` replaced and valid; `RESEND_FROM_EMAIL` domain still unverified (`403`); rejection reasons and `503` on failed resend implemented and tested — **live delivery blocked until a sender domain is verified in Resend**) — *Status: Blocked*
 - [x] **Email integration (`NK-4` / B4)** (Resend `NotificationsModule`: Welcome, Verify OTP, Password Reset, Confirmed & Cancelled for customer+owner, Payment Failed, Expired, Late-Payment Refund; HTML-escaped, deduped `NotificationLog`, `AuthMailService` refactored to delegate cleanly) — *Status: Completed*
 - [x] **Image integration (`NK-4` / B4)** (Cloudinary `UploadsModule`: magic-byte + MIME + dimension validation, `4 MB` `NEW-9` cap, `f_auto`/`q_auto` profiles for avatar/gallery/thumbnail/service, safe replace + compensating cleanup, ownership prefix check) — *Status: Completed*
 - [x] **Location integration (`NK-4` / B4)** (Geoapify `LocationModule`: Greater Austin proxy, `5s` timeout, `20/min/IP` throttling, short-TTL cache, `GET /location/autocomplete` & Bearer `GET /location/geocode`) — *Status: Completed*
@@ -108,6 +111,15 @@
 - [ ] **Payment & webhook testing** (Stripe test mode only until legal/accounting blockers clear; redirect-without-webhook, invalid sig `400`, retry of failed event, late-payment auto-refund, atomic cancel refund) — *Status: Pending*
 - [ ] **Error handling & UX verification** (loading, empty, error, conflict, expired, late-payment refund states) — *Status: Pending*
 - [ ] **Production readiness** (paid always-on Render instance, pre-deploy migrations, health checks, legal/accounting sign-off gate) — *Status: Pending*
+
+---
+
+## Additional Planned Feature Tasks (Separate from Core MVP Roadmap)
+
+- [ ] **`NK-17` — F1 – Firebase Push Notifications (Web + Future Mobile)** *(Priority: High · Plane Status: `Backlog` · Blocked by: `NK-1`–`NK-8` · Planning only)*
+  - Scope: Firebase Cloud Messaging (FCM) + Firebase Admin SDK (backend-only credentials), device token CRUD (`WEB`, `ANDROID`, `IOS`), multi-device per user, invalid-token cleanup, `NotificationLog` + preferences (requires extending `NotificationChannel` enum beyond `EMAIL`), Web permission/service worker/foreground & background/click navigation; preserves `ADR-17` & `ADR-18` Option W2. Events: booking confirmed, new owner booking, cancelled, upcoming reminder, completed, payment successful. React Native UI deferred.
+- [ ] **`NK-18` — F2 – Payment Email Notifications via Resend** *(Priority: High · Plane Status: `Backlog` · Blocked by: `NK-4`, `NK-7` · Planning only)*
+  - Scope: Verified backend-only payment emails via existing `PaymentsModule`, Stripe webhook verification, `NotificationsModule`, Resend, and `NotificationLog` idempotency (`STRIPE_LIVE_MODE=false`): Payment Successful (booking number, customer, business, service, local date/time, amount paid, `USD`, payment status, transaction reference), Payment Failed, Refund Processed, and payment-related booking cancellation where applicable. Responsive HTML templates; separate provider acceptance vs. delivery status. **Explicitly out of scope:** PDF invoice generation, PDF storage, Cloudinary document upload, invoice management/download UI, and accounting/tax document generation. *Note: live Resend delivery remains blocked until `RESEND_FROM_EMAIL` domain is verified.*
 
 ---
 

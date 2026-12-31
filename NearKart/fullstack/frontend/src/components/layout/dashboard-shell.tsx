@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
+import { strings } from '@/config/strings';
 import { cn } from '@/lib/cn';
 
 export interface DashboardNavItem {
@@ -30,7 +31,7 @@ export function DashboardShell({ title, subtitle, items, children }: DashboardSh
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-nk-sm">
           <h1 className="font-display text-xl font-semibold text-foreground">{title}</h1>
           {subtitle ? <p className="mt-1 text-xs text-muted">{subtitle}</p> : null}
-          <nav aria-label={`${title} navigation`} className="mt-4 flex flex-wrap gap-1.5 lg:flex-col">
+          <nav aria-label={strings.nav.sectionNavigation(title)} className="mt-4 flex flex-wrap gap-1.5 lg:flex-col">
             {items.map((item) => {
               const active = pathname === item.href;
               return (

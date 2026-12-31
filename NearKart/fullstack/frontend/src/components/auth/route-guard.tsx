@@ -2,11 +2,13 @@
 
 import { ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/skeleton';
+import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
+import { getPostAuthPath } from '@/lib/post-auth-path';
 import { routes } from '@/lib/routes';
 import type { UserRole } from '@/types/api';
 
@@ -35,7 +37,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   if (status === 'loading' || !isAuthenticated || !user) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <Spinner label="Checking authentication" className="h-6 w-6" />
+        <Spinner label={strings.guard.checking} className="h-6 w-6" />
       </div>
     );
   }
@@ -46,16 +48,16 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
         <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-warning-soft text-warning">
           <ShieldAlert className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h1 className="font-display text-2xl font-semibold text-foreground">Access restricted</h1>
+        <h1 className="font-display text-2xl font-semibold text-foreground">{strings.guard.restrictedTitle}</h1>
         <p className="mt-2 text-sm text-secondary leading-relaxed">
-          Your account role does not have permission to view this area.
+          {strings.guard.restrictedText}
         </p>
         <div className="mt-6 flex gap-3">
           <Button variant="outline" asChild>
-            <Link href={routes.home}>Go Home</Link>
+            <Link href={routes.home}>{strings.guard.goHome}</Link>
           </Button>
           <Button asChild>
-            <Link href={routes.dashboard.bookings}>My Bookings</Link>
+            <Link href={routes.dashboard.bookings}>{strings.guard.myBookings}</Link>
           </Button>
         </div>
       </section>
@@ -66,24 +68,25 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
 }
 
 /**
- * Redirects already-authenticated users away from guest-only pages (login/register).
+ * Redirects authenticated users away from guest-only pages (login/register), honoring `?next=`.
+ * The form stays mounted while a sign-in is pending so a failed attempt keeps the typed values.
+ * Must be rendered inside a Suspense boundary because it reads the URL query.
  */
 export function GuestOnlyRoute({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { user, status, isAuthenticated } = useAuth();
+  const next = useSearchParams().get('next');
+  const { user, isAuthenticated } = useAuth();
 
   React.useEffect(() => {
     if (isAuthenticated && user) {
-      const destination =
-        user.role === 'BUSINESS_OWNER' ? routes.owner.home : routes.dashboard.home;
-      router.replace(destination);
+      router.replace(getPostAuthPath(user.role, next));
     }
-  }, [isAuthenticated, user, router]);
+  }, [isAuthenticated, user, next, router]);
 
-  if (status === 'loading' || isAuthenticated) {
+  if (isAuthenticated) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <Spinner label="Redirecting" className="h-6 w-6" />
+        <Spinner label={strings.guard.redirecting} className="h-6 w-6" />
       </div>
     );
   }

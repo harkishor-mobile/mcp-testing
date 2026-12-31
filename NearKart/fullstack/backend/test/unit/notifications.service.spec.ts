@@ -185,4 +185,27 @@ describe('NotificationsService (Resend)', () => {
     expect(resetRes.outcome).toBe('failed');
     expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('super-secret-reset-token-123456');
   });
+
+  it('records an actionable rejection reason without the raw provider message', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const rows: (LogRow & { errorMessage?: string | null })[] = [];
+    const service = new NotificationsService(makeConfig(), makePrisma(rows));
+    const send = jest.fn().mockResolvedValue({
+      data: null,
+      error: { name: 'validation_error', statusCode: 401, message: 'raw owner@private.test' },
+    });
+    (service as unknown as { resend: { emails: { send: jest.Mock } } }).resend = {
+      emails: { send },
+    };
+
+    const result = await service.sendWelcomeEmail({
+      userId: 'u-1',
+      email: 'alice@example.com',
+      firstName: 'Alice',
+    });
+
+    expect(result.outcome).toBe('failed');
+    expect(rows[0].errorMessage).toContain('RESEND_API_KEY');
+    expect(JSON.stringify([rows, warnSpy.mock.calls])).not.toContain('owner@private.test');
+  });
 });

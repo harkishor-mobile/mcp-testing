@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import * as React from 'react';
+import { strings } from '@/config/strings';
 import { cn } from '@/lib/cn';
 import { isRouteAvailable } from '@/lib/route-availability';
 
@@ -29,7 +30,7 @@ export function AppLink({ href, className, children, ...props }: AppLinkProps) {
       {children}
       {/* Visually hidden on tablets, where the header has no room for the extra label. */}
       <span className="ml-1.5 text-[0.7em] font-semibold uppercase tracking-wide md:max-lg:sr-only">
-        Soon
+        {strings.common.soon}
       </span>
     </span>
   );

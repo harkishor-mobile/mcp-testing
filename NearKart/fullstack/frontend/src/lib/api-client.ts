@@ -1,4 +1,5 @@
 import { siteConfig } from '@/config/site';
+import { strings } from '@/config/strings';
 import { tokenManager } from '@/lib/token-manager';
 import type {
   ApiErrorResponse,
@@ -84,8 +85,8 @@ async function parseEnvelope<T>(response: Response): Promise<T> {
     const message =
       payload?.message ??
       (response.ok
-        ? 'Received an invalid response from the server.'
-        : 'Request failed. Please try again.');
+        ? strings.errors.invalidResponse
+        : strings.errors.requestFailed);
     const errors =
       payload && 'errors' in payload && Array.isArray(payload.errors)
         ? payload.errors
@@ -190,7 +191,7 @@ export async function apiRequest<T>(
     }
     throw new ApiClientError(
       0,
-      'Unable to reach the NearKart server. Please check your connection and try again.',
+      strings.errors.network,
       [],
       true,
     );
@@ -209,7 +210,7 @@ export async function apiRequest<T>(
       return apiRequest<T>(path, { ...options, _isRetry: true });
     }
     authFailureHandler?.();
-    throw new ApiClientError(401, 'Your session has expired. Please sign in again.');
+    throw new ApiClientError(401, strings.errors.sessionExpired);
   }
 
   return parseEnvelope<T>(response);

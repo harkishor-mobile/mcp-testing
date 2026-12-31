@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { ApiClientError } from '@/lib/api-client';
+import { toFormErrors } from '@/lib/form-errors';
+import { getPostAuthPath, getSafeNextPath, withNext } from '@/lib/post-auth-path';
+import { validateEmail, validateNewPassword, validateOtp } from '@/lib/validation';
+
+describe('post-auth navigation', () => {
+  it('rejects destinations on other sites and auth pages', () => {
+    for (const next of [
+      null, '', 'https://evil.test', '//evil.test', '/\\evil.test', '/\t/evil.test', '/.//evil.test',
+      'javascript:alert(1)', '/login', '/register?role=business',
+    ]) {
+      assert.equal(getSafeNextPath(next), null, String(next));
+    }
+    assert.equal(getSafeNextPath('/book/zen?serviceId=1'), '/book/zen?serviceId=1');
+  });
+
+  it('prefers next, then the role home, then the homepage', () => {
+    const all = () => true;
+    assert.equal(getPostAuthPath('CUSTOMER', '/book/zen', all), '/book/zen');
+    assert.equal(getPostAuthPath('CUSTOMER', null, all), '/dashboard');
+    assert.equal(getPostAuthPath('BUSINESS_OWNER', '//evil.test', all), '/owner');
+    assert.equal(getPostAuthPath('CUSTOMER', '/not-built', () => false), '/');
+  });
+
+  it('carries only a safe next between auth pages', () => {
+    assert.equal(withNext('/register', '/book/zen'), '/register?next=%2Fbook%2Fzen');
+    assert.equal(withNext('/register', '//evil.test'), '/register');
+  });
+});
+
+describe('form errors and validation', () => {
+  it('maps API field errors, form errors and throttling', () => {
+    const invalid = new ApiClientError(400, 'Validation failed', [{ field: 'email', message: 'Bad email' }]);
+    assert.deepEqual(toFormErrors(invalid, ['email']), { fields: { email: 'Bad email' }, message: null });
+    assert.equal(toFormErrors(invalid, ['other']).message, 'Validation failed');
+    assert.match(toFormErrors(new ApiClientError(429, 'Throttler'), []).message ?? '', /Too many attempts/);
+    assert.match(toFormErrors(new Error('internal detail'), []).message ?? '', /Something went wrong/);
+  });
+
+  it('mirrors backend limits', () => {
+    assert.equal(validateEmail(' a@b.co '), undefined);
+    assert.ok(validateEmail('a@b'));
+    assert.ok(validateNewPassword('1234567'));
+    assert.equal(validateNewPassword('12345678'), undefined);
+    assert.ok(validateNewPassword('x'.repeat(129)));
+    assert.ok(validateOtp('12345a'));
+    assert.equal(validateOtp('123456'), undefined);
+  });
+});

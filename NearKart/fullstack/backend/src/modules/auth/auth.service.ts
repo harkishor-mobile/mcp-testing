@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -42,6 +43,7 @@ import type {
   TokenPairResponseDto,
   VerifyEmailDto,
 } from './auth.dto';
+import type { SendEmailResult } from '../notifications/notifications.service';
 import { AuthMailService } from './auth-mail.service';
 
 interface RequestMeta {
@@ -365,7 +367,12 @@ export class AuthService {
       return { sent: false };
     }
 
-    await this.createAndSendVerificationOtp(user.id, user.email, user.firstName);
+    const delivery = await this.createAndSendVerificationOtp(user.id, user.email, user.firstName);
+    if (delivery.outcome === 'failed') {
+      throw new ServiceUnavailableException(
+        'We could not send the verification code right now. Please try again later.',
+      );
+    }
     return { sent: true };
   }
 
@@ -599,7 +606,7 @@ export class AuthService {
     userId: string,
     email: string,
     firstName: string,
-  ): Promise<void> {
+  ): Promise<SendEmailResult> {
     const now = new Date();
     const otp = generateEmailOtp(this.nodeEnv);
     const tokenHash = hashEmailOtp(userId, otp);
@@ -614,6 +621,12 @@ export class AuthService {
       data: { usedAt: now },
     });
 
+    // tokenHash is unique, so an earlier identical code (always the case with the static
+    // development OTP) has to go before the new one can be stored.
+    await this.prisma.authToken.deleteMany({
+      where: { userId, type: AuthTokenType.EMAIL_VERIFICATION, tokenHash },
+    });
+
     const created = await this.prisma.authToken.create({
       data: {
         userId,
@@ -624,7 +637,7 @@ export class AuthService {
       },
     });
 
-    await this.authMailService.sendEmailVerificationOtp({
+    return this.authMailService.sendEmailVerificationOtp({
       userId,
       email,
       firstName,

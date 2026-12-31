@@ -4,6 +4,7 @@ import { Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
+import { strings } from '@/config/strings';
 
 const subscribe = () => () => {};
 const getClientSnapshot = () => true;
@@ -20,7 +21,7 @@ export function ThemeToggle() {
       type="button"
       variant="ghost"
       size="icon"
-      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      aria-label={isDark ? strings.nav.lightTheme : strings.nav.darkTheme}
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
     >
       {isDark ? (

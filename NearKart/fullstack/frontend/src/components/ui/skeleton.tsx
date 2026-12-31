@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react';
 import * as React from 'react';
+import { strings } from '@/config/strings';
 import { cn } from '@/lib/cn';
 
 export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -7,7 +8,7 @@ export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivEl
 }
 
 export function Spinner({
-  label = 'Loading',
+  label = strings.common.loading,
   className,
 }: {
   label?: string;

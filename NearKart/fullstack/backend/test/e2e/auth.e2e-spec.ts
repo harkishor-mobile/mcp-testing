@@ -161,6 +161,7 @@ function buildInMemoryPrisma() {
       ),
     },
     authToken: {
+      deleteMany: jest.fn(async () => ({ count: 0 })),
       create: jest.fn(async (args: { data: Partial<FakeToken> }) => {
         const t: FakeToken = {
           id: id('t'),

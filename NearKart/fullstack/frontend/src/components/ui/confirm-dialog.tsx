@@ -3,6 +3,7 @@
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
+import { strings } from '@/config/strings';
 import { cn } from '@/lib/cn';
 
 export interface ConfirmDialogProps {
@@ -25,8 +26,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel = strings.common.confirm,
+  cancelLabel = strings.common.cancel,
   destructive = false,
   isLoading = false,
   onConfirm,

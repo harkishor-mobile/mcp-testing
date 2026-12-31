@@ -5,6 +5,7 @@ import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
 import { UnverifiedEmailBanner } from '@/components/layout/unverified-email-banner';
 import { siteConfig } from '@/config/site';
+import { strings } from '@/config/strings';
 import { AppProviders } from '@/providers/app-providers';
 import '@/styles/globals.css';
 
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
     template: `%s · ${siteConfig.name}`,
   },
   description:
-    'Discover, compare, and book trusted beauty and wellness services across Greater Austin, Texas.',
+    strings.meta.description,
   openGraph: {
     type: 'website',
     siteName: siteConfig.name,

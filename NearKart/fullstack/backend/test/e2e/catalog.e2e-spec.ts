@@ -142,6 +142,7 @@ describe('NearKart Catalog: Categories, Businesses & Services (e2e)', () => {
     },
     refreshSession: { create: jest.fn().mockResolvedValue({ id: 's-1' }) },
     authToken: {
+      deleteMany: jest.fn(async () => ({ count: 0 })),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       create: jest.fn().mockResolvedValue({ id: 't-1' }),
     },

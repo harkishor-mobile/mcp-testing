@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
+import { strings } from '@/config/strings';
 import { setAuthFailureHandler } from '@/lib/api-client';
 import { authApi } from '@/lib/api/auth';
 import { routes } from '@/lib/routes';
@@ -47,7 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthFailureHandler(() => {
       setUser(null);
       setStatus('guest');
-      toast.error('Your session has expired. Please sign in again.');
+      toast.error(strings.errors.sessionExpired);
       if (typeof window !== 'undefined') {
         const next = `${window.location.pathname}${window.location.search}`;
         if (!window.location.pathname.startsWith('/login')) {
@@ -93,9 +94,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = React.useCallback(async (): Promise<void> => {
     try {
       await authApi.logout();
-      toast.success('Signed out successfully.');
+      toast.success(strings.auth.signedOut);
     } catch {
-      toast.success('Signed out locally.');
+      toast.success(strings.auth.signedOutLocally);
     } finally {
       setUser(null);
       setStatus('guest');
@@ -106,7 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logoutAll = React.useCallback(async (): Promise<void> => {
     try {
       await authApi.logoutAll();
-      toast.success('Signed out of all devices.');
+      toast.success(strings.auth.signedOutAll);
     } finally {
       setUser(null);
       setStatus('guest');
@@ -132,7 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const resendVerification = React.useCallback(async (): Promise<void> => {
     await authApi.resendVerification();
-    toast.success('A new verification code has been sent to your email.');
+    toast.success(strings.auth.codeSent);
   }, []);
 
   const value = React.useMemo<AuthContextValue>(
@@ -156,7 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 export function useAuth(): AuthContextValue {
   const ctx = React.useContext(AuthContext);
   if (!ctx) {
-    throw new Error('useAuth must be used inside an AuthProvider.');
+    throw new Error(strings.errors.authProviderMissing);
   }
   return ctx;
 }

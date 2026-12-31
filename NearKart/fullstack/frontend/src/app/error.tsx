@@ -3,6 +3,7 @@
 import { AlertCircle, RotateCcw } from 'lucide-react';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
+import { strings } from '@/config/strings';
 
 export default function GlobalError({
   reset,
@@ -16,14 +17,14 @@ export default function GlobalError({
         <AlertCircle className="h-6 w-6" aria-hidden="true" />
       </div>
       <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
-        Something went wrong
+        {strings.errorPages.errorTitle}
       </h1>
       <p className="mt-2 text-sm text-secondary leading-relaxed">
-        We hit an unexpected issue while loading this page. Please try again.
+        {strings.errorPages.errorText}
       </p>
       <Button className="mt-6" onClick={reset}>
         <RotateCcw className="h-4 w-4" aria-hidden="true" />
-        Try Again
+        {strings.errorPages.tryAgain}
       </Button>
     </section>
   );

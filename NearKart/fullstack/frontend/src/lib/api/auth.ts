@@ -8,6 +8,9 @@ import type {
   ChangePasswordResponse,
   LoginPayload,
   RegisterPayload,
+  ResetPasswordPayload,
+  VerifyEmailPayload,
+  VerifyEmailResponse,
 } from '@/types/auth';
 
 export const authApi = {
@@ -72,7 +75,26 @@ export const authApi = {
     return api.post<{ sent: boolean }>('/auth/resend-verification');
   },
 
+  verifyEmail(payload: VerifyEmailPayload): Promise<VerifyEmailResponse> {
+    return api.post<VerifyEmailResponse>('/auth/verify-email', payload, { skipAuth: true });
+  },
+
+  async forgotPassword(email: string): Promise<void> {
+    await api.post<Record<string, never>>('/auth/forgot-password', { email }, { skipAuth: true });
+  },
+
+  /** The backend revokes every session, so any local tokens are cleared as well. */
+  async resetPassword(payload: ResetPasswordPayload): Promise<void> {
+    await api.post<{ sessionsRevoked: boolean }>('/auth/reset-password', payload, {
+      skipAuth: true,
+    });
+    tokenManager.clearTokens();
+  },
+
   async changePassword(payload: ChangePasswordPayload): Promise<ChangePasswordResponse> {
+    // Rotate an expired access token first. Otherwise the automatic 401 retry would resend a body
+    // holding the already-rotated refresh token, and the backend would end this session too.
+    await authApi.getMe();
     const currentRefresh = payload.refreshToken ?? tokenManager.getRefreshToken() ?? undefined;
     const response = await api.post<ChangePasswordResponse>('/auth/change-password', {
       currentPassword: payload.currentPassword,

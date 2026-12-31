@@ -30,6 +30,21 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface ResetPasswordPayload {
+  token: string;
+  newPassword: string;
+}
+
+export interface VerifyEmailPayload {
+  email: string;
+  otp: string;
+}
+
+export interface VerifyEmailResponse {
+  emailVerified: boolean;
+  alreadyVerified: boolean;
+}
+
 export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;

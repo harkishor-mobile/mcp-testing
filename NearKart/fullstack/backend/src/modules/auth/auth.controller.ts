@@ -15,6 +15,7 @@ import {
   ApiExtraModels,
   ApiOkResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
   getSchemaPath,
@@ -181,6 +182,10 @@ export class AuthController {
   @ResponseMessage('Verification code sent.')
   @ApiOperation({ summary: 'Resend 6-digit email verification OTP' })
   @ApiOkResponse({ description: 'Verification code sent if not already verified.' })
+  @ApiServiceUnavailableResponse({
+    description: 'The email provider did not accept the message.',
+    type: ApiErrorResponseDto,
+  })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   async resendVerification(
     @CurrentUser() user: AuthenticatedUser,

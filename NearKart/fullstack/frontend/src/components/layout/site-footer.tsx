@@ -1,5 +1,6 @@
 import { AppLink } from '@/components/layout/app-link';
 import { siteConfig } from '@/config/site';
+import { strings } from '@/config/strings';
 import { routes } from '@/lib/routes';
 
 export function SiteFooter() {
@@ -9,53 +10,52 @@ export function SiteFooter() {
         <div className="sm:col-span-2">
           <p className="font-display text-lg font-semibold text-foreground">{siteConfig.name}</p>
           <p className="mt-2 max-w-md text-sm text-secondary leading-relaxed">
-            {siteConfig.tagline}. Serving {siteConfig.market} · {siteConfig.currency} ($) ·{' '}
-            {siteConfig.timezone}.
+            {strings.footer.about}
           </p>
         </div>
         <div>
-          <p className="text-sm font-semibold text-foreground">Marketplace</p>
+          <p className="text-sm font-semibold text-foreground">{strings.footer.marketplace}</p>
           <ul className="mt-3 flex flex-col gap-2 text-sm text-secondary">
             <li>
               <AppLink href={routes.search} className="hover:text-foreground">
-                Explore Studios
+                {strings.footer.exploreStudios}
               </AppLink>
             </li>
             <li>
               <AppLink href={routes.categories} className="hover:text-foreground">
-                Categories
+                {strings.nav.categories}
               </AppLink>
             </li>
             <li>
               <AppLink href={routes.howItWorks} className="hover:text-foreground">
-                How It Works
+                {strings.nav.howItWorks}
               </AppLink>
             </li>
           </ul>
         </div>
         <div>
-          <p className="text-sm font-semibold text-foreground">Policies</p>
+          <p className="text-sm font-semibold text-foreground">{strings.footer.policies}</p>
           <ul className="mt-3 flex flex-col gap-2 text-sm text-secondary">
             <li>
               <AppLink href={routes.policies.cancellation} className="hover:text-foreground">
-                Cancellation Policy
+                {strings.footer.cancellation}
               </AppLink>
             </li>
             <li>
               <AppLink href={routes.policies.privacy} className="hover:text-foreground">
-                Privacy Policy
+                {strings.footer.privacy}
               </AppLink>
             </li>
             <li>
               <AppLink href={routes.policies.terms} className="hover:text-foreground">
-                Terms of Service
+                {strings.footer.terms}
               </AppLink>
             </li>
           </ul>
         </div>
       </div>
       <div className="border-t border-border/70 px-4 py-4 text-center text-xs text-muted">
-        © {new Date().getFullYear()} {siteConfig.name}. Stripe TEST mode only during development.
+        {strings.footer.copyright(new Date().getFullYear())}
       </div>
     </footer>
   );

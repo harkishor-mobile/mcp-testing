@@ -20,6 +20,7 @@ export const routes = {
   auth: {
     login: '/login',
     register: '/register',
+    registerBusiness: '/register?role=business',
     forgotPassword: '/forgot-password',
     resetPassword: '/reset-password',
     verifyEmail: '/verify-email',
