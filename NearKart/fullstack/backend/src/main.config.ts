@@ -1,15 +1,40 @@
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ValidationPipe, type ValidationError } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import cookieParser from 'cookie-parser';
 import express, { type Request, type Response } from 'express';
 import helmet from 'helmet';
+import {
+  ApiErrorResponseDto,
+  ApiSuccessEnvelopeDto,
+  ApiValidationErrorResponseDto,
+  ValidationErrorItemDto,
+} from './common/dto/api-response.dto';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import type { ValidatedEnv } from './config/env.validation';
 
 export type RawBodyRequest = Request & { rawBody?: Buffer };
+
+function flattenValidationErrors(
+  errors: ValidationError[],
+  parentPath = '',
+): ValidationErrorItemDto[] {
+  const out: ValidationErrorItemDto[] = [];
+  for (const error of errors) {
+    const field = parentPath ? `${parentPath}.${error.property}` : error.property;
+    if (error.constraints) {
+      const messages = Object.values(error.constraints);
+      for (const message of messages) {
+        out.push({ field, message });
+      }
+    }
+    if (error.children && error.children.length > 0) {
+      out.push(...flattenValidationErrors(error.children, field));
+    }
+  }
+  return out;
+}
 
 export function configureApp(app: NestExpressApplication): {
   port: number;
@@ -23,9 +48,6 @@ export function configureApp(app: NestExpressApplication): {
   // Security headers
   app.use(helmet());
 
-  // Cookie parsing for HttpOnly auth cookies (ADR-06 / ADR-07)
-  app.use(cookieParser());
-
   // Deterministic 1 MB JSON parser with raw body capture for Stripe webhooks (NK-7)
   app.use(
     express.json({
@@ -37,10 +59,10 @@ export function configureApp(app: NestExpressApplication): {
   );
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-  // Strict CORS driven consistently by ALLOWED_ORIGINS
+  // Strict CORS driven consistently by ALLOWED_ORIGINS (no cookies / credentials=false, ADR-18)
   app.enableCors({
     origin: allowedOrigins,
-    credentials: true,
+    credentials: false,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id'],
   });
@@ -48,43 +70,51 @@ export function configureApp(app: NestExpressApplication): {
   // Global versioned REST prefix from validated config
   app.setGlobalPrefix(apiPrefix);
 
-  // Strict DTO validation & transformation
+  // Strict DTO validation emitting ADR-17 field-level errors
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      exceptionFactory: (validationErrors: ValidationError[]) => {
+        const errors = flattenValidationErrors(validationErrors);
+        return new BadRequestException({
+          message: 'Validation failed.',
+          errors,
+        });
+      },
     }),
   );
 
-  // Normalized JSON error responses (specific Prisma filter registered after catch-all for LIFO order)
+  // Normalized ADR-17 JSON error responses (specific Prisma filter registered after catch-all for LIFO order)
   app.useGlobalFilters(new HttpExceptionFilter(), new PrismaExceptionFilter());
 
-  // Swagger OpenAPI documentation at /api/docs
+  // Swagger OpenAPI documentation at /api/docs (Bearer auth only — ADR-18)
   const swaggerConfig = new DocumentBuilder()
     .setTitle('NearKart API')
     .setDescription(
-      'NearKart — Discover, Compare & Book Local Beauty and Wellness Services (Greater Austin, TX)',
+      'NearKart — Discover, Compare & Book Local Beauty and Wellness Services (Greater Austin, TX). All JSON responses follow the unified ADR-17 envelope; authentication uses Authorization: Bearer JWT exclusively (ADR-18).',
     )
-    .setVersion('0.1.0')
-    .addCookieAuth('nk_access', {
-      type: 'apiKey',
-      in: 'cookie',
-      name: 'nk_access',
-      description: 'HttpOnly short-lived access JWT cookie (primary)',
-    })
+    .setVersion('0.2.0')
     .addBearerAuth(
       {
         type: 'http',
         scheme: 'bearer',
         bearerFormat: 'JWT',
-        description: 'Optional dev/Swagger Bearer JWT fallback when cookies are absent',
+        description: 'Short-lived access JWT returned in JSON by login/register/refresh',
       },
       'bearerAuth',
     )
     .build();
 
-  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig, {
+    extraModels: [
+      ApiSuccessEnvelopeDto,
+      ApiErrorResponseDto,
+      ApiValidationErrorResponseDto,
+      ValidationErrorItemDto,
+    ],
+  });
   SwaggerModule.setup('api/docs', app, swaggerDocument);
 
   // Graceful shutdown hooks for Render redeploys (ADR-14)

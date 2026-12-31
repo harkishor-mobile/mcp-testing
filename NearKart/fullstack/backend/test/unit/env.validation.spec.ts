@@ -7,7 +7,6 @@ function baseTestEnv(): Record<string, unknown> {
     API_PREFIX: 'api/v1',
     FRONTEND_URL: 'http://localhost:3000',
     ALLOWED_ORIGINS: 'http://localhost:3000,http://localhost:3001',
-    COOKIE_SECURE: 'false',
     STRIPE_LIVE_MODE: 'false',
     STRIPE_SECRET_KEY: 'sk_test_placeholder_key',
     STRIPE_PUBLISHABLE_KEY: 'pk_test_placeholder_key',
@@ -16,14 +15,13 @@ function baseTestEnv(): Record<string, unknown> {
 }
 
 describe('validateEnv', () => {
-  it('accepts a valid Stripe TEST-mode configuration', () => {
+  it('accepts a valid Stripe TEST-mode configuration without cookie variables', () => {
     const result = validateEnv(baseTestEnv());
 
     expect(result.NODE_ENV).toBe('test');
     expect(result.PORT).toBe(4000);
     expect(result.API_PREFIX).toBe('api/v1');
     expect(result.STRIPE_LIVE_MODE).toBe(false);
-    expect(result.COOKIE_SECURE).toBe(false);
     expect(result.ALLOWED_ORIGINS_LIST).toEqual([
       'http://localhost:3000',
       'http://localhost:3001',
@@ -78,7 +76,6 @@ describe('validateEnv', () => {
         DATABASE_URL: 'postgresql://user:pass@localhost:5432/nearkart',
         DIRECT_URL: 'postgresql://user:pass@localhost:5432/nearkart',
         JWT_SECRET: 'test-only-jwt-secret-min-16-chars',
-        COOKIE_SECURE: 'true',
         STRIPE_LIVE_MODE: 'true',
         STRIPE_SECRET_KEY: 'sk_live_placeholder_key',
         STRIPE_PUBLISHABLE_KEY: 'pk_live_placeholder_key',
@@ -93,19 +90,6 @@ describe('validateEnv', () => {
         STRIPE_WEBHOOK_SECRET: 'invalid_secret',
       }),
     ).toThrow(/whsec_/);
-  });
-
-  it('requires COOKIE_SECURE=true in production', () => {
-    expect(() =>
-      validateEnv({
-        ...baseTestEnv(),
-        NODE_ENV: 'production',
-        DATABASE_URL: 'postgresql://user:pass@localhost:5432/nearkart',
-        DIRECT_URL: 'postgresql://user:pass@localhost:5432/nearkart',
-        JWT_SECRET: 'test-only-jwt-secret-min-16-chars',
-        COOKIE_SECURE: 'false',
-      }),
-    ).toThrow(/COOKIE_SECURE/);
   });
 
   it('requires DATABASE_URL and DIRECT_URL outside test mode', () => {

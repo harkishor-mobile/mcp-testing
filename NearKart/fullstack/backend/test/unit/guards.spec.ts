@@ -11,7 +11,6 @@ import type { AuthenticatedRequest } from '../../src/common/decorators/current-u
 import { JwtAuthGuard } from '../../src/common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../src/common/guards/roles.guard';
 import type { ValidatedEnv } from '../../src/config/env.validation';
-import { ACCESS_COOKIE_NAME } from '../../src/modules/auth/auth.constants';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 
 function makeContext(req: Partial<AuthenticatedRequest>): ExecutionContext {
@@ -24,7 +23,7 @@ function makeContext(req: Partial<AuthenticatedRequest>): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
-describe('JwtAuthGuard & RolesGuard', () => {
+describe('JwtAuthGuard (Bearer-only, ADR-18) & RolesGuard', () => {
   const secret = 'guard-unit-test-secret-32-chars!!';
   const jwtService = new JwtService({});
 
@@ -54,13 +53,11 @@ describe('JwtAuthGuard & RolesGuard', () => {
 
   it('allows @Public() routes without token', async () => {
     const guard = buildJwtGuard({ isPublic: true });
-    await expect(guard.canActivate(makeContext({ cookies: {}, headers: {} }))).resolves.toBe(
-      true,
-    );
+    await expect(guard.canActivate(makeContext({ headers: {} }))).resolves.toBe(true);
   });
 
-  it('prefers nk_access cookie over Authorization Bearer header', async () => {
-    const cookieToken = await jwtService.signAsync(
+  it('rejects cookie-only authentication even when Cookie header holds a valid JWT', async () => {
+    const validJwt = await jwtService.signAsync(
       { sub: 'u-cookie', email: 'cookie@example.com', role: UserRole.CUSTOMER },
       { secret, expiresIn: 900 },
     );
@@ -74,14 +71,14 @@ describe('JwtAuthGuard & RolesGuard', () => {
       },
     });
     const req: Partial<AuthenticatedRequest> = {
-      cookies: { [ACCESS_COOKIE_NAME]: cookieToken },
-      headers: { authorization: 'Bearer invalid-token' },
+      headers: { cookie: `nk_access=${validJwt}` },
     };
-    await expect(guard.canActivate(makeContext(req))).resolves.toBe(true);
-    expect(req.user?.id).toBe('u-cookie');
+    await expect(guard.canActivate(makeContext(req))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 
-  it('accepts valid Bearer token when cookie is absent', async () => {
+  it('accepts valid Authorization Bearer token', async () => {
     const bearer = await jwtService.signAsync(
       { sub: 'u-bearer', email: 'bearer@example.com', role: UserRole.BUSINESS_OWNER },
       { secret, expiresIn: 900 },
@@ -96,18 +93,18 @@ describe('JwtAuthGuard & RolesGuard', () => {
       },
     });
     const req: Partial<AuthenticatedRequest> = {
-      cookies: {},
       headers: { authorization: `Bearer ${bearer}` },
     };
     await expect(guard.canActivate(makeContext(req))).resolves.toBe(true);
+    expect(req.user?.id).toBe('u-bearer');
     expect(req.user?.role).toBe(UserRole.BUSINESS_OWNER);
   });
 
   it('rejects missing token, inactive users, and tokens issued before passwordChangedAt', async () => {
     const guardNoUser = buildJwtGuard({ user: null });
-    await expect(
-      guardNoUser.canActivate(makeContext({ cookies: {}, headers: {} })),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(guardNoUser.canActivate(makeContext({ headers: {} }))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
 
     const token = await jwtService.signAsync(
       { sub: 'u-1', email: 'a@example.com', role: UserRole.CUSTOMER },
@@ -125,7 +122,7 @@ describe('JwtAuthGuard & RolesGuard', () => {
     });
     await expect(
       guardInactive.canActivate(
-        makeContext({ cookies: { [ACCESS_COOKIE_NAME]: token }, headers: {} }),
+        makeContext({ headers: { authorization: `Bearer ${token}` } }),
       ),
     ).rejects.toThrow(/inactive/i);
 
@@ -140,7 +137,7 @@ describe('JwtAuthGuard & RolesGuard', () => {
     });
     await expect(
       guardPwdChanged.canActivate(
-        makeContext({ cookies: { [ACCESS_COOKIE_NAME]: token }, headers: {} }),
+        makeContext({ headers: { authorization: `Bearer ${token}` } }),
       ),
     ).rejects.toThrow(/password change/i);
   });

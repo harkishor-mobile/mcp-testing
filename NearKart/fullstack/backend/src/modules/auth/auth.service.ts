@@ -9,17 +9,15 @@ import { JwtService } from '@nestjs/jwt';
 import { AuthTokenType, UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
-import type { CookieOptions, Request, Response } from 'express';
+import type { Request } from 'express';
 import type { ValidatedEnv } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
-  ACCESS_COOKIE_NAME,
   BCRYPT_COST,
   EMAIL_OTP_MAX_ATTEMPTS,
   EMAIL_OTP_TTL_MINUTES,
   PASSWORD_RESET_TTL_MINUTES,
-  REFRESH_COOKIE_NAME,
-  REFRESH_COOKIE_PATH,
+  TOKEN_TYPE_BEARER,
 } from './auth.constants';
 import {
   generateEmailOtp,
@@ -31,13 +29,17 @@ import {
   safeTimingEqualHex,
 } from './auth.crypto';
 import type {
-  AuthMessageResponseDto,
+  AuthSessionResponseDto,
   AuthUserResponseDto,
   ChangePasswordDto,
+  ChangePasswordResponseDto,
   ForgotPasswordDto,
   LoginDto,
+  LogoutDto,
+  RefreshTokenDto,
   RegisterDto,
   ResetPasswordDto,
+  TokenPairResponseDto,
   VerifyEmailDto,
 } from './auth.dto';
 import { AuthMailService } from './auth-mail.service';
@@ -51,9 +53,8 @@ interface RequestMeta {
 export class AuthService {
   private readonly accessExpiresIn: string;
   private readonly accessTtlMs: number;
+  private readonly accessExpiresInSeconds: number;
   private readonly refreshTtlMs: number;
-  private readonly cookieSecure: boolean;
-  private readonly cookieDomain?: string;
   private readonly jwtSecret: string;
   private readonly nodeEnv: ValidatedEnv['NODE_ENV'];
 
@@ -65,20 +66,20 @@ export class AuthService {
   ) {
     this.accessExpiresIn = this.configService.get('JWT_ACCESS_EXPIRES_IN', { infer: true });
     this.accessTtlMs = parseDurationToMs(this.accessExpiresIn);
+    this.accessExpiresInSeconds = Math.floor(this.accessTtlMs / 1000);
     const refreshDays = this.configService.get('REFRESH_TOKEN_EXPIRES_DAYS', { infer: true });
     this.refreshTtlMs = refreshDays * 24 * 60 * 60 * 1000;
-    this.cookieSecure = this.configService.get('COOKIE_SECURE', { infer: true });
-    this.cookieDomain = this.configService.get('COOKIE_DOMAIN', { infer: true });
     this.nodeEnv = this.configService.get('NODE_ENV', { infer: true });
     const secret = this.configService.get('JWT_SECRET', { infer: true });
     this.jwtSecret = secret && secret.length > 0 ? secret : 'test-only-jwt-secret-change-in-env';
   }
 
-  async register(
-    dto: RegisterDto,
-    req: Request,
-    res: Response,
-  ): Promise<AuthUserResponseDto> {
+  /**
+   * Registers a new CUSTOMER or BUSINESS_OWNER account.
+   * Per ADR-05 Option A (non-blocking verification banner), returns an authenticated
+   * JSON token pair immediately using the same contract as login (ADR-18).
+   */
+  async register(dto: RegisterDto, req: Request): Promise<AuthSessionResponseDto> {
     const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({
       where: { email },
@@ -105,17 +106,20 @@ export class AuthService {
       include: { business: { select: { id: true } } },
     });
 
-    await this.issueSessionCookies(user.id, user.email, user.role, req, res);
+    const tokens = await this.issueTokenPair(user.id, user.email, user.role, req);
     await this.createAndSendVerificationOtp(user.id, user.email, user.firstName);
 
-    return this.toAuthUserDto(user);
+    return {
+      ...tokens,
+      user: this.toAuthUserDto(user),
+    };
   }
 
-  async login(
-    dto: LoginDto,
-    req: Request,
-    res: Response,
-  ): Promise<AuthUserResponseDto> {
+  /**
+   * Authenticates a user and returns JSON access + opaque refresh tokens (ADR-18).
+   * Zero Set-Cookie headers are emitted.
+   */
+  async login(dto: LoginDto, req: Request): Promise<AuthSessionResponseDto> {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -135,23 +139,20 @@ export class AuthService {
       throw new UnauthorizedException('Account is inactive or disabled.');
     }
 
-    await this.issueSessionCookies(user.id, user.email, user.role, req, res);
-    return this.toAuthUserDto(user);
+    const tokens = await this.issueTokenPair(user.id, user.email, user.role, req);
+    return {
+      ...tokens,
+      user: this.toAuthUserDto(user),
+    };
   }
 
   /**
-   * Rotating refresh flow (ADR-06):
-   * Presenting an already-rotated or revoked token triggers immediate
-   * revocation of the entire session family.
+   * Rotating refresh flow (ADR-06 / ADR-18):
+   * Accepts `{ refreshToken }` in JSON body. Presenting an already-rotated or
+   * revoked token triggers immediate revocation of the entire session family.
    */
-  async refresh(req: Request, res: Response): Promise<AuthMessageResponseDto> {
-    const rawRefresh = this.extractRefreshCookie(req);
-    if (!rawRefresh) {
-      this.clearAuthCookies(res);
-      throw new UnauthorizedException('Refresh token is missing.');
-    }
-
-    const tokenHash = hashRefreshToken(rawRefresh);
+  async refresh(dto: RefreshTokenDto, req: Request): Promise<TokenPairResponseDto> {
+    const tokenHash = hashRefreshToken(dto.refreshToken);
     const meta = this.extractRequestMeta(req);
     const now = new Date();
 
@@ -226,7 +227,6 @@ export class AuthService {
     });
 
     if (rotation.kind !== 'rotated') {
-      this.clearAuthCookies(res);
       if (rotation.kind === 'reused') {
         throw new UnauthorizedException('Refresh token reuse detected; session revoked.');
       }
@@ -241,45 +241,46 @@ export class AuthService {
       rotation.user.email,
       rotation.user.role,
     );
-    this.setAuthCookies(res, accessToken, rotation.nextRawToken);
 
-    return { message: 'Session refreshed.' };
+    return {
+      accessToken,
+      refreshToken: rotation.nextRawToken,
+      tokenType: TOKEN_TYPE_BEARER,
+      expiresIn: this.accessExpiresInSeconds,
+    };
   }
 
   /**
-   * @Public() logout (NEW-4): succeeds even when nk_access (15m) is expired.
-   * Revokes current refresh family when nk_refresh is present and clears cookies.
+   * @Public() logout (ADR-18): accepts `{ refreshToken }` in JSON body and
+   * succeeds even when the short-lived access JWT has expired.
+   * Revokes the matching refresh session family idempotently.
    */
-  async logout(req: Request, res: Response): Promise<AuthMessageResponseDto> {
-    const rawRefresh = this.extractRefreshCookie(req);
-    if (rawRefresh) {
-      const tokenHash = hashRefreshToken(rawRefresh);
-      const session = await this.prisma.refreshSession.findUnique({
-        where: { tokenHash },
-        select: { familyId: true },
+  async logout(dto: LogoutDto): Promise<Record<string, never>> {
+    const tokenHash = hashRefreshToken(dto.refreshToken);
+    const session = await this.prisma.refreshSession.findUnique({
+      where: { tokenHash },
+      select: { familyId: true },
+    });
+
+    if (session) {
+      await this.prisma.refreshSession.updateMany({
+        where: { familyId: session.familyId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: 'USER_LOGOUT' },
       });
-      if (session) {
-        await this.prisma.refreshSession.updateMany({
-          where: { familyId: session.familyId, revokedAt: null },
-          data: { revokedAt: new Date(), revokedReason: 'USER_LOGOUT' },
-        });
-      }
     }
 
-    this.clearAuthCookies(res);
-    return { message: 'Signed out.' };
+    return {};
   }
 
-  async logoutAll(userId: string, res: Response): Promise<AuthMessageResponseDto> {
+  async logoutAll(userId: string): Promise<{ sessionsRevoked: boolean }> {
     await this.prisma.refreshSession.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date(), revokedReason: 'LOGOUT_ALL' },
     });
-    this.clearAuthCookies(res);
-    return { message: 'Signed out of all sessions.' };
+    return { sessionsRevoked: true };
   }
 
-  async verifyEmail(dto: VerifyEmailDto): Promise<AuthMessageResponseDto> {
+  async verifyEmail(dto: VerifyEmailDto): Promise<{ emailVerified: boolean; alreadyVerified: boolean }> {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -291,7 +292,7 @@ export class AuthService {
     }
 
     if (user.emailVerified) {
-      return { message: 'Email is already verified.' };
+      return { emailVerified: true, alreadyVerified: true };
     }
 
     const now = new Date();
@@ -344,10 +345,10 @@ export class AuthService {
       }),
     ]);
 
-    return { message: 'Email verified successfully.' };
+    return { emailVerified: true, alreadyVerified: false };
   }
 
-  async resendVerification(userId: string): Promise<AuthMessageResponseDto> {
+  async resendVerification(userId: string): Promise<{ sent: boolean }> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, firstName: true, emailVerified: true },
@@ -356,14 +357,14 @@ export class AuthService {
       throw new UnauthorizedException('User not found.');
     }
     if (user.emailVerified) {
-      return { message: 'Email is already verified.' };
+      return { sent: false };
     }
 
     await this.createAndSendVerificationOtp(user.id, user.email, user.firstName);
-    return { message: 'Verification code sent.' };
+    return { sent: true };
   }
 
-  async forgotPassword(dto: ForgotPasswordDto): Promise<AuthMessageResponseDto> {
+  async forgotPassword(dto: ForgotPasswordDto): Promise<Record<string, never>> {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -403,16 +404,10 @@ export class AuthService {
       });
     }
 
-    // Always return identical generic message to prevent email enumeration.
-    return {
-      message: 'If an active account matches that email, a password reset link has been sent.',
-    };
+    return {};
   }
 
-  async resetPassword(
-    dto: ResetPasswordDto,
-    res: Response,
-  ): Promise<AuthMessageResponseDto> {
+  async resetPassword(dto: ResetPasswordDto): Promise<{ sessionsRevoked: boolean }> {
     const now = new Date();
     const tokenHash = hashPasswordResetToken(dto.token);
 
@@ -451,22 +446,21 @@ export class AuthService {
       }),
     ]);
 
-    this.clearAuthCookies(res);
-    return { message: 'Password reset successfully. Please sign in.' };
+    return { sessionsRevoked: true };
   }
 
   /**
-   * Change password (NEW-4):
-   * - Preserves the current device by rotating its refresh family & reissuing cookies.
-   * - Revokes all other refresh session families.
-   * - If no nk_refresh cookie is present (e.g., Bearer API test), revokes all sessions.
+   * Change password (ADR-18):
+   * - If `dto.refreshToken` matches an active session owned by the caller,
+   *   revokes all other families, rotates the current session, and returns a
+   *   fresh JSON token pair.
+   * - Otherwise revokes all active sessions and returns `{ sessionsRevoked: true }`.
    */
   async changePassword(
     userId: string,
     dto: ChangePasswordDto,
     req: Request,
-    res: Response,
-  ): Promise<AuthMessageResponseDto> {
+  ): Promise<{ data: ChangePasswordResponseDto; keptCurrent: boolean }> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, role: true, passwordHash: true, isActive: true },
@@ -482,7 +476,6 @@ export class AuthService {
 
     const newPasswordHash = await bcrypt.hash(dto.newPassword, BCRYPT_COST);
     const now = new Date();
-    const rawRefresh = this.extractRefreshCookie(req);
     const meta = this.extractRequestMeta(req);
 
     const outcome = await this.prisma.$transaction(async (tx) => {
@@ -494,7 +487,7 @@ export class AuthService {
         },
       });
 
-      if (!rawRefresh) {
+      if (!dto.refreshToken) {
         await tx.refreshSession.updateMany({
           where: { userId: user.id, revokedAt: null },
           data: { revokedAt: now, revokedReason: 'PASSWORD_CHANGED' },
@@ -502,13 +495,26 @@ export class AuthService {
         return { keepCurrent: false as const };
       }
 
-      const tokenHash = hashRefreshToken(rawRefresh);
+      const tokenHash = hashRefreshToken(dto.refreshToken);
       const currentSession = await tx.refreshSession.findUnique({
         where: { tokenHash },
-        select: { id: true, userId: true, familyId: true, revokedAt: true },
+        select: {
+          id: true,
+          userId: true,
+          familyId: true,
+          revokedAt: true,
+          replacedBySessionId: true,
+          expiresAt: true,
+        },
       });
 
-      if (!currentSession || currentSession.userId !== user.id || currentSession.revokedAt) {
+      if (
+        !currentSession ||
+        currentSession.userId !== user.id ||
+        currentSession.revokedAt !== null ||
+        currentSession.replacedBySessionId !== null ||
+        currentSession.expiresAt <= now
+      ) {
         await tx.refreshSession.updateMany({
           where: { userId: user.id, revokedAt: null },
           data: { revokedAt: now, revokedReason: 'PASSWORD_CHANGED' },
@@ -549,12 +555,21 @@ export class AuthService {
 
     if (outcome.keepCurrent) {
       const accessToken = await this.signAccessToken(user.id, user.email, user.role);
-      this.setAuthCookies(res, accessToken, outcome.nextRawToken);
-      return { message: 'Password updated. All other sessions have been signed out.' };
+      return {
+        keptCurrent: true,
+        data: {
+          accessToken,
+          refreshToken: outcome.nextRawToken,
+          tokenType: TOKEN_TYPE_BEARER,
+          expiresIn: this.accessExpiresInSeconds,
+        },
+      };
     }
 
-    this.clearAuthCookies(res);
-    return { message: 'Password updated. Please sign in again.' };
+    return {
+      keptCurrent: false,
+      data: { sessionsRevoked: true },
+    };
   }
 
   async getMe(userId: string): Promise<AuthUserResponseDto> {
@@ -613,13 +628,12 @@ export class AuthService {
     });
   }
 
-  private async issueSessionCookies(
+  private async issueTokenPair(
     userId: string,
     email: string,
     role: UserRole,
     req: Request,
-    res: Response,
-  ): Promise<void> {
+  ): Promise<TokenPairResponseDto> {
     const rawRefresh = generateOpaqueToken(32);
     const familyId = randomUUID();
     const meta = this.extractRequestMeta(req);
@@ -636,7 +650,12 @@ export class AuthService {
     });
 
     const accessToken = await this.signAccessToken(userId, email, role);
-    this.setAuthCookies(res, accessToken, rawRefresh);
+    return {
+      accessToken,
+      refreshToken: rawRefresh,
+      tokenType: TOKEN_TYPE_BEARER,
+      expiresIn: this.accessExpiresInSeconds,
+    };
   }
 
   private async signAccessToken(
@@ -644,49 +663,10 @@ export class AuthService {
     email: string,
     role: UserRole,
   ): Promise<string> {
-    const expiresInSeconds = Math.floor(this.accessTtlMs / 1000);
     return this.jwtService.signAsync(
       { sub: userId, email, role },
-      { secret: this.jwtSecret, expiresIn: expiresInSeconds },
+      { secret: this.jwtSecret, expiresIn: this.accessExpiresInSeconds },
     );
-  }
-
-  private setAuthCookies(res: Response, accessToken: string, refreshToken: string): void {
-    const shared: CookieOptions = {
-      httpOnly: true,
-      secure: this.cookieSecure,
-      sameSite: 'lax',
-      ...(this.cookieDomain ? { domain: this.cookieDomain } : {}),
-    };
-
-    res.cookie(ACCESS_COOKIE_NAME, accessToken, {
-      ...shared,
-      path: '/',
-      maxAge: this.accessTtlMs,
-    });
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-      ...shared,
-      path: REFRESH_COOKIE_PATH,
-      maxAge: this.refreshTtlMs,
-    });
-  }
-
-  private clearAuthCookies(res: Response): void {
-    const shared: CookieOptions = {
-      httpOnly: true,
-      secure: this.cookieSecure,
-      sameSite: 'lax',
-      ...(this.cookieDomain ? { domain: this.cookieDomain } : {}),
-    };
-
-    res.clearCookie(ACCESS_COOKIE_NAME, { ...shared, path: '/' });
-    res.clearCookie(REFRESH_COOKIE_NAME, { ...shared, path: REFRESH_COOKIE_PATH });
-  }
-
-  private extractRefreshCookie(req: Request): string | null {
-    const cookies = (req.cookies ?? {}) as Record<string, unknown>;
-    const token = cookies[REFRESH_COOKIE_NAME];
-    return typeof token === 'string' && token.trim().length > 0 ? token.trim() : null;
   }
 
   private extractRequestMeta(req: Request): RequestMeta {

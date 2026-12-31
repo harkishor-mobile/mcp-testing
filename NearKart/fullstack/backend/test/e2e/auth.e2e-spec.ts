@@ -69,14 +69,12 @@ function buildInMemoryPrisma() {
     $disconnect: jest.fn().mockResolvedValue(undefined),
     $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
     user: {
-      findUnique: jest.fn(
-        async (args: { where: { id?: string; email?: string } }) => {
-          const u = users.find((x) =>
-            args.where.id ? x.id === args.where.id : x.email === args.where.email,
-          );
-          return u ? { ...u } : null;
-        },
-      ),
+      findUnique: jest.fn(async (args: { where: { id?: string; email?: string } }) => {
+        const u = users.find((x) =>
+          args.where.id ? x.id === args.where.id : x.email === args.where.email,
+        );
+        return u ? { ...u } : null;
+      }),
       create: jest.fn(async (args: { data: Partial<FakeUser> }) => {
         const u: FakeUser = {
           id: id('u'),
@@ -239,22 +237,7 @@ function buildInMemoryPrisma() {
   return { client, users, sessions, tokens };
 }
 
-function getSetCookies(res: request.Response): string[] {
-  const raw = res.headers['set-cookie'];
-  if (!raw) return [];
-  return Array.isArray(raw) ? raw : [raw];
-}
-
-function cookiePair(setCookies: string[], name: string): string {
-  const match = setCookies.find((c) => c.startsWith(`${name}=`));
-  if (!match) {
-    throw new Error(`Missing Set-Cookie for ${name}`);
-  }
-  return match.split(';')[0];
-}
-
-describe('NearKart Auth & Users (e2e)', () => {
-  const ORIGIN = 'http://localhost:3000';
+describe('NearKart Auth & Users — ADR-17 & ADR-18 Bearer JSON (e2e)', () => {
   let app: NestExpressApplication;
   let store: ReturnType<typeof buildInMemoryPrisma>;
 
@@ -281,41 +264,43 @@ describe('NearKart Auth & Users (e2e)', () => {
     }
   });
 
-  it('rejects unauthenticated access to protected endpoints', async () => {
-    await request(app.getHttpServer()).get('/api/v1/auth/me').expect(401);
-    await request(app.getHttpServer()).get('/api/v1/users/me').expect(401);
+  it('rejects unauthenticated access with unified ADR-17 401 envelope', async () => {
+    const res = await request(app.getHttpServer()).get('/api/v1/auth/me').expect(401);
+    expect(res.body).toMatchObject({
+      success: false,
+      status: 401,
+    });
+    expect(typeof res.body.timestamp).toBe('string');
   });
 
-  it('rejects self-registration as ADMIN and missing Origin (CSRF)', async () => {
-    await request(app.getHttpServer())
+  it('returns structured validation errors[] on invalid registration & blocks ADMIN role', async () => {
+    const res = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({
-        email: 'evil@example.com',
-        password: 'StrongPassword1!',
-        firstName: 'Evil',
-        lastName: 'Admin',
-        role: 'CUSTOMER',
-      })
-      .expect(403);
-
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .set('Origin', ORIGIN)
-      .send({
-        email: 'evil@example.com',
+        email: 'not-an-email',
         password: 'StrongPassword1!',
         firstName: 'Evil',
         lastName: 'Admin',
         role: 'ADMIN',
       })
       .expect(400);
+
+    expect(res.body).toMatchObject({
+      success: false,
+      status: 400,
+      message: 'Validation failed.',
+    });
+    expect(Array.isArray(res.body.errors)).toBe(true);
+    const fields = (res.body.errors as Array<{ field: string }>).map((e) => e.field);
+    expect(fields).toContain('email');
+    expect(fields).toContain('role');
+    expect(res.headers['set-cookie']).toBeUndefined();
   });
 
-  it('completes full register -> verify -> me -> profile update -> RBAC -> refresh/reuse -> logout flow', async () => {
-    // 1. Register CUSTOMER
+  it('completes full JSON Bearer auth lifecycle with ZERO Set-Cookie headers', async () => {
+    // 1. Register returns 201 envelope with accessToken + refreshToken + user (NO Set-Cookie)
     const regRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .set('Origin', ORIGIN)
       .send({
         email: 'customer@example.com',
         password: 'StrongPassword1!',
@@ -325,26 +310,30 @@ describe('NearKart Auth & Users (e2e)', () => {
       })
       .expect(201);
 
+    expect(regRes.headers['set-cookie']).toBeUndefined();
     expect(regRes.body).toMatchObject({
-      email: 'customer@example.com',
-      role: 'CUSTOMER',
-      emailVerified: false,
-      hasBusiness: false,
+      success: true,
+      message: 'Registration successful.',
+      status: 201,
+      data: {
+        tokenType: 'Bearer',
+        expiresIn: 900,
+        user: {
+          email: 'customer@example.com',
+          role: 'CUSTOMER',
+          emailVerified: false,
+          hasBusiness: false,
+        },
+      },
     });
+    const accessToken1: string = regRes.body.data.accessToken;
+    const refreshToken1: string = regRes.body.data.refreshToken;
+    expect(typeof accessToken1).toBe('string');
+    expect(typeof refreshToken1).toBe('string');
 
-    const regCookies = getSetCookies(regRes);
-    const refreshHeader = regCookies.find((c) => c.startsWith('nk_refresh=')) ?? '';
-    expect(refreshHeader).toContain('HttpOnly');
-    expect(refreshHeader).toContain('SameSite=Lax');
-    expect(refreshHeader).toContain('Path=/api/v1/auth');
-
-    const accessCookie1 = cookiePair(regCookies, 'nk_access');
-    const refreshCookie1 = cookiePair(regCookies, 'nk_refresh');
-
-    // 2. Duplicate registration rejected
-    await request(app.getHttpServer())
+    // 2. Duplicate registration returns 409 unified envelope
+    const dupRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .set('Origin', ORIGIN)
       .send({
         email: 'customer@example.com',
         password: 'StrongPassword1!',
@@ -353,92 +342,119 @@ describe('NearKart Auth & Users (e2e)', () => {
         role: 'CUSTOMER',
       })
       .expect(409);
+    expect(dupRes.body).toMatchObject({ success: false, status: 409 });
 
-    // 3. Verify email with dev static OTP 123456
+    // 3. Cookie-only authentication is strictly REJECTED even with valid JWT value
     await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Cookie', [`nk_access=${accessToken1}`])
+      .expect(401);
+
+    // 4. Verify email OTP (dev static 123456)
+    const verRes = await request(app.getHttpServer())
       .post('/api/v1/auth/verify-email')
-      .set('Origin', ORIGIN)
       .send({ email: 'customer@example.com', otp: '123456' })
       .expect(200);
+    expect(verRes.body).toMatchObject({ success: true, status: 200 });
 
-    // 4. GET /auth/me confirms emailVerified = true
+    // 5. Bearer GET /auth/me succeeds
     const meRes = await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Cookie', [accessCookie1])
+      .set('Authorization', `Bearer ${accessToken1}`)
       .expect(200);
-    expect(meRes.body.emailVerified).toBe(true);
+    expect(meRes.body).toMatchObject({
+      success: true,
+      status: 200,
+      data: { emailVerified: true },
+    });
 
-    // 5. Privilege escalation rejected on PATCH /users/me (forbidNonWhitelisted)
-    await request(app.getHttpServer())
+    // 6. Privilege escalation rejected on PATCH /users/me
+    const escRes = await request(app.getHttpServer())
       .patch('/api/v1/users/me')
-      .set('Origin', ORIGIN)
-      .set('Cookie', [accessCookie1])
+      .set('Authorization', `Bearer ${accessToken1}`)
       .send({ firstName: 'Alicia', role: 'ADMIN' })
       .expect(400);
+    expect(escRes.body).toMatchObject({ success: false, status: 400 });
 
-    // 6. Valid profile update succeeds
+    // 7. Valid profile update succeeds
     const patchRes = await request(app.getHttpServer())
       .patch('/api/v1/users/me')
-      .set('Origin', ORIGIN)
-      .set('Cookie', [accessCookie1])
+      .set('Authorization', `Bearer ${accessToken1}`)
       .send({ firstName: 'Alicia', phone: '+15125550199' })
       .expect(200);
-    expect(patchRes.body).toMatchObject({ firstName: 'Alicia', phone: '+15125550199' });
+    expect(patchRes.body.data).toMatchObject({
+      firstName: 'Alicia',
+      phone: '+15125550199',
+    });
 
-    // 7. RBAC: CUSTOMER denied BUSINESS_OWNER probe
+    // 8. RBAC: CUSTOMER denied BUSINESS_OWNER route
     await request(app.getHttpServer())
       .get('/api/v1/__rbac-probe/owner-only')
-      .set('Cookie', [accessCookie1])
+      .set('Authorization', `Bearer ${accessToken1}`)
       .expect(403);
 
-    // 8. Refresh rotation works and reuse revokes family
+    // 9. Refresh rotates tokens via JSON body (NO Set-Cookie)
     const refRes = await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .set('Origin', ORIGIN)
-      .set('Cookie', [refreshCookie1])
+      .send({ refreshToken: refreshToken1 })
       .expect(200);
-    const refreshCookie2 = cookiePair(getSetCookies(refRes), 'nk_refresh');
-    expect(refreshCookie2).not.toBe(refreshCookie1);
+    expect(refRes.headers['set-cookie']).toBeUndefined();
+    expect(refRes.body).toMatchObject({
+      success: true,
+      message: 'Token refreshed successfully.',
+      status: 200,
+      data: { tokenType: 'Bearer', expiresIn: 900 },
+    });
+    const refreshToken2: string = refRes.body.data.refreshToken;
+    expect(refreshToken2).not.toBe(refreshToken1);
 
+    // 10. Reusing old refresh token triggers family revocation
     await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .set('Origin', ORIGIN)
-      .set('Cookie', [refreshCookie1])
+      .send({ refreshToken: refreshToken1 })
       .expect(401);
-
-    // Now even the rotated token is revoked due to family compromise.
     await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .set('Origin', ORIGIN)
-      .set('Cookie', [refreshCookie2])
+      .send({ refreshToken: refreshToken2 })
       .expect(401);
 
-    // 9. @Public() logout works even without/with expired nk_access
+    // 11. Login returns unified JSON envelope with both tokens and NO Set-Cookie
     const loginRes = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .set('Origin', ORIGIN)
       .send({ email: 'customer@example.com', password: 'StrongPassword1!' })
       .expect(200);
-    const loginRefresh = cookiePair(getSetCookies(loginRes), 'nk_refresh');
+    expect(loginRes.headers['set-cookie']).toBeUndefined();
+    expect(loginRes.body).toMatchObject({
+      success: true,
+      message: 'Login successful.',
+      status: 200,
+      data: {
+        tokenType: 'Bearer',
+        expiresIn: 900,
+        user: { email: 'customer@example.com' },
+      },
+    });
+    const loginRefresh: string = loginRes.body.data.refreshToken;
 
-    await request(app.getHttpServer())
+    // 12. @Public() logout works even with expired access JWT via JSON body
+    const outRes = await request(app.getHttpServer())
       .post('/api/v1/auth/logout')
-      .set('Origin', ORIGIN)
-      .set('Cookie', ['nk_access=expired.jwt.value', loginRefresh])
+      .set('Authorization', 'Bearer expired.jwt.value')
+      .send({ refreshToken: loginRefresh })
       .expect(200);
+    expect(outRes.headers['set-cookie']).toBeUndefined();
+    expect(outRes.body).toMatchObject({ success: true, status: 200 });
 
     // Logged-out refresh token is rejected
     await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .set('Origin', ORIGIN)
-      .set('Cookie', [loginRefresh])
+      .send({ refreshToken: loginRefresh })
       .expect(401);
   });
 
   it('allows BUSINESS_OWNER on owner-only route and blocks deactivated users', async () => {
     const reg = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .set('Origin', ORIGIN)
       .send({
         email: 'owner@example.com',
         password: 'StrongPassword1!',
@@ -448,19 +464,18 @@ describe('NearKart Auth & Users (e2e)', () => {
       })
       .expect(201);
 
-    const ownerAccess = cookiePair(getSetCookies(reg), 'nk_access');
+    const ownerAccess: string = reg.body.data.accessToken;
     await request(app.getHttpServer())
       .get('/api/v1/__rbac-probe/owner-only')
-      .set('Cookie', [ownerAccess])
+      .set('Authorization', `Bearer ${ownerAccess}`)
       .expect(200);
 
-    // Deactivate user in DB -> immediate 401 on subsequent request
     const owner = store.users.find((u) => u.email === 'owner@example.com')!;
     owner.isActive = false;
 
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Cookie', [ownerAccess])
+      .set('Authorization', `Bearer ${ownerAccess}`)
       .expect(401);
   });
 });

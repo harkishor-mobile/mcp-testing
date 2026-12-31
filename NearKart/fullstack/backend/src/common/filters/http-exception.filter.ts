@@ -7,16 +7,22 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import type { ValidationErrorItemDto } from '../dto/api-response.dto';
 
 interface ErrorEnvelope {
-  statusCode: number;
-  error: string;
-  message: string | string[];
-  requestId: string;
+  success: false;
+  status: number;
+  message: string;
+  errors?: ValidationErrorItemDto[];
   timestamp: string;
-  path: string;
 }
 
+/**
+ * Normalizes all HTTP and unhandled exceptions into the unified ADR-17 error shape:
+ *   { success: false, status, message, errors?, timestamp }
+ *
+ * Internal requestId, path, and stack traces stay strictly in server logs.
+ */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -33,38 +39,43 @@ export class HttpExceptionFilter implements ExceptionFilter {
         : 'unknown');
 
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
-    let errorName = 'Internal Server Error';
-    let message: string | string[] = 'An unexpected error occurred.';
+    let message = 'An unexpected error occurred.';
+    let errors: ValidationErrorItemDto[] | undefined;
 
     if (exception instanceof HttpException) {
       statusCode = exception.getStatus();
       const body = exception.getResponse();
 
       if (statusCode === HttpStatus.PAYLOAD_TOO_LARGE) {
-        errorName = 'Payload Too Large';
         message = 'Request body exceeds the maximum allowed size of 1 MB.';
       } else if (
         statusCode === HttpStatus.BAD_REQUEST &&
         this.isInvalidJsonError(exception.cause ?? exception)
       ) {
-        errorName = 'Bad Request';
         message = 'Malformed JSON request body.';
       } else if (typeof body === 'string') {
         message = body;
-        errorName = exception.name === 'HttpException' ? this.reasonPhrase(statusCode) : exception.name;
       } else if (typeof body === 'object' && body !== null) {
         const record = body as Record<string, unknown>;
-        if (typeof record.message === 'string' || Array.isArray(record.message)) {
-          message = record.message as string | string[];
+        if (Array.isArray(record.errors)) {
+          errors = this.normalizeErrors(record.errors);
         }
-        if (typeof record.error === 'string') {
-          errorName = record.error;
+        if (typeof record.message === 'string') {
+          message = record.message;
+        } else if (Array.isArray(record.message)) {
+          if (!errors) {
+            errors = record.message.map((item) => ({
+              field: 'body',
+              message: String(item),
+            }));
+          }
+          message = 'Validation failed.';
         } else {
-          errorName = exception.name === 'HttpException' ? this.reasonPhrase(statusCode) : exception.name;
+          message = this.reasonPhrase(statusCode);
         }
+
         if (
           statusCode === HttpStatus.BAD_REQUEST &&
-          typeof message === 'string' &&
           /in JSON at position|Unexpected token|Unexpected end of JSON/i.test(message)
         ) {
           message = 'Malformed JSON request body.';
@@ -72,11 +83,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }
     } else if (this.isPayloadTooLargeError(exception)) {
       statusCode = HttpStatus.PAYLOAD_TOO_LARGE;
-      errorName = 'Payload Too Large';
       message = 'Request body exceeds the maximum allowed size of 1 MB.';
     } else if (this.isInvalidJsonError(exception)) {
       statusCode = HttpStatus.BAD_REQUEST;
-      errorName = 'Bad Request';
       message = 'Malformed JSON request body.';
     } else {
       const detail =
@@ -95,15 +104,27 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     const payload: ErrorEnvelope = {
-      statusCode,
-      error: errorName,
+      success: false,
+      status: statusCode,
       message,
-      requestId,
+      ...(errors && errors.length > 0 ? { errors } : {}),
       timestamp: new Date().toISOString(),
-      path: request.originalUrl,
     };
 
     response.status(statusCode).json(payload);
+  }
+
+  private normalizeErrors(raw: unknown[]): ValidationErrorItemDto[] {
+    const out: ValidationErrorItemDto[] = [];
+    for (const item of raw) {
+      if (typeof item === 'object' && item !== null) {
+        const rec = item as Record<string, unknown>;
+        if (typeof rec.field === 'string' && typeof rec.message === 'string') {
+          out.push({ field: rec.field, message: rec.message });
+        }
+      }
+    }
+    return out;
   }
 
   private isPayloadTooLargeError(exception: unknown): boolean {
@@ -119,27 +140,34 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return false;
     }
     const record = exception as Record<string, unknown>;
-    return record.type === 'entity.parse.failed' || (exception instanceof SyntaxError && record.status === 400);
+    return (
+      record.type === 'entity.parse.failed' ||
+      (exception instanceof SyntaxError && record.status === 400)
+    );
   }
 
   private reasonPhrase(statusCode: number): string {
     switch (statusCode) {
       case HttpStatus.BAD_REQUEST:
-        return 'Bad Request';
+        return 'Invalid request.';
       case HttpStatus.UNAUTHORIZED:
-        return 'Unauthorized';
+        return 'Unauthorized.';
       case HttpStatus.FORBIDDEN:
-        return 'Forbidden';
+        return 'Forbidden.';
       case HttpStatus.NOT_FOUND:
-        return 'Not Found';
+        return 'Resource not found.';
       case HttpStatus.CONFLICT:
-        return 'Conflict';
+        return 'Conflict.';
+      case HttpStatus.UNPROCESSABLE_ENTITY:
+        return 'Unprocessable entity.';
       case HttpStatus.PAYLOAD_TOO_LARGE:
-        return 'Payload Too Large';
+        return 'Request body exceeds the maximum allowed size of 1 MB.';
       case HttpStatus.TOO_MANY_REQUESTS:
-        return 'Too Many Requests';
+        return 'Too many requests.';
+      case HttpStatus.SERVICE_UNAVAILABLE:
+        return 'Service unavailable.';
       default:
-        return 'Error';
+        return 'An unexpected error occurred.';
     }
   }
 }

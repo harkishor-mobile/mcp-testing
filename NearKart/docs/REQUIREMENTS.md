@@ -1,6 +1,6 @@
 # NearKart — Product & Software Requirements Specification
 
-> **Document Status:** Updated v1.2 — Targeted Patch Resolving `REVIEW_REPORT_V1_1.md` Findings · **Pending Fresh Architecture Review**  
+> **Document Status:** Updated v1.3 — Unified JSON API Response (`ADR-17`) & JSON Token Auth (`ADR-18`) · **Pending Code Refactor Approval**  
 > **Last Updated:** 2026-12-31  
 > **Product Positioning:** Discover, Compare & Book Local Beauty and Wellness Services  
 > **Initial Market:** Greater Austin Metro Area, Texas, USA  
@@ -102,15 +102,15 @@ Booking beauty and wellness services locally remains fragmented and inconvenient
 
 ## 7. Functional Requirements
 
-### 7.1 Authentication & User Profile (`FR-AUTH`, aligned with `ADR-05`, `ADR-06`, `ADR-07`)
-- **FR-AUTH-01:** Users can register as `CUSTOMER` or `BUSINESS_OWNER` (never `ADMIN`) with email (normalized lowercase/trimmed), password, first name, and last name.
-- **FR-AUTH-02:** Passwords require ≥ 8 characters (recommended mix of letters and digits/symbols, max 128 chars) and are hashed with `bcrypt`.
-- **FR-AUTH-03:** Sign-in issues a short-lived access JWT (default `15m`) and a rotating DB-backed refresh token via HTTP-only, Secure, `SameSite=Lax` cookies (protected by CSRF origin/header checks in production; BFF proxy supported for previews/local environments).
-- **FR-AUTH-04:** Sign-out (`@Public()`) revokes the current refresh session family via `nk_refresh` cookie even when the short-lived `15m` access token is expired, and clears both auth cookies. Users can also sign out of all sessions.
-- **FR-AUTH-05:** Refresh token rotation detects token replay/reuse and immediately revokes the entire session family.
-- **FR-AUTH-06:** **Email Verification** — Verification email sent upon signup via Resend using single-use, time-limited hashed token (`User.emailVerified`). Users can resend verification email. Unverified users see a reminder banner (not hard-blocked from booking in MVP per `ADR-05` Option A). `User.emailVerified` is independent from `Business.isVerified` (which is set `true` upon manual NearKart operator approval of a business, `NEW-7`).
-- **FR-AUTH-07:** **Forgot / Reset Password** — Users can request a password reset email and set a new password using a single-use, time-limited hashed token. Resetting invalidates all existing refresh sessions.
-- **FR-AUTH-08:** **Change Password** — Authenticated users can change their password after verifying their current password; **all other** refresh session families are revoked while the current device's session is rotated and kept active (if no refresh cookie is present, all sessions are revoked).
+### 7.1 Authentication & User Profile (`FR-AUTH`, aligned with `ADR-05`, `ADR-06`, `ADR-17`, `ADR-18`)
+- **FR-AUTH-01:** Users can register as `CUSTOMER` or `BUSINESS_OWNER` (never `ADMIN`) with email (normalized lowercase/trimmed), password, first name, and last name. Registration returns the unified JSON envelope (`ADR-17`) containing `accessToken`, `refreshToken`, `tokenType: "Bearer"`, `expiresIn: 900`, and `user`.
+- **FR-AUTH-02:** Passwords require ≥ 8 characters (recommended mix of letters and digits/symbols, max 128 chars) and are hashed with `bcrypt` (cost 12).
+- **FR-AUTH-03:** Sign-in returns a short-lived access JWT (`15m` / `900s`) and a rotating opaque DB-backed refresh token in the **unified JSON response body** for both Web and future Mobile clients (`ADR-18`). Clients send `Authorization: Bearer <accessToken>` on protected endpoints (no backend auth cookies).
+- **FR-AUTH-04:** Sign-out (`@Public() POST /auth/logout`) accepts `{ refreshToken }` in the JSON body, revokes the current refresh session family even when the `15m` access token is expired, and instructs clients to clear local tokens. Users can also sign out of all sessions (`POST /auth/logout-all`).
+- **FR-AUTH-05:** Refresh token rotation (`POST /auth/refresh` with `{ refreshToken }`) detects token replay/reuse and immediately revokes the entire session family.
+- **FR-AUTH-06:** **Email Verification** — Single-use 6-digit OTP (`15m` TTL, max `5` failed attempts, dev/test static `'123456'`, CSPRNG in production) sent via Resend (`User.emailVerified`). Users can resend verification OTP. Unverified users see a reminder banner (not hard-blocked from booking in MVP per `ADR-05` Option A). `User.emailVerified` is independent from `Business.isVerified` (set `true` upon manual NearKart operator approval of a business, `NEW-7`).
+- **FR-AUTH-07:** **Forgot / Reset Password** — Users can request a password reset email and set a new password using a single-use, time-limited (`1h`) hashed token. Resetting invalidates all existing refresh sessions.
+- **FR-AUTH-08:** **Change Password** — Authenticated users can change their password after verifying their current password; **all other** refresh session families are revoked while the current device's session is rotated and returned in JSON when a matching `refreshToken` is supplied (otherwise all sessions are revoked).
 - **FR-AUTH-09:** Authenticated users can fetch and update their profile (`firstName`, `lastName`, `phone`, Cloudinary avatar).
 - **FR-AUTH-10:** Duplicate email registration returns `409 Conflict`. Inactive/disabled accounts (`User.isActive = false`) cannot sign in, refresh tokens, or perform protected actions; if an owner account becomes inactive, their business stops appearing publicly and cannot accept new bookings while existing `CONFIRMED` bookings are preserved intact (`HIGH-4`).
 
@@ -190,7 +190,7 @@ Booking beauty and wellness services locally remains fragmented and inconvenient
 | **Scalability** | Stateless NestJS API compatible with horizontal scaling on Render; Neon pooled `DATABASE_URL` |
 | **Reliability** | Always-on paid Render instance in production (`ADR-14`); two-step idempotent Stripe webhook processing; atomic cancellation/refund guards; scheduled orphan-hold & auto-complete jobs |
 | **Availability** | Target ≥ 99.5% uptime in production (requires paid always-on Render tier + Neon production branch; free tiers are dev-only) |
-| **Security** | HTTPS; bcrypt (cost 12); `15m` access JWT + rotating hashed refresh tokens with reuse detection; `HttpOnly; Secure; SameSite=Lax` cookies (`Path=/api/v1/auth` mirrored across direct & BFF `/api/v1/*` proxy) + mandatory `Origin`/`Referer` allowlist CSRF guard (`X-CSRF-Token` not required in MVP); raw-body Stripe signature verification; RBAC + ownership guards; Helmet; CORS allowlist; rate limiting (stricter on auth, booking, and Geoapify proxy); magic-byte upload checks (**≤ 4 MB**) |
+| **Security** | HTTPS; bcrypt (cost 12); `15m` access JWT + rotating opaque SHA-256-hashed refresh tokens with reuse detection; unified JSON token delivery + strict `Authorization: Bearer` backend auth (zero cookies anywhere, `ADR-18`); Web Option W2 holds both tokens in JS memory only (hard reload requires login again; never `localStorage`/`sessionStorage`/`IndexedDB`/cookies); future mobile uses iOS Keychain / Android Keystore (never `AsyncStorage`); raw-body Stripe signature verification; RBAC + ownership guards; Helmet; strict `ALLOWED_ORIGINS` CORS; rate limiting; magic-byte upload checks (**≤ 4 MB**) |
 | **Privacy & Compliance** | No raw card data on NearKart servers; webhook PII payload redaction configurable (`WEBHOOK_PAYLOAD_RETENTION_DAYS=90`, subject to pre-production legal/accounting confirmation against chargeback windows, `NEW-6`); minimal public review PII (`firstName` + last initial) |
 | **Accessibility** | WCAG 2.1 AA (Radix-based accessible primitives, semantic HTML, keyboard focus, contrast, ARIA labels) |
 | **SEO** | SSR/ISR metadata-rich public pages, Open Graph tags, JSON-LD `LocalBusiness`, clean immutable slugs |
@@ -288,7 +288,9 @@ Explicitly deferred from MVP:
 
 - HTTPS enforced in production; Helmet security headers; strict CORS allowlist driven by `FRONTEND_URL`.
 - `bcrypt` (cost 12); `15m` access JWT + rotating SHA-256-hashed refresh token stored in `RefreshSession` with reuse detection.
-- `HttpOnly; Secure; SameSite=Lax` cookies (`nk_refresh` `Path=/api/v1/auth`) with custom same-parent domain in production and `/api/v1/*` Next.js BFF rewrite in preview/local (`NEW-3`) + mandatory `Origin`/`Referer` allowlist check on state-changing cookie routes (`X-CSRF-Token` not required in MVP, `NEW-10`).
+- **API Contract (`ADR-17`):** Unified JSON response envelope (`success`, `status`, `message`, `data`, optional `errors[]`, `timestamp`), JSON `status` matching actual HTTP status, pagination inside `data` (`items`, `page`, `limit`, `total`, `totalPages`), and empty body for `HTTP 204 No Content`.
+- **Auth Transport (`ADR-18` — Option W2 Selected):** Both Web and future Mobile receive `accessToken` (`15m` JWT) and opaque `refreshToken` in JSON and authenticate exclusively via `Authorization: Bearer <accessToken>` (zero backend cookies, zero fallback). Web holds both tokens in JS memory only (never `localStorage`/`sessionStorage`/`IndexedDB`/cookies; hard reload requires login again). Mobile uses iOS Keychain / Android Keystore (never `AsyncStorage`).
+- **CORS & CSRF:** Strict `ALLOWED_ORIGINS` CORS allowlist (no wildcard `*`, `Authorization` allowed header) and `Helmet`. Cookie-based CSRF does not apply to the pure Bearer NestJS backend.
 - Single-use hashed tokens for email verification and password reset.
 - Strict server-side DTO validation (`whitelist`, `forbidNonWhitelisted`, `transform`), `@IsIn` role whitelisting on register (never `ADMIN`).
 - Ownership checks on every non-public resource (consistent `403`/`404` policy).
@@ -309,7 +311,10 @@ Explicitly deferred from MVP:
 ### Auth, Security & Isolation
 - [ ] Users cannot self-register as `ADMIN`; emails normalized lowercase.
 - [ ] Full auth lifecycle works: register, login, access refresh with rotation, refresh-token reuse revokes family, logout, logout-all, forgot/reset/change password, email verification.
-- [ ] Cross-origin cookie auth works cleanly via same-parent domain (prod) and BFF proxy (preview/local); CSRF Origin/header check blocks unauthorized cross-site mutations.
+- [ ] Unified JSON response format (`ADR-17`) matches actual HTTP status across all endpoints, pagination uses `data.{items,page,limit,total,totalPages}`, and `204` has empty body.
+- [ ] Both Web and Mobile receive JSON `accessToken` + opaque `refreshToken` (`ADR-18`) and authenticate exclusively via `Authorization: Bearer` (zero backend cookie fallback).
+- [ ] Web never stores `refreshToken` in `localStorage`/`sessionStorage`/`IndexedDB`; XSS risks and BFF cookie CSRF rules (if W1 selected) are enforced.
+- [ ] Strict `ALLOWED_ORIGINS` CORS blocks untrusted origins; backend requires no cookie-based CSRF guard for Bearer requests.
 - [ ] Owners cannot read/mutate another owner's business, images, services, hours, blocked times, or bookings.
 - [ ] Owners can book *other* businesses but receive `403 Forbidden` when attempting to book/review their own business.
 
@@ -331,7 +336,7 @@ Explicitly deferred from MVP:
 - [ ] Concurrent double-cancel creates at most one Stripe refund.
 - [ ] Owner cancellation always triggers 100% refund; `COMPLETED >= endAt`, `NO_SHOW >= startAt + 15m`, auto-complete runs `+48h` after `endAt`.
 - [ ] Resend sends & logs all MVP emails (Welcome, Verify, Reset, Confirmed, Cancelled, Payment Failed, Expired, Late-Payment Refund) without duplicates or HTML injection.
-- [ ] Swagger UI documents all `/api/v1` endpoints, DTOs, and cookie/Bearer auth schemes; TypeScript strict build passes cleanly.
+- [ ] Swagger UI documents all `/api/v1` endpoints, unified `ADR-17` envelopes, DTOs, and `bearerAuth` security scheme; TypeScript strict build passes cleanly.
 
 ### Pre-Production Live-Payment Gate
 - [ ] **Legal & accounting sign-off completed for Texas/Austin sales tax (`ADR-02`) and single-account Stripe payout/1099-K compliance (`ADR-01`).**

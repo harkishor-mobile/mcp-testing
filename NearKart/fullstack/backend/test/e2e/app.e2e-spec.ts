@@ -1,26 +1,31 @@
-import { Controller, Post, Req } from '@nestjs/common';
+import { Controller, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { Public } from '../../src/common/decorators/public.decorator';
-import { SkipCsrf } from '../../src/common/decorators/skip-csrf.decorator';
 import { configureApp, type RawBodyRequest } from '../../src/main.config';
 
 @Controller('__test-probe')
 class RawBodyProbeController {
   @Post('raw')
   @Public()
-  @SkipCsrf()
   echoRaw(@Req() req: RawBodyRequest): { hasRawBody: boolean; rawLength: number } {
     return {
       hasRawBody: Buffer.isBuffer(req.rawBody),
       rawLength: req.rawBody?.length ?? 0,
     };
   }
+
+  @Post('no-content')
+  @Public()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  emptyNoContent(): void {
+    // Intentionally empty to verify HTTP 204 returns zero bytes (ADR-17).
+  }
 }
 
-describe('NearKart Backend Runtime Hardening (e2e)', () => {
+describe('NearKart Backend Runtime Hardening & ADR-17 Envelope (e2e)', () => {
   let app: NestExpressApplication;
   const originalEnv = process.env;
 
@@ -32,7 +37,7 @@ describe('NearKart Backend Runtime Hardening (e2e)', () => {
       API_PREFIX: 'api/v1',
       FRONTEND_URL: 'http://localhost:3000',
       ALLOWED_ORIGINS: 'http://localhost:3000',
-      COOKIE_SECURE: 'false',
+      JWT_SECRET: 'test-only-jwt-secret-min-32-chars-ok',
       STRIPE_LIVE_MODE: 'false',
       STRIPE_SECRET_KEY: 'sk_test_e2e_placeholder',
       STRIPE_PUBLISHABLE_KEY: 'pk_test_e2e_placeholder',
@@ -58,19 +63,25 @@ describe('NearKart Backend Runtime Hardening (e2e)', () => {
     process.env = originalEnv;
   });
 
-  it('GET /api/v1/health returns 200 with test stripeMode and security headers', async () => {
+  it('GET /api/v1/health returns unified ADR-17 200 envelope and security headers', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/v1/health')
       .expect(200);
 
     expect(res.body).toMatchObject({
-      status: 'ok',
-      service: 'nearkart-backend',
-      environment: 'test',
-      stripeMode: 'test',
-      database: 'unconfigured',
+      success: true,
+      message: 'Service is healthy.',
+      status: 200,
+      data: {
+        status: 'ok',
+        service: 'nearkart-backend',
+        environment: 'test',
+        stripeMode: 'test',
+        database: 'unconfigured',
+      },
     });
     expect(typeof res.body.timestamp).toBe('string');
+    expect(res.headers['set-cookie']).toBeUndefined();
     expect(res.headers['x-request-id']).toBeDefined();
     expect(res.headers['x-content-type-options']).toBe('nosniff');
   });
@@ -81,7 +92,7 @@ describe('NearKart Backend Runtime Hardening (e2e)', () => {
     }
   });
 
-  it('serves Swagger UI at /api/docs and OpenAPI JSON at /api/docs-json', async () => {
+  it('serves Swagger UI at /api/docs with bearerAuth only (zero cookieAuth)', async () => {
     await request(app.getHttpServer()).get('/api/docs/').expect(200);
 
     const specRes = await request(app.getHttpServer())
@@ -90,6 +101,8 @@ describe('NearKart Backend Runtime Hardening (e2e)', () => {
 
     expect(specRes.body.info.title).toBe('NearKart API');
     expect(specRes.body.paths['/api/v1/health']).toBeDefined();
+    expect(specRes.body.components?.securitySchemes?.bearerAuth).toBeDefined();
+    expect(specRes.body.components?.securitySchemes?.nk_access).toBeUndefined();
   });
 
   it('captures raw request body Buffer for webhook verification', async () => {
@@ -100,13 +113,26 @@ describe('NearKart Backend Runtime Hardening (e2e)', () => {
       .send(payload)
       .expect(201);
 
-    expect(res.body).toEqual({
-      hasRawBody: true,
-      rawLength: Buffer.byteLength(payload),
+    expect(res.body).toMatchObject({
+      success: true,
+      status: 201,
+      data: {
+        hasRawBody: true,
+        rawLength: Buffer.byteLength(payload),
+      },
     });
   });
 
-  it('returns normalized 413 for JSON payloads exceeding 1 MB', async () => {
+  it('returns empty response body for HTTP 204 No Content (ADR-17)', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/__test-probe/no-content')
+      .expect(204);
+
+    expect(res.text).toBe('');
+    expect(res.body).toEqual({});
+  });
+
+  it('returns unified ADR-17 413 for JSON payloads exceeding 1 MB', async () => {
     const oversized = { data: 'a'.repeat(1_100_000) };
     const res = await request(app.getHttpServer())
       .post('/api/v1/__test-probe/raw')
@@ -115,12 +141,13 @@ describe('NearKart Backend Runtime Hardening (e2e)', () => {
       .expect(413);
 
     expect(res.body).toMatchObject({
-      statusCode: 413,
-      error: 'Payload Too Large',
+      success: false,
+      status: 413,
     });
+    expect(typeof res.body.timestamp).toBe('string');
   });
 
-  it('returns normalized 400 for malformed JSON payloads', async () => {
+  it('returns unified ADR-17 400 for malformed JSON payloads', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/v1/__test-probe/raw')
       .set('Content-Type', 'application/json')
@@ -128,18 +155,20 @@ describe('NearKart Backend Runtime Hardening (e2e)', () => {
       .expect(400);
 
     expect(res.body).toMatchObject({
-      statusCode: 400,
-      error: 'Bad Request',
+      success: false,
+      status: 400,
       message: 'Malformed JSON request body.',
     });
+    expect(typeof res.body.timestamp).toBe('string');
   });
 
-  it('enforces ALLOWED_ORIGINS CORS header', async () => {
+  it('enforces ALLOWED_ORIGINS CORS header with credentials=false', async () => {
     const allowed = await request(app.getHttpServer())
       .get('/api/v1/health')
       .set('Origin', 'http://localhost:3000')
       .expect(200);
     expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:3000');
+    expect(allowed.headers['access-control-allow-credentials']).toBeUndefined();
 
     const denied = await request(app.getHttpServer())
       .get('/api/v1/health')

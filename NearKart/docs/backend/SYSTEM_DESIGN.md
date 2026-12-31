@@ -1,6 +1,6 @@
 # NearKart — Backend System Design Specification
 
-> **Document Status:** Updated v1.2 — Targeted Patch Resolving `REVIEW_REPORT_V1_1.md` Findings · **Pending Fresh Architecture Review**  
+> **Document Status:** Updated v1.3 — Unified JSON API Response (`ADR-17`) & JSON Token Auth (`ADR-18`) · **Pending Code Refactor Approval**  
 > **Last Updated:** 2026-12-31  
 > **Framework:** NestJS + TypeScript (strict mode)  
 > **Database:** Neon PostgreSQL + Prisma ORM  
@@ -19,7 +19,8 @@ The NearKart backend (`fullstack/backend/`) is a **modular monolith** built with
 
 ```mermaid
 flowchart LR
-    Client["Next.js Frontend (Vercel / BFF Proxy)"] -->|HTTPS REST /api/v1 + HttpOnly Cookies| API["NestJS Backend (Render Always-On)"]
+    Web["Next.js Web App (Vercel / Optional W1 BFF)"] -->|HTTPS REST /api/v1 + JSON + Bearer JWT| API["NestJS Backend (Render Always-On)"]
+    Mobile["Future React Native Mobile App"] -->|HTTPS REST /api/v1 + JSON + Bearer JWT| API
     Stripe["Stripe Platform"] -->|POST /api/v1/webhooks/stripe (raw body)| API
     API --> Prisma["Prisma ORM + $queryRaw"]
     Prisma --> DB["Neon PostgreSQL (+ btree_gist, pg_trgm)"]
@@ -67,7 +68,7 @@ flowchart LR
 
 | Layer | Responsibility | Must NOT Do |
 | --- | --- | --- |
-| **Controller** | Route mapping, Swagger decorators, DTO binding, guards (`JwtAuthGuard`, `RolesGuard`, `CsrfOriginGuard`), extracting `@CurrentUser()` or `req.rawBody` | Business logic, direct Prisma queries, external SDK calls |
+| **Controller** | Route mapping, Swagger decorators, DTO binding, guards (`JwtAuthGuard`, `RolesGuard`), extracting `@CurrentUser()` or `req.rawBody` | Business logic, direct Prisma queries, external SDK calls |
 | **Service** | Domain rules, state machine validation, pricing (`PricingService`), transactions, ownership enforcement, scheduling rules | Direct HTTP response manipulation |
 | **Repository / Prisma** | Parameterized Prisma queries, `$queryRaw` Haversine search, advisory lock queries | HTTP concerns, Stripe/Resend HTTP calls |
 | **Integration Client** | Wrapping Stripe, Resend, Geoapify, Cloudinary SDKs; timeouts; idempotency keys; error normalization | Owning domain state transitions |
@@ -240,48 +241,102 @@ erDiagram
 
 ---
 
-## 7. REST API Design & Endpoint Contracts
+## 7. REST API Design & Endpoint Contracts (`ADR-17`, `ADR-18`)
 
 **Base Prefix:** `/api/v1`  
-**Swagger Docs:** `/api/docs` (documents both `cookieAuth` and optional dev `bearerAuth` schemes)
+**Swagger Docs:** `/api/docs` (documents `bearerAuth` HTTP Bearer JWT scheme and generic `ADR-17` envelope wrappers)
 
-### Standard Response Envelopes
-- **Paginated List:** `{ data: T[], meta: { page, limit, total, totalPages } }`
-- **Error Envelope:**
+### Unified JSON Response Envelopes (`ADR-17`)
+
+#### Success Response (`200`, `201`, `202`)
 ```json
 {
-  "statusCode": 409,
-  "error": "Conflict",
-  "message": "The selected time slot is no longer available.",
-  "requestId": "req_...",
-  "timestamp": "2026-12-31T18:00:00.000Z",
-  "path": "/api/v1/bookings"
+  "success": true,
+  "message": "Request successful.",
+  "status": 200,
+  "data": {},
+  "timestamp": "2026-12-31T10:00:00.000Z"
 }
 ```
+
+#### Paginated Success Response (strictly inside `data`)
+```json
+{
+  "success": true,
+  "message": "Businesses retrieved successfully.",
+  "status": 200,
+  "data": {
+    "items": [],
+    "page": 1,
+    "limit": 20,
+    "total": 0,
+    "totalPages": 0
+  },
+  "timestamp": "2026-12-31T10:00:00.000Z"
+}
+```
+
+#### Error Response (`400`, `401`, `403`, `404`, `409`, `422`, `429`, `500`, `503`)
+```json
+{
+  "success": false,
+  "status": 400,
+  "message": "Invalid request.",
+  "timestamp": "2026-12-31T10:00:00.000Z"
+}
+```
+
+#### Validation Error Response (`400` / `422` when appropriate)
+```json
+{
+  "success": false,
+  "status": 400,
+  "message": "Validation failed.",
+  "errors": [
+    {
+      "field": "email",
+      "message": "Please provide a valid email address."
+    },
+    {
+      "field": "password",
+      "message": "Password is required."
+    }
+  ],
+  "timestamp": "2026-12-31T10:00:00.000Z"
+}
+```
+
+#### HTTP Status Code & Envelope Rules
+- Supported HTTP status codes: `200`, `201`, `202`, `204`, `400`, `401`, `403`, `404`, `409`, `422` (only when appropriate), `429`, `500`, `503`.
+- JSON `status` **must always match** the actual HTTP response status code. Never return HTTP `200` for failed requests.
+- **`HTTP 204 No Content`** MUST have an **empty response body** — do **not** wrap `204` in JSON.
+- `timestamp` is always ISO 8601 UTC.
+- Never include stack traces, SQL internals, secrets, `passwordHash`, `tokenHash`, or redundant fields (`X-Request-Id` stays in HTTP response headers and server logs only).
+- **Swagger Representation:** Define reusable schema wrappers (`ApiSuccessResponseDto<T>`, `ApiPaginatedResponseDto<T>`, `ApiErrorResponseDto`, `ApiValidationErrorResponseDto`) using `@ApiExtraModels` + `allOf`/`$ref` so every endpoint documents exact success, validation, and error envelopes.
 
 ### Endpoint Inventory
 
 #### Health
 | Method | Endpoint | Auth | Notes |
 | --- | --- | --- | --- |
-| `GET` | `/health` | Public (`@SkipThrottle()`) | Liveness + `SELECT 1` DB check |
+| `GET` | `/health` | Public (`@SkipThrottle()`) | Liveness + `SELECT 1` DB check (wrapped in `ADR-17` envelope) |
 
-#### Auth & Profile (`ADR-05`, `ADR-06`, `ADR-07`)
+#### Auth & Profile (`ADR-05`, `ADR-06`, `ADR-17`, `ADR-18`)
 | Method | Endpoint | Auth | Key Request / Response Notes |
 | --- | --- | --- | --- |
-| `POST` | `/auth/register` | Public (throttled) | `{ email, password (8–128), firstName, lastName, role: CUSTOMER \| BUSINESS_OWNER }`; lowercases email; sends Welcome + Verify emails; sets auth cookies |
-| `POST` | `/auth/login` | Public (throttled) | `{ email, password }`; generic `401 Invalid email or password`; issues `15m` access + rotating refresh cookie |
-| `POST` | `/auth/refresh` | Refresh Cookie | Rotates refresh token atomically; revokes family on token reuse |
-| `POST` | `/auth/logout` | **`@Public()`** (reads `nk_refresh` cookie) | Works even when `nk_access` (`15m`) is expired (`NEW-4`); revokes `RefreshSession` family if present; clears both cookies; returns `200` idempotently |
-| `POST` | `/auth/logout-all` | Auth | Revokes all `RefreshSession` rows for current user & clears cookies |
+| `POST` | `/auth/register` | Public (throttled) | `{ email, password (8–128), firstName, lastName, role: CUSTOMER \| BUSINESS_OWNER }`; lowercases email; sends Welcome + 6-digit Verify OTP emails; returns `201` with `data: { accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900, user }` |
+| `POST` | `/auth/login` | Public (throttled) | `{ email, password }`; generic `401 Invalid email or password.`; returns `200` with `data: { accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900, user }` |
+| `POST` | `/auth/refresh` | Public (throttled) | Request body `{ refreshToken }`; rotates refresh token atomically; revokes entire family on reuse; returns `200` with `data: { accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }` |
+| `POST` | `/auth/logout` | **`@Public()`** | Request body `{ refreshToken }`; works even when `accessToken` (`15m`) is expired (`NEW-4`); revokes `RefreshSession` family if found; returns `200` idempotently; client clears local tokens |
+| `POST` | `/auth/logout-all` | Bearer Auth | Revokes all active `RefreshSession` rows for current user; returns `200` |
 | `POST` | `/auth/forgot-password` | Public (throttled) | `{ email }`; always returns `200` generic message (no user enumeration) |
 | `POST` | `/auth/reset-password` | Public (throttled) | `{ token, newPassword }`; validates single-use hashed token; revokes all sessions |
-| `POST` | `/auth/change-password` | Auth | `{ currentPassword, newPassword }`; identifies current `familyId` from `nk_refresh` cookie, revokes **all other** families, rotates current device's refresh token & reissues cookies (if no `nk_refresh` cookie e.g. Bearer test, revokes all sessions) (`NEW-4`) |
+| `POST` | `/auth/change-password` | Bearer Auth | `{ currentPassword, newPassword, refreshToken? }`; if `refreshToken` matches an active session of the user, revokes **all other** families, rotates current session, and returns new `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }` in `data`; else revokes all sessions |
 | `POST` | `/auth/verify-email` | Public (throttled) | `{ email, otp }` (6-digit numeric OTP, `15m` TTL, single-use, locks after `5` failed attempts; dev/test static `'123456'`, CSPRNG in prod); marks `emailVerified = true` |
-| `POST` | `/auth/resend-verification` | Auth (throttled) | Invalidates prior unused OTPs & sends fresh 6-digit verification OTP |
-| `GET` | `/auth/me` | Auth | Safe user DTO (`id, email, firstName, lastName, phone, role, avatarUrl, emailVerified, hasBusiness`) |
-| `PATCH` | `/users/me` | Auth | `{ firstName?, lastName?, phone? }` |
-| `POST` | `/users/me/avatar` | Auth | Multipart image (JPEG/PNG/WebP magic-byte, **≤ 4 MB**, `NEW-9`) → Cloudinary *(deferred to `NK-4`)* |
+| `POST` | `/auth/resend-verification` | Bearer Auth (throttled) | Invalidates prior unused OTPs & sends fresh 6-digit verification OTP |
+| `GET` | `/auth/me` | Bearer Auth | Safe user DTO (`id, email, firstName, lastName, phone, role, avatarUrl, emailVerified, hasBusiness`) |
+| `PATCH` | `/users/me` | Bearer Auth | `{ firstName?, lastName?, phone? }` |
+| `POST` | `/users/me/avatar` | Bearer Auth | Multipart image (JPEG/PNG/WebP magic-byte, **≤ 4 MB**, `NEW-9`) → Cloudinary *(deferred to `NK-4`)* |
 
 #### Categories & Location (Public)
 | Method | Endpoint | Auth | Notes |
@@ -338,7 +393,7 @@ erDiagram
 #### Webhooks
 | Method | Endpoint | Auth | Notes |
 | --- | --- | --- | --- |
-| `POST` | `/webhooks/stripe` | `Stripe-Signature` (`rawBody`) | Excluded from CSRF origin check & throttler; strict raw-body signature verification |
+| `POST` | `/webhooks/stripe` | `Stripe-Signature` (`rawBody`) | Excluded from throttler; strict raw-body signature verification; returns unified `ADR-17` JSON envelope (`200` / `400` / `500`) |
 
 ### Core Field-Level DTO Contracts (Phase 3 Swagger Gate, `HIGH-3`)
 Before Phase 3 tasks are marked `Completed`, Swagger (`@nestjs/swagger`) must document exact request/response DTO classes for all endpoints. Baseline required constraints:
@@ -360,25 +415,64 @@ Before Phase 3 tasks are marked `Completed`, Swagger (`@nestjs/swagger`) must do
 
 ---
 
-## 8. Authentication, Session & CSRF Architecture (`ADR-05`, `ADR-06`, `ADR-07`, `CRIT-5`)
+## 8. Authentication, Session, Storage & CORS Architecture (`ADR-05`, `ADR-06`, `ADR-18`; `ADR-07` Superseded)
 
 - **Password Hashing:** `bcrypt` cost factor `12`.
-- **Tokens:**
-  - **Access JWT:** `HS256`, TTL **`15m`**, payload `{ sub, email, role }`. Stored in `HttpOnly; Secure (prod); SameSite=Lax; Path=/` cookie `nk_access`.
-  - **Refresh Token:** 32-byte CSPRNG opaque token, TTL **`14d`** (configurable `7–30d`), stored in `HttpOnly; Secure (prod); SameSite=Lax; Path=/api/v1/auth` cookie `nk_refresh`. Only SHA-256 hash stored in `RefreshSession`.
-- **BFF Proxy Cookie Path Parity (`NEW-3`):**
-  - **Production:** Same-parent custom domains (`www.nearkart.com` + `api.nearkart.com`) with `COOKIE_DOMAIN=.nearkart.com` (omitted locally). Frontend calls `https://api.nearkart.com/api/v1/*` directly; `nk_refresh` cookie `Path=/api/v1/auth` matches automatically.
-  - **Preview / Local Environments:** Next.js BFF proxy rewrites **`/api/v1/:path*` → `${API_ORIGIN}/api/v1/:path*`** *(matching the exact `/api/v1` prefix — NOT `/api/proxy/*`!)* so the browser receives and sends `nk_refresh` with `Path=/api/v1/auth` identically across local, preview, and production with **zero** `Set-Cookie` path rewriting!
-- **Refresh Rotation, Logout & Change-Password Rules (`NEW-4`):**
-  - `POST /auth/refresh` looks up SHA-256 hash inside transaction. If row is revoked or already rotated (`replacedBySessionId IS NOT NULL`) → **token reuse detected**: revoke **entire `familyId`**, clear cookies, return `401`. Else rotate within same `familyId` and issue fresh `nk_access` + `nk_refresh`.
-  - `POST /auth/logout` is **`@Public()`** — works even if `nk_access` (`15m`) is expired. Reads `nk_refresh`, revokes its `familyId` if valid, clears both cookies, returns `200`.
-  - `POST /auth/change-password` identifies current `familyId` from `nk_refresh`, rotates current device's session & reissues cookies, and revokes **all other** `familyId` sessions (if no `nk_refresh` present, revokes all sessions).
+- **Tokens (Unified JSON Transport for Web & Mobile):**
+  - **Access JWT:** `HS256`, TTL **`15m` (`900s`)**, payload `{ sub, email, role }`. Returned in JSON (`data.accessToken`), sent exclusively via `Authorization: Bearer <accessToken>`.
+  - **Refresh Token:** 32-byte CSPRNG **opaque** token (`base64url`, NOT a JWT), TTL **`14d`** (configurable `1–90d`). Returned in JSON (`data.refreshToken`). Only SHA-256 hash stored in `RefreshSession.tokenHash`. Never log raw tokens or hashes.
+- **Exact Auth Response Examples (`ADR-17` + `ADR-18`):**
+  - **`POST /auth/login` (`200`) & `POST /auth/register` (`201`):**
+    ```json
+    {
+      "success": true,
+      "message": "Login successful.",
+      "status": 200,
+      "data": {
+        "accessToken": "JWT_ACCESS_TOKEN",
+        "refreshToken": "OPAQUE_REFRESH_TOKEN",
+        "tokenType": "Bearer",
+        "expiresIn": 900,
+        "user": {
+          "id": "user-id",
+          "email": "user@example.com",
+          "firstName": "John",
+          "lastName": "Doe",
+          "role": "CUSTOMER"
+        }
+      },
+      "timestamp": "2026-12-31T10:00:00.000Z"
+    }
+    ```
+  - **`POST /auth/refresh` (`200`, request body `{ refreshToken }`):**
+    ```json
+    {
+      "success": true,
+      "message": "Token refreshed successfully.",
+      "status": 200,
+      "data": {
+        "accessToken": "NEW_JWT_ACCESS_TOKEN",
+        "refreshToken": "NEW_OPAQUE_REFRESH_TOKEN",
+        "tokenType": "Bearer",
+        "expiresIn": 900
+      },
+      "timestamp": "2026-12-31T10:00:00.000Z"
+    }
+    ```
+- **Strict Bearer-Only `JwtAuthGuard` (No Cookie Fallback):**
+  - Reads **only** `Authorization: Bearer <accessToken>`. Backend sets/reads **zero** auth cookies (`nk_access`/`nk_refresh` deprecated & removed on refactor).
+  - Validates JWT signature, expiration, `user.isActive`, and `iat >= floor(passwordChangedAt / 1000)`.
+- **Refresh Rotation, Logout & Change-Password Rules:**
+  - `POST /auth/refresh` accepts `{ refreshToken }` inside a DB transaction. If row is revoked or already rotated (`replacedBySessionId IS NOT NULL`) → **token reuse detected**: revoke **entire `familyId`**, return `401`. Else rotate within same `familyId` and return fresh `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }`.
+  - `POST /auth/logout` is **`@Public()`** — works even if `accessToken` (`15m`) is expired. Accepts `{ refreshToken }`, revokes its `familyId` if valid, returns `200` idempotently. Client clears local tokens.
+  - `POST /auth/change-password` accepts `{ currentPassword, newPassword, refreshToken? }`. If `refreshToken` matches an active session belonging to the user, revokes **all other** `familyId` sessions, rotates the current session, and returns new `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }`; else revokes all sessions.
   - Account deactivation (`User.isActive = false`) immediately revokes all `RefreshSession` rows and blocks login/refresh/protected routes; existing `CONFIRMED` bookings remain intact (`HIGH-4`).
-- **Concrete CSRF Contract (`NEW-10`):**
-  - **Mandatory MVP Mechanism:** `SameSite=Lax` cookies + strict **`CsrfOriginGuard`** on all state-changing routes (`POST/PUT/PATCH/DELETE`, excluding `/api/v1/webhooks/stripe`).
-  - `CsrfOriginGuard` checks the `Origin` header (falling back to `Referer` origin only when `Origin` is absent) against the explicit `ALLOWED_ORIGINS` allowlist; missing or non-matching origin on cookie-authenticated mutations returns **`403 Forbidden`**.
-  - **`X-CSRF-Token` double-submit header is NOT required for MVP** (explicitly deferred; no token-issuing endpoint needed).
-- **Swagger / Dev Testing:** Bearer header accepted only when cookie absent (precedence: Cookie → Bearer). Requests carrying explicit `Authorization: Bearer` without cookies bypass cookie-CSRF check only when no auth cookies are attached.
+- **Web vs. Mobile Client Token Storage Security (`ADR-18`):**
+  - **Web (Next.js — Option W2 Explicitly Selected):** Hold **both** `accessToken` and `refreshToken` **strictly in JS memory** (zero `localStorage`, `sessionStorage`, `IndexedDB`, or cookies anywhere). Hard page reload (`F5`) requires signing in again. Documented trade-off: JS-accessible tokens lack `HttpOnly` isolation against XSS, mitigated via strict CSP, auto-escaping, `15m` access TTL, and rotating opaque refresh tokens with reuse detection.
+  - **Mobile (Future React Native):** Store tokens in **iOS Keychain / Android Keystore** backed secure storage (`expo-secure-store` / `react-native-keychain`). Never use unencrypted `AsyncStorage`. Send `Authorization: Bearer <accessToken>` and wipe secure storage on logout.
+- **CORS & CSRF Implications:**
+  - Because NestJS backend authentication is exclusively `Authorization: Bearer` (no cookies), browsers never auto-attach credentials on cross-site calls; **cookie-based CSRF does not apply to the NestJS backend**.
+  - Maintain strict **`ALLOWED_ORIGINS` CORS** (explicit origins, no `*` wildcard, `allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id']`), `Helmet`, and strict rate limiting on `/auth/*`.
 - **Auth Tokens (`AuthToken`):** Email verification uses a single-use 6-digit OTP (`15m` TTL, max `5` failed attempts tracked via `attempts`, domain-separated SHA-256 hash `email-otp:<userId>:<otp>`, static `'123456'` only in `development`/`test` and CSPRNG `randomInt` in `production`); password reset uses a single-use opaque 32-byte token (`1h` TTL, domain-separated SHA-256 hash `password-reset:<token>`). All auth endpoints are rate-limited.
 
 ---
@@ -546,8 +640,8 @@ stateDiagram-v2
 ## 15. Validation, Exception Handling & Security
 
 - **Global `ValidationPipe`:** `whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`.
-- **Exception Filters:** `HttpExceptionFilter` + `PrismaExceptionFilter` mapping `P2002 → 409`, `P2025 → 404`, validation → `400`, unknown → generic `500` (full stack logged server-side only).
-- **Security Hardening:** `helmet()`, strict CORS allowlist (`FRONTEND_URL`, `credentials: true`), `CsrfOriginGuard`, `@nestjs/throttler` (global + stricter `/auth/*`, `POST /bookings`, `/location/autocomplete`; `@SkipThrottle()` on `/health` & `/webhooks/stripe`), parameterized SQL, no sensitive fields in logs.
+- **Response Envelope & Exception Filters (`ADR-17`):** Global `ResponseEnvelopeInterceptor` (skips `204`) wraps `200`/`201`/`202` responses into `{ success: true, message, status, data, timestamp }`. `HttpExceptionFilter` + `PrismaExceptionFilter` map `P2002 → 409`, `P2025 → 404`, validation → `400` with `errors: [{ field, message }]`, unknown → generic `500` (full stack logged server-side only). JSON `status` always equals the actual HTTP status code.
+- **Security Hardening:** `helmet()`, strict `ALLOWED_ORIGINS` CORS allowlist (no `*` wildcard), `@nestjs/throttler` (global + stricter `/auth/*`, `POST /bookings`, `/location/autocomplete`; `@SkipThrottle()` on `/health` & `/webhooks/stripe`), parameterized SQL, no sensitive fields or tokens in logs. *(Cookie-based CSRF does not apply to the pure Bearer NestJS backend per `ADR-18`.)*
 - **Logging:** Structured JSON logger with `requestId`, `method`, `path`, `statusCode`, `durationMs`, `userId`.
 
 ---
@@ -566,16 +660,15 @@ ALLOWED_ORIGINS=http://localhost:3000
 DATABASE_URL=postgresql://...pooled...
 DIRECT_URL=postgresql://...direct...
 
-# Auth (ADR-06, ADR-07)
+# Auth (ADR-06, ADR-18 — pure JSON + Bearer; cookie vars deprecated on backend refactor)
 JWT_SECRET=replace-with-strong-random-secret
 JWT_ACCESS_EXPIRES_IN=15m
 REFRESH_TOKEN_EXPIRES_DAYS=14
-# Omit COOKIE_DOMAIN on localhost; set .nearkart.com in production
-COOKIE_DOMAIN=
-COOKIE_SECURE=false
 
-# Stripe (ADR-01, ADR-02 — test keys only until legal/accounting sign-off!)
+# Stripe (ADR-01, ADR-02 — test mode only until legal/accounting sign-off!)
+STRIPE_LIVE_MODE=false
 STRIPE_SECRET_KEY=sk_test_...
+STRIPE_PUBLISHABLE_KEY=pk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 STRIPE_SUCCESS_URL=http://localhost:3000/checkout/result?bookingId={BOOKING_ID}&session_id={CHECKOUT_SESSION_ID}
 STRIPE_CANCEL_URL=http://localhost:3000/checkout/result?bookingId={BOOKING_ID}&cancelled=true
@@ -614,9 +707,9 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 ---
 
-## 17. Deployment Architecture (`ADR-07`, `ADR-14`)
+## 17. Deployment Architecture (`ADR-14`, `ADR-18`)
 
-- **Frontend (Vercel):** Deployed from `fullstack/frontend/`. Production on custom domain (`www.nearkart.com`); preview deployments rewrite `/api/v1/:path*` → `${API_ORIGIN}/api/v1/:path*` for first-party cookies matching `Path=/api/v1/auth` (`NEW-3`).
+- **Frontend (Vercel):** Deployed from `fullstack/frontend/`. Calls the pure JSON+Bearer NestJS API directly (Option W2 — zero authentication cookies anywhere).
 - **Backend (Render):** Deployed from `fullstack/backend/`.
   - **Production:** **Paid always-on instance** (prevents cold-start webhook timeouts). Free tier permitted in dev/testing only.
   - **Build Command:** `npx prisma generate && npm run build`
@@ -638,11 +731,11 @@ fullstack/backend/
 │   └── seed.ts                  # 10 MVP categories
 ├── src/
 │   ├── common/
-│   │   ├── decorators/          # @CurrentUser, @Roles, @Public, @SkipCsrf
-│   │   ├── filters/             # HttpExceptionFilter, PrismaExceptionFilter
-│   │   ├── guards/              # JwtAuthGuard, RolesGuard, CsrfOriginGuard
-│   │   ├── interceptors/        # LoggingInterceptor
-│   │   ├── dto/                 # PaginationDto, ApiErrorDto
+│   │   ├── decorators/          # @CurrentUser, @Roles, @Public
+│   │   ├── filters/             # HttpExceptionFilter, PrismaExceptionFilter (ADR-17)
+│   │   ├── guards/              # JwtAuthGuard (Bearer-only, ADR-18), RolesGuard
+│   │   ├── interceptors/        # ResponseEnvelopeInterceptor (ADR-17), LoggingInterceptor
+│   │   ├── dto/                 # ApiSuccessResponseDto, ApiPaginatedResponseDto, ApiErrorResponseDto
 │   │   └── utils/               # timezone (DST), currency, slug, htmlEscape
 │   ├── config/
 │   │   └── env.validation.ts

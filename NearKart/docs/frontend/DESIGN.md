@@ -1,10 +1,10 @@
 # NearKart — Frontend Design & Architecture Specification
 
-> **Document Status:** Updated v1.2 — Targeted Patch Resolving `REVIEW_REPORT_V1_1.md` Findings · **Pending Fresh Architecture Review**  
+> **Document Status:** Updated v1.3 — Unified JSON API Response (`ADR-17`) & JSON Token Auth (`ADR-18`) · **Pending Code Refactor Approval**  
 > **Last Updated:** 2026-12-31  
 > **Framework:** Next.js (App Router) + TypeScript (strict mode)  
 > **Approved Tooling (`ADR-16`):** Tailwind CSS + accessible Radix-based UI primitives + TanStack Query  
-> **Deployment Target:** Vercel (`ADR-07`)  
+> **Deployment Target:** Vercel (`ADR-18`)  
 > **Market Context:** Greater Austin Metro Area, TX · USD (`$`) · `America/Chicago`
 
 ---
@@ -110,19 +110,22 @@ The NearKart frontend (`fullstack/frontend/`) uses **Next.js (App Router)**, **T
 
 ---
 
-## 6. Routing, State Management & API Client (`ADR-06`, `ADR-07`, `ADR-16`)
+## 6. Routing, State Management, API Client & Web Token Storage (`ADR-06`, `ADR-16`, `ADR-17`, `ADR-18`)
 
 - **URL State:** Search query, category, Greater Austin coordinates/radius (`radiusMiles`), price range, rating, sort, page.
 - **Server State (TanStack Query):** Dedicated query keys (`['businesses', params]`, `['availability', slug, serviceId, date]`, `['booking', id]`, `['owner', 'business']`). Handles polling cleanly on `/checkout/result` (`refetchInterval` stops once terminal/confirmed or timeout reached).
-- **Auth State (`AuthProvider`):** Hydrated from `GET /api/v1/auth/me`.
+- **Auth State (`AuthProvider`):** Holds **`accessToken` strictly in JavaScript memory** (never `localStorage`, `sessionStorage`, or `IndexedDB`) and hydrates user profile via `GET /api/v1/auth/me` with `Authorization: Bearer <accessToken>`.
+- **Browser Refresh Token Persistence Strategy (`ADR-18` — Option W2 Selected):**
+  - **Forbidden:** Never store `accessToken` or `refreshToken` in `localStorage`, `sessionStorage`, `IndexedDB`, or cookies.
+  - **Selected — Option W2 (Pure In-Memory SPA):** Both `accessToken` and `refreshToken` are returned in JSON and held **strictly in JavaScript memory**. Hard page reloads (`F5`) or new tabs clear memory and require signing in again. Zero authentication cookies exist anywhere in NearKart.
+  - **XSS Trade-Off:** Any JS-accessible token lacks `HttpOnly` isolation against executing XSS scripts. Mitigate with strict CSP, React auto-escaping, short `15m` access TTL, rotating opaque refresh tokens with family reuse detection, and zero Web Storage persistence.
 - **Single API Client (`src/lib/api-client.ts`):**
-  - Sends `credentials: 'include'` always (first-party `HttpOnly; Secure; SameSite=Lax` cookies).
-  - **Production:** Calls `https://api.<domain>/api/v1` directly (same-parent domain, `ADR-07`).
-  - **Previews / Local:** Next.js BFF proxy rewrites **`/api/v1/:path*` → `${API_ORIGIN}/api/v1/:path*`** *(matching `/api/v1` directly so `nk_refresh` cookie `Path=/api/v1/auth` works identically with zero cookie rewriting, `NEW-3`!)*
-  - **Single-Flight Refresh Interceptor:** On `401 Unauthorized` (outside auth endpoints), queues concurrent requests, calls `POST /api/v1/auth/refresh` **once**, retries queued requests on success, or clears auth and redirects to `/login?next=...` on failure.
-  - **Logout & Change Password (`NEW-4`):** Logout calls `POST /api/v1/auth/logout` even if `nk_access` is expired (backend revokes `nk_refresh` and clears both cookies). `change-password` keeps the current device signed in while revoking all other sessions.
+  - Sends **`Authorization: Bearer <accessToken>`** on protected requests (no backend auth cookies; zero `credentials: 'include'` requirement for NestJS API calls).
+  - **Unified Envelope Unwrapping (`ADR-17`):** Expects `{ success, status, message, data, errors?, timestamp }` (and empty body on `204`). Maps `errors: [{ field, message }]` directly to form field errors. Pagination reads `data.items`, `data.page`, `data.limit`, `data.total`, `data.totalPages`.
+  - **Single-Flight Refresh Interceptor:** On `401 Unauthorized` (outside auth endpoints), queues concurrent requests, refreshes **once** (sending `{ refreshToken }` via `/api/auth/refresh` in W1 or directly to `POST /api/v1/auth/refresh` in W2), updates the in-memory `accessToken`, retries queued requests, or clears tokens and redirects to `/login?next=...` on failure.
+  - **Logout & Change Password (`NEW-4`, `ADR-18`):** Logout sends `{ refreshToken }` to `POST /api/v1/auth/logout` (works even when `accessToken` is expired) and immediately clears in-memory/local tokens. `change-password` sends optional `{ refreshToken }` to rotate the current device's session while revoking all other sessions.
   - Sends `Idempotency-Key` header on `POST /api/v1/bookings`. On `409 CHECKOUT_IN_PROGRESS` with `Retry-After: 2`, retries once cleanly after 2 seconds instead of creating a duplicate booking (`NEW-11`).
-  - **CSRF (`NEW-10`):** No custom `X-CSRF-Token` header required in MVP — browsers send `Origin` automatically and backend enforces `SameSite=Lax` + strict `Origin`/`Referer` allowlist validation.
+  - **CORS & CSRF:** Direct browser calls to NestJS rely on explicit `ALLOWED_ORIGINS` CORS + `Authorization: Bearer` (no cookie-based CSRF on NestJS). Under Option W1, Next.js BFF `/api/auth/*` routes enforce `SameSite=Lax` + `Origin`/`Referer` validation.
 - **Shared Helpers:** `src/lib/formatters.ts` (`formatUsdFromCents`, `formatInChicagoTime`), `src/lib/routes.ts`.
 
 ---
@@ -174,7 +177,7 @@ fullstack/frontend/
 │   ├── contexts/auth-context.tsx
 │   ├── hooks/                       # TanStack Query hooks
 │   ├── lib/
-│   │   ├── api-client.ts            # credentials: include + single-flight refresh interceptor
+│   │   ├── api-client.ts            # Bearer header + ADR-17 envelope unwrapper + single-flight refresh
 │   │   ├── api/                     # auth, categories, businesses, services, availability, bookings, reviews
 │   │   ├── formatters.ts
 │   │   ├── routes.ts

@@ -22,6 +22,7 @@
 - [x] **Final go-ahead approval to start development** (explicitly authorized 2026-12-31 — **TEST mode only**) — *Status: Completed*
 
 - [x] **Mandatory Plane workflow rule & dev environment templates** (updated `PROJECT_RULES.md`, `SKILL.md`, `MEMORY.md`, `TASKS.md`, `README.md`; created `fullstack/backend/example.env` and `fullstack/frontend/example.env` with safe placeholders only & `STRIPE_LIVE_MODE=false`) — *Status: Completed*
+- [x] **Architecture v1.3 (`ADR-17` & `ADR-18`) — Unified JSON API Response & JSON Token Auth** (`NK-15`, docs updated + `docs/REVIEW_REPORT_V1_3.md` — Verdict: `APPROVED`, 0 Critical/High; awaiting explicit approval before code refactor) — *Status: Completed*
 
 ### Pre-Production Legal, Accounting & Live-Payment Authorization Gate
 - [ ] **Production Live-Payment Authorization Gate (`STRIPE_LIVE_MODE=true` fail-closed)** — keep `STRIPE_LIVE_MODE=true` throwing explicit startup/payment config error (no live Checkout, no live webhook confirmation, no fallback to test) until all blockers below clear and explicit production sign-off is granted — *Status: Pending (Blocked)*
@@ -55,6 +56,8 @@
 | 12 | `NK-12` | F4 – Public Discovery & Business Profiles | `NK-10`, `NK-4`, `NK-5`, `NK-6` | `Backlog` |
 | 13 | `NK-13` | F5 – Booking & Checkout UI | `NK-10`, `NK-12`, `NK-6`, `NK-7` | `Backlog` |
 | 14 | `NK-14` | F6 – Customer & Owner Dashboards | `NK-10`, `NK-11`, `NK-13`, `NK-5`, `NK-6`, `NK-7`, `NK-8` | `Backlog` |
+| 15 | `NK-15` | ARCH – Unified API Response & JSON Token Auth (`ADR-17`/`ADR-18`) | `NK-3` | **`Done`** |
+| 16 | `NK-16` | B3b – Backend v1.3 Refactor (`ADR-17` & `ADR-18`) | `NK-15` | `Backlog` *(code & live HTTP verified; Chrome DevTools check pending)* |
 
 ---
 
@@ -71,7 +74,7 @@
 - [ ] **Booking UI** (`/book/[businessSlug]`, date picker respecting `maxAdvanceDays`, slot grid, notes, self-booking block, `Idempotency-Key`, no tipping) — *Status: Pending*
 - [ ] **Checkout UI** (Stripe redirect, `/checkout/result` TanStack Query polling, resume payment CTA, late-payment auto-refund notice) — *Status: Pending*
 - [ ] **Customer & owner dashboards** (`/dashboard/**` + `/owner/bookings`, time-gated `Completed`/`No-Show` buttons, cancel modal, review form, change password, logout-all) — *Status: Pending*
-- [ ] **API integration** (typed `api-client.ts` with `credentials: 'include'`, CSRF handling, refresh queue) — *Status: Pending*
+- [ ] **API integration** (typed `api-client.ts` with `Authorization: Bearer`, `ADR-17` envelope unwrapper, in-memory access token, Option W1 BFF encrypted refresh session or W2 in-memory, single-flight refresh queue) — *Status: Pending*
 
 ---
 
@@ -79,7 +82,8 @@
 
 - [x] **NestJS setup (`NK-1` / B1)** (NestJS 12, strict TS, Joi env validation + strict boolean `STRIPE_LIVE_MODE=false` fail-closed gate, Helmet, `ALLOWED_ORIGINS` CORS, `CsrfOriginGuard`, Throttler, `ValidationPipe`, `HttpExceptionFilter`, `enableShutdownHooks`, `1mb` JSON + `rawBody`, `@SkipThrottle()` `/api/v1/health`, Swagger `/api/docs`; `typecheck`/lint/build/26 unit/7 E2E/live smoke verified) — *Status: Completed*
 - [x] **Prisma and database (`NK-2` / B2)** (Prisma `7.10.1` + `@prisma/adapter-pg`, `prisma.config.ts` → `DIRECT_URL`, pooled `DATABASE_URL`, full v1.2 schema + migration `20261231093000_init_nearkart_schema` with `btree_gist`/`pg_trgm`/`booking_number_seq`/cover index/`booking_no_overlap_confirmed`/8 `CHECK`s applied to Neon `development` branch; 10-category idempotent seed, `PrismaExceptionFilter`, live `/health` DB ping; constraints, 27 unit, 7 E2E, live health/shutdown verified) — *Status: Completed*
-- [x] **Authentication (`NK-3` / B3)** (register, login, `15m` access JWT, rotating `RefreshSession` + reuse detection, `@Public()` logout, logout-all, forgot/reset/change password, 6-digit OTP email verify with `AuthToken.attempts` lockout & dev-only `'123456'`, `ADMIN` self-reg blocked, global `JwtAuthGuard` + `RolesGuard`, Resend `AuthMailService`; `typecheck`/lint/build/50 unit/11 E2E verified) — *Status: Completed*
+- [x] **Authentication (`NK-3` / B3 — v1.2 baseline)** (committed in `74ab631`: register, login, `15m` access JWT, rotating `RefreshSession` + reuse detection, `@Public()` logout, logout-all, forgot/reset/change password, 6-digit OTP email verify with `AuthToken.attempts` lockout & dev-only `'123456'`, `ADMIN` self-reg blocked, global `JwtAuthGuard` + `RolesGuard`, Resend `AuthMailService`; `typecheck`/lint/build/50 unit/11 E2E verified) — *Status: Completed (pending v1.3 `ADR-17`/`ADR-18` refactor)*
+- [ ] **Backend v1.3 refactor (`NK-16` / B3b — `ADR-17` & `ADR-18`)** (cookies/`cookie-parser`/`CsrfOriginGuard` removed; `ResponseEnvelopeInterceptor`, unified filters, `{ field, message }[]` validation errors, empty `204`, Bearer-only `JwtAuthGuard`, JSON token pair responses, `bearerAuth` Swagger, Option W2 docs; `typecheck`/lint/build/41 unit/12 E2E/live HTTP against Neon passed; **Chrome DevTools UI verification pending remote debugging**) — *Status: In Progress*
 - [ ] **User module** (`GET/PATCH /users/me` completed in `NK-3`; magic-byte avatar upload `POST /users/me/avatar` deferred to `NK-4` Cloudinary module) — *Status: In Progress*
 - [ ] **Business module** (Greater Austin Haversine `$queryRaw` + `pg_trgm` search, single-business owner CRUD, `submit-for-review`, `pause`/`resume`, gallery max 15 + single `isCover`) — *Status: Pending*
 - [ ] **Service module** (CRUD, `priceCents >= 50`, `15–480m`, reorder, image upload/delete, soft deactivate) — *Status: Pending*

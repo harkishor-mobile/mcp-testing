@@ -9,6 +9,7 @@ import {
 } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
+import { ResponseMessage } from '../../common/decorators/response-message.decorator';
 import type { ValidatedEnv } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -43,6 +44,7 @@ export class HealthController {
   ) {}
 
   @Get()
+  @ResponseMessage('Service is healthy.')
   @ApiOperation({ summary: 'Service liveness & database readiness check (rate-limit exempt)' })
   @ApiOkResponse({ type: HealthResponseDto })
   @ApiServiceUnavailableResponse({ description: 'Database connectivity check failed' })

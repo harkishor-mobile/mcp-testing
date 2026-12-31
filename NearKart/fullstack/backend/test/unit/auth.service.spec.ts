@@ -7,14 +7,9 @@ import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { AuthTokenType, UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import type { ValidatedEnv } from '../../src/config/env.validation';
-import {
-  ACCESS_COOKIE_NAME,
-  EMAIL_OTP_MAX_ATTEMPTS,
-  REFRESH_COOKIE_NAME,
-  REFRESH_COOKIE_PATH,
-} from '../../src/modules/auth/auth.constants';
+import { EMAIL_OTP_MAX_ATTEMPTS } from '../../src/modules/auth/auth.constants';
 import {
   hashEmailOtp,
   hashPasswordResetToken,
@@ -110,9 +105,7 @@ function createFakePrisma(store: MockStore) {
       update: jest.fn(
         async (args: { where: { id: string }; data: Partial<MockUser> }) => {
           const user = store.users.find((u) => u.id === args.where.id);
-          if (!user) {
-            throw new Error('User not found');
-          }
+          if (!user) throw new Error('User not found');
           Object.assign(user, args.data);
           return { ...user };
         },
@@ -138,9 +131,7 @@ function createFakePrisma(store: MockStore) {
       findUnique: jest.fn(
         async (args: { where: { tokenHash: string }; include?: { user?: unknown } }) => {
           const session = store.sessions.find((s) => s.tokenHash === args.where.tokenHash);
-          if (!session) {
-            return null;
-          }
+          if (!session) return null;
           if (args.include?.user) {
             const user = store.users.find((u) => u.id === session.userId);
             return { ...session, user: user ? { ...user } : null };
@@ -151,9 +142,7 @@ function createFakePrisma(store: MockStore) {
       update: jest.fn(
         async (args: { where: { id: string }; data: Partial<MockRefreshSession> }) => {
           const session = store.sessions.find((s) => s.id === args.where.id);
-          if (!session) {
-            throw new Error('Session not found');
-          }
+          if (!session) throw new Error('Session not found');
           Object.assign(session, args.data);
           return { ...session };
         },
@@ -216,9 +205,7 @@ function createFakePrisma(store: MockStore) {
       findUnique: jest.fn(
         async (args: { where: { tokenHash: string }; include?: { user?: unknown } }) => {
           const token = store.tokens.find((t) => t.tokenHash === args.where.tokenHash);
-          if (!token) {
-            return null;
-          }
+          if (!token) return null;
           if (args.include?.user) {
             const user = store.users.find((u) => u.id === token.userId);
             return { ...token, user: user ? { ...user } : null };
@@ -229,9 +216,7 @@ function createFakePrisma(store: MockStore) {
       update: jest.fn(
         async (args: { where: { id: string }; data: Partial<MockAuthToken> }) => {
           const token = store.tokens.find((t) => t.id === args.where.id);
-          if (!token) {
-            throw new Error('Token not found');
-          }
+          if (!token) throw new Error('Token not found');
           Object.assign(token, args.data);
           return { ...token };
         },
@@ -265,46 +250,17 @@ function createFakePrisma(store: MockStore) {
   return client;
 }
 
-function createMockReq(cookies: Record<string, string> = {}): Request {
+function createMockReq(): Request {
   return {
-    cookies,
     headers: { 'user-agent': 'jest-test-agent' },
     ip: '127.0.0.1',
   } as unknown as Request;
-}
-
-interface CapturedCookie {
-  name: string;
-  value?: string;
-  options: Record<string, unknown>;
-}
-
-function createMockRes() {
-  const setCookies: CapturedCookie[] = [];
-  const clearedCookies: CapturedCookie[] = [];
-  const res = {
-    cookie: jest.fn(),
-    clearCookie: jest.fn(),
-  };
-  res.cookie.mockImplementation(
-    (name: string, value: string, options: Record<string, unknown>) => {
-      setCookies.push({ name, value, options });
-      return res;
-    },
-  );
-  res.clearCookie.mockImplementation((name: string, options: Record<string, unknown>) => {
-    clearedCookies.push({ name, options });
-    return res;
-  });
-  return { res: res as unknown as Response, setCookies, clearedCookies };
 }
 
 function createConfigMock(): ConfigService<ValidatedEnv, true> {
   const map: Record<string, unknown> = {
     JWT_ACCESS_EXPIRES_IN: '15m',
     REFRESH_TOKEN_EXPIRES_DAYS: 14,
-    COOKIE_SECURE: false,
-    COOKIE_DOMAIN: undefined,
     NODE_ENV: 'test',
     JWT_SECRET: 'unit-test-secret-minimum-32-chars!!',
   };
@@ -313,7 +269,7 @@ function createConfigMock(): ConfigService<ValidatedEnv, true> {
   } as unknown as ConfigService<ValidatedEnv, true>;
 }
 
-describe('AuthService & UsersService', () => {
+describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
   let store: MockStore;
   let prismaMock: ReturnType<typeof createFakePrisma>;
   let mailMock: jest.Mocked<AuthMailService>;
@@ -337,9 +293,8 @@ describe('AuthService & UsersService', () => {
     usersService = new UsersService(prismaMock as unknown as PrismaService);
   });
 
-  it('registers a user, hashes password with bcrypt, sets cookies, and sends OTP', async () => {
-    const { res, setCookies } = createMockRes();
-    const user = await authService.register(
+  it('registers a user, hashes password with bcrypt, returns JSON token pair + user, and sends OTP', async () => {
+    const result = await authService.register(
       {
         email: 'Alice@Example.com',
         password: 'StrongPassword1!',
@@ -348,30 +303,22 @@ describe('AuthService & UsersService', () => {
         role: 'CUSTOMER',
       },
       createMockReq(),
-      res,
     );
 
-    expect(user.email).toBe('alice@example.com');
-    expect(user.emailVerified).toBe(false);
+    expect(result.tokenType).toBe('Bearer');
+    expect(result.expiresIn).toBe(900);
+    expect(typeof result.accessToken).toBe('string');
+    expect(typeof result.refreshToken).toBe('string');
+    expect(result.user.email).toBe('alice@example.com');
+    expect(result.user.emailVerified).toBe(false);
     expect(store.users[0].passwordHash).not.toBe('StrongPassword1!');
     expect(await bcrypt.compare('StrongPassword1!', store.users[0].passwordHash)).toBe(true);
-
-    const refreshCookie = setCookies.find((c) => c.name === REFRESH_COOKIE_NAME);
-    const accessCookie = setCookies.find((c) => c.name === ACCESS_COOKIE_NAME);
-    expect(accessCookie?.options).toMatchObject({ httpOnly: true, sameSite: 'lax', path: '/' });
-    expect(refreshCookie?.options).toMatchObject({
-      httpOnly: true,
-      sameSite: 'lax',
-      path: REFRESH_COOKIE_PATH,
-    });
     expect(mailMock.sendEmailVerificationOtp).toHaveBeenCalledTimes(1);
-    // Raw refresh token must never be stored in DB.
-    expect(store.sessions[0].tokenHash).not.toBe(refreshCookie?.value);
-    expect(store.sessions[0].tokenHash).toBe(hashRefreshToken(refreshCookie!.value!));
+    expect(store.sessions[0].tokenHash).not.toBe(result.refreshToken);
+    expect(store.sessions[0].tokenHash).toBe(hashRefreshToken(result.refreshToken));
   });
 
   it('rejects duplicate email registration with ConflictException', async () => {
-    const { res } = createMockRes();
     await authService.register(
       {
         email: 'dup@example.com',
@@ -381,7 +328,6 @@ describe('AuthService & UsersService', () => {
         role: 'CUSTOMER',
       },
       createMockReq(),
-      res,
     );
 
     await expect(
@@ -394,12 +340,11 @@ describe('AuthService & UsersService', () => {
           role: 'CUSTOMER',
         },
         createMockReq(),
-        createMockRes().res,
       ),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('logs in valid users and rejects bad credentials or inactive accounts', async () => {
+  it('logs in valid users returning JSON tokens and rejects bad credentials or inactive accounts', async () => {
     await authService.register(
       {
         email: 'bob@example.com',
@@ -409,23 +354,22 @@ describe('AuthService & UsersService', () => {
         role: 'BUSINESS_OWNER',
       },
       createMockReq(),
-      createMockRes().res,
     );
 
-    const loginRes = createMockRes();
     const loggedIn = await authService.login(
       { email: 'bob@example.com', password: 'StrongPassword1!' },
       createMockReq(),
-      loginRes.res,
     );
-    expect(loggedIn.role).toBe(UserRole.BUSINESS_OWNER);
-    expect(loginRes.setCookies).toHaveLength(2);
+    expect(loggedIn.user.role).toBe(UserRole.BUSINESS_OWNER);
+    expect(loggedIn.tokenType).toBe('Bearer');
+    expect(loggedIn.expiresIn).toBe(900);
+    expect(loggedIn.accessToken.length).toBeGreaterThan(20);
+    expect(loggedIn.refreshToken.length).toBeGreaterThan(20);
 
     await expect(
       authService.login(
         { email: 'bob@example.com', password: 'WrongPassword!' },
         createMockReq(),
-        createMockRes().res,
       ),
     ).rejects.toThrow('Invalid email or password.');
 
@@ -433,7 +377,6 @@ describe('AuthService & UsersService', () => {
       authService.login(
         { email: 'missing@example.com', password: 'WrongPassword!' },
         createMockReq(),
-        createMockRes().res,
       ),
     ).rejects.toThrow('Invalid email or password.');
 
@@ -442,7 +385,6 @@ describe('AuthService & UsersService', () => {
       authService.login(
         { email: 'bob@example.com', password: 'StrongPassword1!' },
         createMockReq(),
-        createMockRes().res,
       ),
     ).rejects.toThrow('Account is inactive or disabled.');
   });
@@ -457,10 +399,8 @@ describe('AuthService & UsersService', () => {
         role: 'CUSTOMER',
       },
       createMockReq(),
-      createMockRes().res,
     );
 
-    // 4 wrong attempts stay open, 5th locks the token (sets usedAt).
     for (let i = 1; i <= EMAIL_OTP_MAX_ATTEMPTS - 1; i += 1) {
       await expect(
         authService.verifyEmail({ email: 'otp@example.com', otp: '000000' }),
@@ -474,21 +414,19 @@ describe('AuthService & UsersService', () => {
     ).rejects.toThrow('Too many invalid attempts');
     expect(store.tokens[0].usedAt).not.toBeNull();
 
-    // Resend fresh OTP and verify successfully.
     await authService.resendVerification(store.users[0].id);
     const verified = await authService.verifyEmail({
       email: 'otp@example.com',
       otp: '123456',
     });
-    expect(verified.message).toBe('Email verified successfully.');
+    expect(verified).toEqual({ emailVerified: true, alreadyVerified: false });
     expect(store.users[0].emailVerified).toBe(true);
 
-    // Subsequent verify reports already verified idempotently.
     const again = await authService.verifyEmail({
       email: 'otp@example.com',
       otp: '123456',
     });
-    expect(again.message).toBe('Email is already verified.');
+    expect(again).toEqual({ emailVerified: true, alreadyVerified: true });
   });
 
   it('rejects expired OTP tokens', async () => {
@@ -501,7 +439,6 @@ describe('AuthService & UsersService', () => {
         role: 'CUSTOMER',
       },
       createMockReq(),
-      createMockRes().res,
     );
     store.tokens[0].expiresAt = new Date(Date.now() - 1000);
 
@@ -510,9 +447,8 @@ describe('AuthService & UsersService', () => {
     ).rejects.toThrow('expired');
   });
 
-  it('rotates refresh tokens and revokes entire family on reuse detection', async () => {
-    const regRes = createMockRes();
-    await authService.register(
+  it('rotates refresh tokens via JSON and revokes entire family on reuse detection', async () => {
+    const reg = await authService.register(
       {
         email: 'rot@example.com',
         password: 'StrongPassword1!',
@@ -521,30 +457,26 @@ describe('AuthService & UsersService', () => {
         role: 'CUSTOMER',
       },
       createMockReq(),
-      regRes.res,
     );
-    const originalRefresh = regRes.setCookies.find((c) => c.name === REFRESH_COOKIE_NAME)!.value!;
 
-    // First refresh rotates cleanly.
-    const ref1 = createMockRes();
-    await authService.refresh(createMockReq({ [REFRESH_COOKIE_NAME]: originalRefresh }), ref1.res);
-    const rotatedRefresh = ref1.setCookies.find((c) => c.name === REFRESH_COOKIE_NAME)!.value!;
-    expect(rotatedRefresh).not.toBe(originalRefresh);
+    const rotated = await authService.refresh(
+      { refreshToken: reg.refreshToken },
+      createMockReq(),
+    );
+    expect(rotated.tokenType).toBe('Bearer');
+    expect(rotated.expiresIn).toBe(900);
+    expect(rotated.refreshToken).not.toBe(reg.refreshToken);
     expect(store.sessions[0].replacedBySessionId).toBe(store.sessions[1].id);
 
-    // Presenting old refresh token triggers reuse detection and revokes entire family.
-    const reuseRes = createMockRes();
     await expect(
-      authService.refresh(createMockReq({ [REFRESH_COOKIE_NAME]: originalRefresh }), reuseRes.res),
+      authService.refresh({ refreshToken: reg.refreshToken }, createMockReq()),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(store.sessions[0].revokedReason).toBe('TOKEN_REUSE_DETECTED');
     expect(store.sessions[1].revokedReason).toBe('TOKEN_REUSE_DETECTED');
-    expect(reuseRes.clearedCookies.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('allows logout with only nk_refresh and logout-all revokes every family', async () => {
-    const reg = createMockRes();
-    await authService.register(
+  it('revokes target session family on logout and all families on logout-all', async () => {
+    const dev1 = await authService.register(
       {
         email: 'out@example.com',
         password: 'StrongPassword1!',
@@ -553,30 +485,23 @@ describe('AuthService & UsersService', () => {
         role: 'CUSTOMER',
       },
       createMockReq(),
-      reg.res,
     );
-    const refresh1 = reg.setCookies.find((c) => c.name === REFRESH_COOKIE_NAME)!.value!;
-
-    // Second device login
     await authService.login(
       { email: 'out@example.com', password: 'StrongPassword1!' },
       createMockReq(),
-      createMockRes().res,
     );
 
-    const outRes = createMockRes();
-    await authService.logout(createMockReq({ [REFRESH_COOKIE_NAME]: refresh1 }), outRes.res);
+    await authService.logout({ refreshToken: dev1.refreshToken });
     expect(store.sessions[0].revokedReason).toBe('USER_LOGOUT');
     expect(store.sessions[1].revokedAt).toBeNull();
-    expect(outRes.clearedCookies.length).toBe(2);
 
-    await authService.logoutAll(store.users[0].id, createMockRes().res);
+    await authService.logoutAll(store.users[0].id);
     expect(store.sessions[1].revokedReason).toBe('LOGOUT_ALL');
   });
 
   it('handles forgot-password without enumeration and reset-password revokes all sessions', async () => {
     const missing = await authService.forgotPassword({ email: 'nobody@example.com' });
-    expect(missing.message).toMatch(/If an active account matches/);
+    expect(missing).toEqual({});
     expect(mailMock.sendPasswordResetLink).not.toHaveBeenCalled();
 
     await authService.register(
@@ -588,11 +513,9 @@ describe('AuthService & UsersService', () => {
         role: 'CUSTOMER',
       },
       createMockReq(),
-      createMockRes().res,
     );
 
-    const ok = await authService.forgotPassword({ email: 'reset@example.com' });
-    expect(ok.message).toBe(missing.message);
+    await authService.forgotPassword({ email: 'reset@example.com' });
     expect(mailMock.sendPasswordResetLink).toHaveBeenCalledTimes(1);
 
     const rawResetToken = mailMock.sendPasswordResetLink.mock.calls[0][0].rawToken;
@@ -600,34 +523,24 @@ describe('AuthService & UsersService', () => {
       hashPasswordResetToken(rawResetToken),
     );
 
-    await authService.resetPassword(
-      { token: rawResetToken, newPassword: 'NewPassword2!' },
-      createMockRes().res,
-    );
+    await authService.resetPassword({ token: rawResetToken, newPassword: 'NewPassword2!' });
     expect(store.sessions[0].revokedReason).toBe('PASSWORD_RESET');
     expect(store.users[0].passwordChangedAt).not.toBeNull();
 
-    // Token is single-use.
     await expect(
-      authService.resetPassword(
-        { token: rawResetToken, newPassword: 'AnotherPassword3!' },
-        createMockRes().res,
-      ),
+      authService.resetPassword({ token: rawResetToken, newPassword: 'AnotherPassword3!' }),
     ).rejects.toBeInstanceOf(BadRequestException);
 
-    // New password works.
     await expect(
       authService.login(
         { email: 'reset@example.com', password: 'NewPassword2!' },
         createMockReq(),
-        createMockRes().res,
       ),
-    ).resolves.toMatchObject({ email: 'reset@example.com' });
+    ).resolves.toMatchObject({ user: { email: 'reset@example.com' } });
   });
 
-  it('change-password keeps current family rotated and revokes other families', async () => {
-    const dev1 = createMockRes();
-    await authService.register(
+  it('change-password rotates matching refreshToken family and revokes others; revokes all when omitted', async () => {
+    const dev1 = await authService.register(
       {
         email: 'chg@example.com',
         password: 'Password1!',
@@ -636,44 +549,40 @@ describe('AuthService & UsersService', () => {
         role: 'CUSTOMER',
       },
       createMockReq(),
-      dev1.res,
     );
-    const dev1Refresh = dev1.setCookies.find((c) => c.name === REFRESH_COOKIE_NAME)!.value!;
-
-    // Device 2
     await authService.login(
       { email: 'chg@example.com', password: 'Password1!' },
       createMockReq(),
-      createMockRes().res,
     );
 
-    const changeRes = createMockRes();
-    await authService.changePassword(
+    const kept = await authService.changePassword(
       store.users[0].id,
-      { currentPassword: 'Password1!', newPassword: 'Password2!' },
-      createMockReq({ [REFRESH_COOKIE_NAME]: dev1Refresh }),
-      changeRes.res,
+      {
+        currentPassword: 'Password1!',
+        newPassword: 'Password2!',
+        refreshToken: dev1.refreshToken,
+      },
+      createMockReq(),
     );
-
+    expect(kept.keptCurrent).toBe(true);
+    expect(kept.data.tokenType).toBe('Bearer');
+    expect(kept.data.refreshToken).toBeDefined();
     expect(store.sessions[0].replacedBySessionId).toBe(store.sessions[2].id);
     expect(store.sessions[1].revokedReason).toBe('PASSWORD_CHANGED_OTHER_SESSIONS');
     expect(store.sessions[2].revokedAt).toBeNull();
-    expect(changeRes.setCookies).toHaveLength(2);
 
-    // Without refresh cookie, revokes all sessions.
-    const noCookieRes = createMockRes();
-    await authService.changePassword(
+    const revokedAll = await authService.changePassword(
       store.users[0].id,
       { currentPassword: 'Password2!', newPassword: 'Password3!' },
       createMockReq(),
-      noCookieRes.res,
     );
+    expect(revokedAll.keptCurrent).toBe(false);
+    expect(revokedAll.data).toEqual({ sessionsRevoked: true });
     expect(store.sessions[2].revokedReason).toBe('PASSWORD_CHANGED');
-    expect(noCookieRes.clearedCookies).toHaveLength(2);
   });
 
   it('updates whitelisted user profile fields only', async () => {
-    const user = await authService.register(
+    const reg = await authService.register(
       {
         email: 'prof@example.com',
         password: 'Password1!',
@@ -682,13 +591,10 @@ describe('AuthService & UsersService', () => {
         role: 'CUSTOMER',
       },
       createMockReq(),
-      createMockRes().res,
     );
+    expect(store.tokens[0].tokenHash).toBe(hashEmailOtp(reg.user.id, '123456'));
 
-    // Verify stored OTP hash matches helper.
-    expect(store.tokens[0].tokenHash).toBe(hashEmailOtp(user.id, '123456'));
-
-    const updated = await usersService.updateMyProfile(user.id, {
+    const updated = await usersService.updateMyProfile(reg.user.id, {
       firstName: 'Irene',
       phone: '+15125550101',
     });

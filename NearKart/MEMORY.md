@@ -37,17 +37,16 @@
 - Never expose `STRIPE_SECRET_KEY` or `STRIPE_WEBHOOK_SECRET` to frontend code.
 - Keep live-payment webhook rejection active while unauthorized (do not confirm bookings from live events while blocked).
 
-## Additional v1.2 Architecture Notes
+## Additional v1.2 / v1.3 Architecture Notes
+- **Unified JSON API Envelope (`ADR-17`, v1.3 — Implemented in `NK-16`):** All endpoints return `{ success, status, message, data, errors?, timestamp }`, pagination inside `data` (`items`, `page`, `limit`, `total`, `totalPages`), JSON `status` matches HTTP status, and `HTTP 204` has empty body.
+- **JSON Token Auth (`ADR-18`, v1.3 — Supersedes `ADR-07`, Implemented in `NK-16`):** Both Web and future Mobile receive `accessToken` (`15m` JWT) and opaque `refreshToken` in JSON and authenticate exclusively via `Authorization: Bearer <accessToken>` (zero backend cookies, zero `cookie-parser`, zero `CsrfOriginGuard`, zero fallback). **Web Option W2 explicitly selected:** both tokens held in JS memory only (no `localStorage`/`sessionStorage`/`IndexedDB`/cookies; hard reload requires login again). Mobile uses iOS Keychain / Android Keystore (never `AsyncStorage`).
 - **Image Upload Limit (`NEW-9`):** Standardized at **`4 MB` (`4,194,304` bytes)** across frontend, BFF proxy (`4.5 MB` Vercel limit), backend Multer, and Cloudinary.
-- **CSRF Contract (`NEW-10`):** Mandatory `SameSite=Lax` + strict `Origin`/`Referer` allowlist (`CsrfOriginGuard`); `X-CSRF-Token` NOT required in MVP.
-- **BFF Proxy Path (`NEW-3`):** Preview/local Next.js proxy mirrors `/api/v1/:path*` directly so `nk_refresh` `Path=/api/v1/auth` works identically without cookie-path rewriting.
-- Development **cannot** begin until a **fresh architecture review** confirms all critical issues are resolved.
 
 ## Frozen Technology Stack & Approved Tooling (`ADR-16`)
 - **Frontend:** Next.js (App Router) + TypeScript (`strict: true`) + Tailwind CSS + Radix-based UI primitives + TanStack Query → **Vercel** (`fullstack/frontend/`)
 - **Backend:** NestJS + TypeScript (`strict: true`) → **Render** (paid always-on in production; free tier dev-only, `ADR-14`) (`fullstack/backend/`)
 - **Database:** Neon PostgreSQL (`btree_gist`, `pg_trgm`, `booking_number_seq`) + Prisma ORM
-- **Auth:** `15m` access JWT + rotating DB-backed refresh tokens (`RefreshSession`) + `bcrypt` (cost 12) + `AuthToken`
+- **Auth:** `15m` access JWT + rotating opaque DB-backed refresh tokens (`RefreshSession`) + `bcrypt` (cost 12) + `AuthToken` (JSON + `Authorization: Bearer` per `ADR-18`; code refactor pending)
 - **Email:** Resend | **Location:** Geoapify (server proxy) | **Images:** Cloudinary (server upload + magic bytes)
 - **Payments:** Stripe Checkout + Webhooks (single platform account MVP, Connect deferred)
 - **API Docs:** Swagger (`@nestjs/swagger`) | **Repo:** GitHub
@@ -59,8 +58,8 @@
 - **ADR-03 (Option A):** 1 business per owner (`Business.ownerId @unique`).
 - **ADR-04 (Option B):** Manual business approval before activation (`DRAFT → PENDING_REVIEW → ACTIVE`).
 - **ADR-05 (Option A):** Complete auth lifecycle (forgot/reset/change password + email verification, non-blocking reminder banner).
-- **ADR-06 (Option B):** Short-lived access JWT (`15m`) + rotating SHA-256-hashed `RefreshSession` with family reuse detection.
-- **ADR-07 (Option A + B):** Custom same-parent domain `HttpOnly; Secure; SameSite=Lax` cookies + CSRF checks in prod; BFF proxy for preview/local as needed.
+- **ADR-06 (Option B — Updated v1.3):** Short-lived `15m` access JWT + rotating opaque SHA-256-hashed `RefreshSession` with family reuse detection (JSON transport per `ADR-18`).
+- **ADR-07 (Superseded by `ADR-18` in v1.3):** Backend HTTP-only cookies replaced by unified JSON tokens + `Authorization: Bearer`.
 - **ADR-08 (Option B):** Owner-configurable cancellation presets (`12 | 24 | 48h`, default `24h`, snapshotted on `Booking`); no customer cancel at/after `startAt`.
 - **ADR-09 (Option B):** `COMPLETED >= endAt`; `NO_SHOW >= startAt + 15m`; auto-complete `+48h` post-`endAt`.
 - **ADR-10 (Option A):** Automatic full refund for late payment after booking expiry/cancellation (`LATE_PAYMENT_CONFLICT`).
@@ -70,6 +69,8 @@
 - **ADR-14:** Production = paid always-on Render + 5m orphan-hold sweeper + pre-deploy migrations + graceful shutdown; Dev = free tier OK.
 - **ADR-15:** All 6 hardening items approved (64-bit advisory lock, `btree_gist` `EXCLUDE` on `CONFIRMED` [note: Postgres `timestamptz + interval` is `STABLE`, so buffer via advisory lock or optional trigger], two-step webhook persistence, single `checkout.session.completed` confirmation + amount check, atomic cancel + `Refund` table with `metadata.refundId` correlation, configurable webhook PII redaction pending `NEW-6`).
 - **ADR-16:** Tailwind CSS + Radix-based UI primitives + TanStack Query.
+- **ADR-17 (v1.3 — Pending Code Refactor):** Unified JSON API response envelope (`success`, `status`, `message`, `data`, optional `errors[]`, `timestamp`), `data.items` pagination, empty `204`.
+- **ADR-18 (v1.3 — Supersedes `ADR-07`, Pending Code Refactor):** Unified JSON token delivery (`accessToken` 15m JWT + opaque `refreshToken`) + strict `Authorization: Bearer` API for both Web & Mobile; no backend cookie fallback; W1 encrypted BFF cookie recommended for Web reload persistence; Keychain/Keystore for Mobile.
 
 ## Pre-Production Legal & Accounting Blockers (MUST NOT Ignore)
 - [ ] **Texas / Austin Sales Tax Validation (`ADR-02`):** Professional confirmation of taxability across beauty/wellness services, local Greater Austin rates, and marketplace facilitator obligations.
@@ -78,7 +79,7 @@
 - **Hard Gate:** Do **not** enable Stripe live keys (`sk_live_*`) until required validation is completed.
 
 - **Remaining Open / Technical Follow-Ups**
-- Implementation-time notes from `REVIEW_REPORT_V1_2.md` §8: cross-tab refresh rotation coordination (`BroadcastChannel` / brief grace), reading `charge.refunds.data[]` on Stripe `charge.refunded`, passing `metadata` on `ADR-10` late-payment refund calls, applying `owner.isActive = true` on `GET /businesses/:slug`, and using `ALLOWED_ORIGINS` consistently in CORS + `CsrfOriginGuard`.
+- **Implementation notes:** cross-tab refresh rotation coordination (`BroadcastChannel` / brief grace), reading `charge.refunds.data[]` on Stripe `charge.refunded`, passing `metadata` on `ADR-10` late-payment refund calls, applying `owner.isActive = true` on `GET /businesses/:slug`, and refactoring `NK-1`/`NK-3` (`74ab631`) from v1.2 cookie/error shapes to v1.3 `ADR-17` + `ADR-18` after architecture approval.
 - Confirm `WEBHOOK_PAYLOAD_RETENTION_DAYS` (`90` default) vs. `maxAdvanceDays=90` + 120-day chargeback windows (`NEW-6`).
 - Confirm production custom domains (`www.*` / `api.*`) and verified Resend sender domain (`RESEND_FROM_EMAIL`).
 - Finalize concrete post-launch KPI targets (`BG-1`–`BG-5` in `REQUIREMENTS.md`).
@@ -115,3 +116,7 @@
   - Deferred to `NK-4`: `POST /users/me/avatar` (depends on Cloudinary `UploadsModule`).
   - Verified: `prisma validate`/`generate`/`migrate status`, `typecheck`/`lint`/`build` (`dist/main.js`), 50/50 unit tests, 11/11 E2E tests.
   - Plane task `NK-3` moved `In Progress → Done` with verified completion comment.
+- **Implemented `NK-16` (B3b – Backend v1.3 Refactor: `ADR-17` Envelope & `ADR-18` Bearer JSON Auth — uncommitted, Chrome DevTools check blocked by `DevToolsActivePort ENOENT`):**
+  - Removed `cookie-parser`, `@types/cookie-parser`, `CsrfOriginGuard`, `@SkipCsrf`, `csrf-origin.guard.spec.ts`, `nk_access`/`nk_refresh`, `Set-Cookie`, `COOKIE_DOMAIN`, and `COOKIE_SECURE` (zero cookie/CSRF code references verified).
+  - Added `ResponseEnvelopeInterceptor`, `@ResponseMessage`, `ApiResponseDto` Swagger helpers, field-level `ValidationPipe` `exceptionFactory` (`errors: [{ field, message }]`), updated `HttpExceptionFilter` / `PrismaExceptionFilter`, CORS `credentials: false`, `bearerAuth`-only Swagger.
+  - Verified: `typecheck`/lint/build, 41/41 unit, 12/12 E2E, live HTTP smoke test against Neon `development` (Swagger `["bearerAuth"]`, register `201`, login `200`, zero `Set-Cookie`, cookie-only `401`, Bearer `200`, refresh `200` rotated, logout `200`, test rows cleaned up). Pending Chrome DevTools UI check once remote debugging is enabled.

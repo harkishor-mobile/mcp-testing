@@ -9,14 +9,16 @@ import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
 
 interface PrismaErrorEnvelope {
-  statusCode: number;
-  error: string;
+  success: false;
+  status: number;
   message: string;
-  requestId: string;
   timestamp: string;
-  path: string;
 }
 
+/**
+ * Maps Prisma database errors into the unified ADR-17 error shape without leaking
+ * SQL or schema internals.
+ */
 @Catch(Prisma.PrismaClientKnownRequestError, Prisma.PrismaClientValidationError)
 export class PrismaExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(PrismaExceptionFilter.name);
@@ -36,24 +38,20 @@ export class PrismaExceptionFilter implements ExceptionFilter {
         : 'unknown');
 
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
-    let error = 'Internal Server Error';
     let message = 'A database error occurred.';
 
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       switch (exception.code) {
         case 'P2002':
           statusCode = HttpStatus.CONFLICT;
-          error = 'Conflict';
           message = 'A record with the provided unique value already exists.';
           break;
         case 'P2025':
           statusCode = HttpStatus.NOT_FOUND;
-          error = 'Not Found';
           message = 'The requested record was not found.';
           break;
         case 'P2003':
           statusCode = HttpStatus.CONFLICT;
-          error = 'Conflict';
           message = 'Operation violates a relational integrity constraint.';
           break;
         default:
@@ -70,7 +68,6 @@ export class PrismaExceptionFilter implements ExceptionFilter {
       }
     } else {
       statusCode = HttpStatus.BAD_REQUEST;
-      error = 'Bad Request';
       message = 'Invalid database query parameters.';
       this.logger.warn(
         JSON.stringify({
@@ -83,12 +80,10 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     }
 
     const payload: PrismaErrorEnvelope = {
-      statusCode,
-      error,
+      success: false,
+      status: statusCode,
       message,
-      requestId,
       timestamp: new Date().toISOString(),
-      path: request.originalUrl,
     };
 
     response.status(statusCode).json(payload);

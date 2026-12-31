@@ -6,38 +6,49 @@ import {
   HttpStatus,
   Post,
   Req,
-  Res,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiConflictResponse,
-  ApiCookieAuth,
   ApiCreatedResponse,
+  ApiExtraModels,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import {
   CurrentUser,
   type AuthenticatedUser,
 } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { ResponseMessage } from '../../common/decorators/response-message.decorator';
 import {
-  AuthMessageResponseDto,
+  ApiErrorResponseDto,
+  ApiValidationErrorResponseDto,
+} from '../../common/dto/api-response.dto';
+import {
+  AuthSessionResponseDto,
   AuthUserResponseDto,
   ChangePasswordDto,
+  ChangePasswordResponseDto,
   ForgotPasswordDto,
   LoginDto,
+  LogoutDto,
+  RefreshTokenDto,
   RegisterDto,
   ResetPasswordDto,
+  TokenPairResponseDto,
   VerifyEmailDto,
 } from './auth.dto';
 import { AuthService } from './auth.service';
 
 @ApiTags('Auth')
+@ApiExtraModels(AuthSessionResponseDto, TokenPairResponseDto, AuthUserResponseDto)
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -45,90 +56,135 @@ export class AuthController {
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('register')
-  @ApiOperation({ summary: 'Register a CUSTOMER or BUSINESS_OWNER account' })
-  @ApiCreatedResponse({ type: AuthUserResponseDto })
-  @ApiConflictResponse({ description: 'Email already exists' })
+  @ResponseMessage('Registration successful.')
+  @ApiOperation({
+    summary: 'Register a CUSTOMER or BUSINESS_OWNER account (returns JSON token pair)',
+  })
+  @ApiCreatedResponse({
+    schema: {
+      properties: {
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Registration successful.' },
+        status: { type: 'number', example: 201 },
+        data: { $ref: getSchemaPath(AuthSessionResponseDto) },
+        timestamp: { type: 'string', example: '2026-12-31T10:00:00.000Z' },
+      },
+    },
+  })
+  @ApiBadRequestResponse({ type: ApiValidationErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto, description: 'Email already exists' })
   async register(
     @Body() dto: RegisterDto,
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthUserResponseDto> {
-    return this.authService.register(dto, req, res);
+  ): Promise<AuthSessionResponseDto> {
+    return this.authService.register(dto, req);
   }
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('login')
-  @ApiOperation({ summary: 'Sign in and issue HttpOnly access + refresh cookies' })
-  @ApiOkResponse({ type: AuthUserResponseDto })
-  @ApiUnauthorizedResponse({ description: 'Invalid credentials or inactive account' })
+  @ResponseMessage('Login successful.')
+  @ApiOperation({
+    summary: 'Sign in and return access JWT + opaque refresh token in JSON (no cookies)',
+  })
+  @ApiOkResponse({
+    schema: {
+      properties: {
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Login successful.' },
+        status: { type: 'number', example: 200 },
+        data: { $ref: getSchemaPath(AuthSessionResponseDto) },
+        timestamp: { type: 'string', example: '2026-12-31T10:00:00.000Z' },
+      },
+    },
+  })
+  @ApiBadRequestResponse({ type: ApiValidationErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto, description: 'Invalid credentials or inactive account' })
   async login(
     @Body() dto: LoginDto,
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthUserResponseDto> {
-    return this.authService.login(dto, req, res);
+  ): Promise<AuthSessionResponseDto> {
+    return this.authService.login(dto, req);
   }
 
   @Public()
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('refresh')
-  @ApiOperation({ summary: 'Rotate refresh cookie and issue new access JWT' })
-  @ApiOkResponse({ type: AuthMessageResponseDto })
-  @ApiUnauthorizedResponse({ description: 'Invalid, expired, or reused refresh token' })
+  @ResponseMessage('Token refreshed successfully.')
+  @ApiOperation({
+    summary: 'Rotate opaque refresh token from JSON body and issue a new token pair',
+  })
+  @ApiOkResponse({
+    schema: {
+      properties: {
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Token refreshed successfully.' },
+        status: { type: 'number', example: 200 },
+        data: { $ref: getSchemaPath(TokenPairResponseDto) },
+        timestamp: { type: 'string', example: '2026-12-31T10:00:00.000Z' },
+      },
+    },
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto, description: 'Invalid, expired, or reused refresh token' })
   async refresh(
+    @Body() dto: RefreshTokenDto,
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthMessageResponseDto> {
-    return this.authService.refresh(req, res);
+  ): Promise<TokenPairResponseDto> {
+    return this.authService.refresh(dto, req);
   }
 
   @Public()
   @HttpCode(HttpStatus.OK)
   @Post('logout')
-  @ApiOperation({ summary: 'Sign out current session (works even when access JWT is expired)' })
-  @ApiOkResponse({ type: AuthMessageResponseDto })
-  async logout(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthMessageResponseDto> {
-    return this.authService.logout(req, res);
+  @ResponseMessage('Signed out successfully.')
+  @ApiOperation({
+    summary: 'Revoke session family using JSON refreshToken (works even when access JWT expired)',
+  })
+  @ApiOkResponse({ description: 'Session revoked idempotently.' })
+  async logout(@Body() dto: LogoutDto): Promise<Record<string, never>> {
+    return this.authService.logout(dto);
   }
 
   @HttpCode(HttpStatus.OK)
   @Post('logout-all')
-  @ApiCookieAuth('nk_access')
+  @ApiBearerAuth('bearerAuth')
+  @ResponseMessage('Signed out of all sessions.')
   @ApiOperation({ summary: 'Revoke all active refresh sessions for the current user' })
-  @ApiOkResponse({ type: AuthMessageResponseDto })
+  @ApiOkResponse({ description: 'All active refresh sessions revoked.' })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   async logoutAll(
     @CurrentUser() user: AuthenticatedUser,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthMessageResponseDto> {
-    return this.authService.logoutAll(user.id, res);
+  ): Promise<{ sessionsRevoked: boolean }> {
+    return this.authService.logoutAll(user.id);
   }
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('verify-email')
+  @ResponseMessage('Email verified successfully.')
   @ApiOperation({ summary: 'Verify email address using 6-digit single-use OTP' })
-  @ApiOkResponse({ type: AuthMessageResponseDto })
-  @ApiBadRequestResponse({ description: 'Invalid, expired, or locked OTP' })
-  async verifyEmail(@Body() dto: VerifyEmailDto): Promise<AuthMessageResponseDto> {
+  @ApiOkResponse({ description: 'Email verified.' })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto, description: 'Invalid, expired, or locked OTP' })
+  async verifyEmail(
+    @Body() dto: VerifyEmailDto,
+  ): Promise<{ emailVerified: boolean; alreadyVerified: boolean }> {
     return this.authService.verifyEmail(dto);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('resend-verification')
-  @ApiCookieAuth('nk_access')
+  @ApiBearerAuth('bearerAuth')
+  @ResponseMessage('Verification code sent.')
   @ApiOperation({ summary: 'Resend 6-digit email verification OTP' })
-  @ApiOkResponse({ type: AuthMessageResponseDto })
+  @ApiOkResponse({ description: 'Verification code sent if not already verified.' })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   async resendVerification(
     @CurrentUser() user: AuthenticatedUser,
-  ): Promise<AuthMessageResponseDto> {
+  ): Promise<{ sent: boolean }> {
     return this.authService.resendVerification(user.id);
   }
 
@@ -136,9 +192,10 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('forgot-password')
+  @ResponseMessage('If an active account matches that email, a password reset link has been sent.')
   @ApiOperation({ summary: 'Request password reset link (non-enumerating)' })
-  @ApiOkResponse({ type: AuthMessageResponseDto })
-  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<AuthMessageResponseDto> {
+  @ApiOkResponse({ description: 'Generic non-enumerating acknowledgment.' })
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<Record<string, never>> {
     return this.authService.forgotPassword(dto);
   }
 
@@ -146,35 +203,50 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('reset-password')
+  @ResponseMessage('Password reset successfully. Please sign in.')
   @ApiOperation({ summary: 'Reset password using single-use token and revoke all sessions' })
-  @ApiOkResponse({ type: AuthMessageResponseDto })
-  @ApiBadRequestResponse({ description: 'Invalid or expired reset token' })
-  async resetPassword(
-    @Body() dto: ResetPasswordDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthMessageResponseDto> {
-    return this.authService.resetPassword(dto, res);
+  @ApiOkResponse({ description: 'Password reset and all sessions revoked.' })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto, description: 'Invalid or expired reset token' })
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<{ sessionsRevoked: boolean }> {
+    return this.authService.resetPassword(dto);
   }
 
   @HttpCode(HttpStatus.OK)
   @Post('change-password')
-  @ApiCookieAuth('nk_access')
-  @ApiOperation({ summary: 'Change password; keeps current device rotated and revokes others' })
-  @ApiOkResponse({ type: AuthMessageResponseDto })
-  @ApiBadRequestResponse({ description: 'Current password incorrect' })
+  @ApiBearerAuth('bearerAuth')
+  @ResponseMessage('Password updated successfully.')
+  @ApiOperation({
+    summary:
+      'Change password; if matching refreshToken provided, rotates current session and revokes all other sessions',
+  })
+  @ApiOkResponse({ type: ChangePasswordResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto, description: 'Current password incorrect' })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   async changePassword(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ChangePasswordDto,
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthMessageResponseDto> {
-    return this.authService.changePassword(user.id, dto, req, res);
+  ): Promise<ChangePasswordResponseDto> {
+    const result = await this.authService.changePassword(user.id, dto, req);
+    return result.data;
   }
 
   @Get('me')
-  @ApiCookieAuth('nk_access')
+  @ApiBearerAuth('bearerAuth')
+  @ResponseMessage('User profile retrieved successfully.')
   @ApiOperation({ summary: 'Get currently authenticated user profile' })
-  @ApiOkResponse({ type: AuthUserResponseDto })
+  @ApiOkResponse({
+    schema: {
+      properties: {
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'User profile retrieved successfully.' },
+        status: { type: 'number', example: 200 },
+        data: { $ref: getSchemaPath(AuthUserResponseDto) },
+        timestamp: { type: 'string', example: '2026-12-31T10:00:00.000Z' },
+      },
+    },
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   async getMe(@CurrentUser() user: AuthenticatedUser): Promise<AuthUserResponseDto> {
     return this.authService.getMe(user.id);
   }

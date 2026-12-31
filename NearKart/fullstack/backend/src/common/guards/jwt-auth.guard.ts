@@ -8,11 +8,10 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { UserRole } from '@prisma/client';
-import type { AuthenticatedRequest } from '../decorators/current-user.decorator';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import type { ValidatedEnv } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ACCESS_COOKIE_NAME } from '../../modules/auth/auth.constants';
+import type { AuthenticatedRequest } from '../decorators/current-user.decorator';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 interface AccessJwtPayload {
   sub: string;
@@ -23,8 +22,9 @@ interface AccessJwtPayload {
 }
 
 /**
- * Global fail-closed JWT guard.
- * Precedence: HttpOnly nk_access cookie first, Authorization: Bearer fallback.
+ * Global fail-closed JWT guard (ADR-18).
+ * Accepts access tokens strictly from `Authorization: Bearer <accessToken>`.
+ * Never reads authentication cookies and never falls back to cookies.
  * Verifies user still exists, is active, and token was issued after passwordChangedAt.
  */
 @Injectable()
@@ -46,7 +46,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const token = this.extractToken(request);
+    const token = this.extractBearerToken(request);
     if (!token) {
       throw new UnauthorizedException('Authentication required.');
     }
@@ -100,19 +100,16 @@ export class JwtAuthGuard implements CanActivate {
     return true;
   }
 
-  private extractToken(request: AuthenticatedRequest): string | null {
-    const cookies = (request.cookies ?? {}) as Record<string, unknown>;
-    const cookieToken = cookies[ACCESS_COOKIE_NAME];
-    if (typeof cookieToken === 'string' && cookieToken.trim().length > 0) {
-      return cookieToken.trim();
-    }
-
+  private extractBearerToken(request: AuthenticatedRequest): string | null {
     const authHeader = request.headers.authorization;
-    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      const bearer = authHeader.slice('Bearer '.length).trim();
-      return bearer.length > 0 ? bearer : null;
+    if (typeof authHeader !== 'string') {
+      return null;
     }
-
-    return null;
+    const match = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (!match) {
+      return null;
+    }
+    const token = match[1].trim();
+    return token.length > 0 ? token : null;
   }
 }

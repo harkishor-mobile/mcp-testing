@@ -1,6 +1,6 @@
 ---
 name: nearkart
-description: Project-specific architecture, approved ADRs (ADR-01–ADR-16), domain rules, frozen stack, conventions, and workflows for NearKart (Greater Austin, TX beauty & wellness marketplace).
+description: Project-specific architecture, approved ADRs (ADR-01–ADR-18; ADR-07 superseded), domain rules, frozen stack, conventions, and workflows for NearKart (Greater Austin, TX beauty & wellness marketplace).
 ---
 
 # NearKart Agent Skill
@@ -22,7 +22,8 @@ Use this skill whenever reviewing, updating docs, or implementing features insid
 - **Frontend:** Next.js (App Router) + TypeScript (`strict: true`) + **Tailwind CSS + Radix-based UI primitives + TanStack Query** → **Vercel** (`fullstack/frontend/`)
 - **Backend:** NestJS + TypeScript (`strict: true`) → **Render (paid always-on in production; free tier dev-only, `ADR-14`)** (`fullstack/backend/`)
 - **Database:** **Neon PostgreSQL** (`btree_gist`, `pg_trgm`, `booking_number_seq`) + **Prisma ORM**
-- **Auth:** JWT (`15m` access) + rotating DB-backed refresh tokens (`RefreshSession`) + `bcrypt` (cost 12) + `AuthToken` (SHA-256)
+- **Auth:** `15m` access JWT + rotating opaque DB-backed refresh tokens (`RefreshSession`, SHA-256) + `bcrypt` (cost 12) + `AuthToken` (SHA-256) — **unified JSON + `Authorization: Bearer` transport (`ADR-18`, no backend cookies)**
+- **API Envelope:** Unified JSON `{ success, status, message, data, errors?, timestamp }` with empty `204` (`ADR-17`)
 - **Email:** **Resend** | **Location:** **Geoapify** (server proxy, Greater Austin bounding box env config) | **Media:** **Cloudinary** (server upload, magic-byte check, **≤ `4 MB`** across all layers, `NEW-9`)
 - **Payments:** **Stripe Checkout + Webhooks** (single platform account MVP, **Connect deferred**, `ADR-01`)
 - **API Docs:** **Swagger** (`@nestjs/swagger`) | **Repo:** **GitHub** (root ignore file: `Learning/.gitignore`)
@@ -34,7 +35,7 @@ Use this skill whenever reviewing, updating docs, or implementing features insid
 - **Ownership (`ADR-03`):** 1 business per `BUSINESS_OWNER` (`Business.ownerId @unique`).
 - **Activation (`ADR-04`, `NEW-7`):** Businesses default to `DRAFT`. After readiness checklist (geocoded address, ≥ 1 active service, weekly hours), owner submits (`PENDING_REVIEW`). Manual NearKart operator approval atomically sets `status = ACTIVE` **and** `isVerified = true` until Phase 5 Admin UI. Owners may pause/resume (`ACTIVE ↔ PAUSED`; resuming requires ≥ 1 active service & active owner). Deactivating the last active service auto-pauses an `ACTIVE` business (preserving `CONFIRMED` bookings). Disabling `User.isActive` hides the business and blocks new bookings while preserving `CONFIRMED` bookings.
 - **Dual-Role (`ADR-12`):** `BUSINESS_OWNER` may book/review **other** `ACTIVE` businesses as a customer; strictly blocked from booking/reviewing their own business (`403 Forbidden`).
-- **Auth Lifecycle (`ADR-05`, `ADR-06`, `ADR-07`, `NEW-3`, `NEW-4`, `NEW-10`):** Register, login, `15m` access JWT + rotating `RefreshSession` with family reuse detection, `@Public()` logout (works with expired access cookie), logout-all, forgot/reset/change password (keeps current `familyId` rotated while revoking others), email verify (`User.emailVerified`, non-blocking banner, independent from `Business.isVerified`). Same-parent domain `HttpOnly; Secure; SameSite=Lax` cookies (`nk_refresh` `Path=/api/v1/auth`) + `/api/v1/*` Next.js BFF rewrite in preview/local (zero cookie-path mismatch!) + mandatory `Origin`/`Referer` allowlist guard (`X-CSRF-Token` NOT required in MVP).
+- **Auth Lifecycle & Storage (`ADR-05`, `ADR-06`, `ADR-18`; `ADR-07` superseded):** Register, login, `15m` access JWT + rotating opaque `RefreshSession` with family reuse detection, `@Public()` logout (`{ refreshToken }`, works with expired `accessToken`), logout-all, forgot/reset/change password (rotates current `familyId` when `refreshToken` matches, revokes others), email verify (6-digit OTP, `15m` TTL, max `5` attempts, dev-only `'123456'`, CSPRNG in prod, independent from `Business.isVerified`). **Pure JSON + `Authorization: Bearer` API** for Web & Mobile (zero backend cookie fallback). Web holds both tokens in JS memory only & forbids `localStorage`/`sessionStorage`/`IndexedDB`/cookies (Option W2 explicitly selected; hard reload requires login again). Mobile uses iOS Keychain / Android Keystore (never `AsyncStorage`). Keep strict `ALLOWED_ORIGINS` CORS; no cookie-CSRF on pure Bearer NestJS routes.
 - **Cancellation (`ADR-08`, `NEW-1`):** Owner presets `12 | 24 | 48` hours (default `24`), snapshotted on `Booking`. Customer cancel `< startAt` only (`>= preset` → 100% refund, `< preset` → 0% refund). If cancel races with completed payment, return `202 Accepted` noting auto-refund (`ADR-10`). Owner cancel pre-completion → always 100% refund.
 - **Completion & No-Show (`ADR-09`):** `COMPLETED` at/after `endAt`; `NO_SHOW` at/after `startAt + 15m`; auto-complete `+48h` post-`endAt`.
 - **Scheduling (`ADR-11`):** Business-configurable on `Business` (defaults: `slotIntervalMinutes=15` [`15|30|60`], `minLeadTimeMinutes=60`, `bufferMinutes=0` applied post-appointment, `maxAdvanceDays=90`). Enforced identically in slot engine and `POST /bookings`.

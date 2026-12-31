@@ -14,8 +14,6 @@ export interface ValidatedEnv {
   JWT_SECRET?: string;
   JWT_ACCESS_EXPIRES_IN: string;
   REFRESH_TOKEN_EXPIRES_DAYS: number;
-  COOKIE_DOMAIN?: string;
-  COOKIE_SECURE: boolean;
   STRIPE_LIVE_MODE: boolean;
   STRIPE_SECRET_KEY: string;
   STRIPE_PUBLISHABLE_KEY: string;
@@ -89,8 +87,6 @@ const rawEnvSchema = Joi.object<Record<string, unknown>>({
     }),
   JWT_ACCESS_EXPIRES_IN: Joi.string().trim().default('15m'),
   REFRESH_TOKEN_EXPIRES_DAYS: Joi.number().integer().min(1).max(90).default(14),
-  COOKIE_DOMAIN: Joi.string().trim().allow('').optional(),
-  COOKIE_SECURE: strictBooleanString('COOKIE_SECURE').default('false'),
 
   // Stripe mode switch & credentials
   STRIPE_LIVE_MODE: strictBooleanString('STRIPE_LIVE_MODE'),
@@ -223,14 +219,10 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
   // arbitrary strings/booleans/numbers never slip through.
   const stripeLiveMode = parseStrictBoolean(config.STRIPE_LIVE_MODE, 'STRIPE_LIVE_MODE');
 
-  const rawCookieSecure = config.COOKIE_SECURE === undefined ? 'false' : config.COOKIE_SECURE;
-  const cookieSecure = parseStrictBoolean(rawCookieSecure, 'COOKIE_SECURE');
-
   const { error, value } = rawEnvSchema.validate(
     {
       ...config,
       STRIPE_LIVE_MODE: String(stripeLiveMode),
-      COOKIE_SECURE: String(cookieSecure),
     },
     {
       abortEarly: false,
@@ -258,12 +250,6 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret,
   });
 
-  if (nodeEnv === 'production' && !cookieSecure) {
-    throw new Error(
-      'Environment validation error: COOKIE_SECURE must be "true" when NODE_ENV=production.',
-    );
-  }
-
   const minLat = parsed.AUSTIN_BOUNDS_MIN_LAT as number;
   const maxLat = parsed.AUSTIN_BOUNDS_MAX_LAT as number;
   const minLng = parsed.AUSTIN_BOUNDS_MIN_LNG as number;
@@ -287,8 +273,6 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
     JWT_SECRET: (parsed.JWT_SECRET as string) || undefined,
     JWT_ACCESS_EXPIRES_IN: parsed.JWT_ACCESS_EXPIRES_IN as string,
     REFRESH_TOKEN_EXPIRES_DAYS: parsed.REFRESH_TOKEN_EXPIRES_DAYS as number,
-    COOKIE_DOMAIN: (parsed.COOKIE_DOMAIN as string) || undefined,
-    COOKIE_SECURE: cookieSecure,
     STRIPE_LIVE_MODE: stripeLiveMode,
     STRIPE_SECRET_KEY: stripeSecretKey,
     STRIPE_PUBLISHABLE_KEY: stripePublishableKey,

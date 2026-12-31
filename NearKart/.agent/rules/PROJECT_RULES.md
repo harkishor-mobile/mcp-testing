@@ -15,15 +15,19 @@ These rules apply to all developers and AI coding agents working inside the `Nea
 ## 2. Security, Auth & Configuration
 7. **No Hardcoded Secrets:** Never hardcode API keys, DB URLs, JWT secrets, Stripe secrets, or credentials anywhere in code, tests, or docs.
 8. **Use Environment Variables:** Load all secrets and runtime config via validated environment variables; keep `fullstack/backend/example.env` and `fullstack/frontend/example.env` updated with safe placeholders only. Never expose backend secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `JWT_SECRET`, `DATABASE_URL`, `RESEND_API_KEY`, `GEOAPIFY_API_KEY`, `CLOUDINARY_API_SECRET`) to frontend code. Rely on the single root `Learning/.gitignore` — never create duplicate `.gitignore` files inside `NearKart/`.
-9. **Secure Auth & CSRF (`ADR-05`–`ADR-07`):**
+9. **Secure Auth, JSON Tokens & Storage (`ADR-05`, `ADR-06`, `ADR-18`; `ADR-07` superseded):**
    - Hash passwords with `bcrypt` (cost 12); hash refresh/reset/verify tokens with SHA-256.
-   - Use `15m` access JWT + rotating DB-backed `RefreshSession` with family reuse detection.
-   - Use `HttpOnly; Secure; SameSite=Lax` cookies (`nk_refresh` `Path=/api/v1/auth`) on same-parent domains in production and `/api/v1/*` Next.js BFF rewrite in preview/local (`NEW-3`) + mandatory `Origin`/`Referer` allowlist guard (`X-CSRF-Token` not required in MVP, `NEW-10`).
-   - `POST /auth/logout` is `@Public()` (revokes `nk_refresh` even if `nk_access` expired); `change-password` keeps current `familyId` rotated while revoking all other sessions (`NEW-4`).
+   - Use `15m` access JWT (`HS256`, `900s`) + rotating opaque DB-backed `RefreshSession` with family reuse detection.
+   - Return both `accessToken` and `refreshToken` in unified JSON envelopes (`ADR-17`) for **both Web and Mobile**; `JwtAuthGuard` accepts **only** `Authorization: Bearer <accessToken>` with **zero** backend cookie fallback.
+   - **Web storage (Option W2 explicitly selected):** Hold both `accessToken` and `refreshToken` **strictly in JS memory**; **never** store tokens in `localStorage`, `sessionStorage`, `IndexedDB`, or cookies. Hard page reload requires login again.
+   - **Mobile storage (future React Native):** Use iOS Keychain / Android Keystore (`expo-secure-store` / `react-native-keychain`); **never** `AsyncStorage`.
+   - `POST /auth/logout` is `@Public()` (accepts `{ refreshToken }` and revokes family even if `accessToken` expired); `change-password` rotates current `familyId` when `refreshToken` matches while revoking all other sessions.
+   - Keep strict `ALLOWED_ORIGINS` CORS (no wildcard `*`) + `Helmet`; cookie-based CSRF does not apply to the pure Bearer NestJS backend.
    - Never allow `ADMIN` self-registration; normalize emails lowercase.
+   - Never log raw access tokens, refresh tokens, OTPs, reset tokens, or hashes.
 10. **Strict Authorization & Ownership:** Enforce RBAC + resource ownership checks in services (`403` for cross-owner/self-booking violations; `404` for nonexistent IDs). Remember `BUSINESS_OWNER` can book *other* businesses, never their own (`ADR-12`).
 11. **Strict Input & Upload Validation:** Use global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`). Validate image uploads by MIME **and** magic bytes (JPEG/PNG/WebP, **≤ `4 MB`**, max 15 gallery images per business — safe across Vercel `4.5 MB` proxy limit, `NEW-9`). HTML-escape user text in Resend email templates.
-12. **Proper Error Handling:** Return normalized, safe JSON errors via `HttpExceptionFilter` / `PrismaExceptionFilter`. Never leak stack traces, SQL errors, `passwordHash`, or `tokenHash`.
+12. **Unified JSON API Responses & Error Handling (`ADR-17`):** Return `{ success: true, message, status, data, timestamp }` for `200`/`201`/`202` (with pagination `{ items, page, limit, total, totalPages }` strictly inside `data`), empty body for `204 No Content`, and `{ success: false, status, message, errors?, timestamp }` for all errors via `HttpExceptionFilter` / `PrismaExceptionFilter`. JSON `status` must always match the actual HTTP status code. Never leak stack traces, SQL errors, `passwordHash`, or `tokenHash`.
 
 ## 3. Payments, Booking & Concurrency Safety (`ADR-01`, `ADR-02`, `ADR-08`–`ADR-15`)
 13. **Stripe Environment Mode & No Live Payments Before Legal/Accounting Sign-Off:**

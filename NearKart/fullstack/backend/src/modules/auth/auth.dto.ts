@@ -4,6 +4,7 @@ import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsIn,
+  IsOptional,
   IsString,
   Length,
   Matches,
@@ -20,7 +21,7 @@ const trimString = ({ value }: { value: unknown }) =>
 export class RegisterDto {
   @ApiProperty({ example: 'alice@example.com' })
   @Transform(trimAndLower)
-  @IsEmail()
+  @IsEmail({}, { message: 'Please provide a valid email address.' })
   @MaxLength(255)
   email!: string;
 
@@ -56,7 +57,7 @@ export class RegisterDto {
 export class LoginDto {
   @ApiProperty({ example: 'alice@example.com' })
   @Transform(trimAndLower)
-  @IsEmail()
+  @IsEmail({}, { message: 'Please provide a valid email address.' })
   @MaxLength(255)
   email!: string;
 
@@ -67,10 +68,34 @@ export class LoginDto {
   password!: string;
 }
 
+export class RefreshTokenDto {
+  @ApiProperty({
+    example: 'OPAQUE_REFRESH_TOKEN',
+    description: 'Opaque cryptographically random refresh token returned in JSON.',
+  })
+  @Transform(trimString)
+  @IsString()
+  @MinLength(16)
+  @MaxLength(256)
+  refreshToken!: string;
+}
+
+export class LogoutDto {
+  @ApiProperty({
+    example: 'OPAQUE_REFRESH_TOKEN',
+    description: 'Opaque refresh token for the session family to revoke.',
+  })
+  @Transform(trimString)
+  @IsString()
+  @MinLength(16)
+  @MaxLength(256)
+  refreshToken!: string;
+}
+
 export class VerifyEmailDto {
   @ApiProperty({ example: 'alice@example.com' })
   @Transform(trimAndLower)
-  @IsEmail()
+  @IsEmail({}, { message: 'Please provide a valid email address.' })
   @MaxLength(255)
   email!: string;
 
@@ -85,7 +110,7 @@ export class VerifyEmailDto {
 export class ForgotPasswordDto {
   @ApiProperty({ example: 'alice@example.com' })
   @Transform(trimAndLower)
-  @IsEmail()
+  @IsEmail({}, { message: 'Please provide a valid email address.' })
   @MaxLength(255)
   email!: string;
 }
@@ -117,6 +142,17 @@ export class ChangePasswordDto {
   @MinLength(8)
   @MaxLength(128)
   newPassword!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional current-device opaque refresh token. If valid and owned by the caller, all other sessions are revoked and this session is rotated.',
+  })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MinLength(16)
+  @MaxLength(256)
+  refreshToken?: string;
 }
 
 export class AuthUserResponseDto {
@@ -151,7 +187,38 @@ export class AuthUserResponseDto {
   createdAt!: Date;
 }
 
-export class AuthMessageResponseDto {
-  @ApiProperty({ example: 'Success' })
-  message!: string;
+export class TokenPairResponseDto {
+  @ApiProperty({ example: 'JWT_ACCESS_TOKEN' })
+  accessToken!: string;
+
+  @ApiProperty({ example: 'OPAQUE_REFRESH_TOKEN' })
+  refreshToken!: string;
+
+  @ApiProperty({ example: 'Bearer' })
+  tokenType!: 'Bearer';
+
+  @ApiProperty({ example: 900 })
+  expiresIn!: number;
+}
+
+export class AuthSessionResponseDto extends TokenPairResponseDto {
+  @ApiProperty({ type: AuthUserResponseDto })
+  user!: AuthUserResponseDto;
+}
+
+export class ChangePasswordResponseDto {
+  @ApiPropertyOptional({ example: 'JWT_ACCESS_TOKEN' })
+  accessToken?: string;
+
+  @ApiPropertyOptional({ example: 'OPAQUE_REFRESH_TOKEN' })
+  refreshToken?: string;
+
+  @ApiPropertyOptional({ example: 'Bearer' })
+  tokenType?: 'Bearer';
+
+  @ApiPropertyOptional({ example: 900 })
+  expiresIn?: number;
+
+  @ApiPropertyOptional({ example: true })
+  sessionsRevoked?: boolean;
 }

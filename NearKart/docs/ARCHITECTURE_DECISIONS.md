@@ -1,10 +1,10 @@
 # NearKart — Architecture Decision Records (ADRs)
 
-> **Document Status:** **Approved (All 16 ADRs)** — *ADR-01 & ADR-02 remain subject to pre-production legal/accounting validation*  
-> **Approved Date:** 2026-12-31  
-> **Source Review:** [REVIEW_REPORT.md](./REVIEW_REPORT.md) (§4 & §6)  
+> **Document Status:** **Updated v1.3 — 18 ADRs (`ADR-17` & `ADR-18` Pending Approval Before Code Refactor)** — *`ADR-01` & `ADR-02` remain subject to pre-production legal/accounting validation*  
+> **Last Updated:** 2026-12-31  
+> **Source Reviews:** [REVIEW_REPORT.md](./REVIEW_REPORT.md) (§4 & §6) · [REVIEW_REPORT_V1_2.md](./REVIEW_REPORT_V1_2.md) · [REVIEW_REPORT_V1_3.md](./REVIEW_REPORT_V1_3.md)  
 > **Cross-Checked Against:** `docs/REQUIREMENTS.md`, `docs/frontend/DESIGN.md`, `docs/backend/SYSTEM_DESIGN.md`, `.agent/rules/PROJECT_RULES.md`, `.agent/skills/nearkart/SKILL.md`, `MEMORY.md`, `TASKS.md`  
-> **Project Phase:** **Documentation & Architecture Refinement – In Progress** (fresh architecture review required before development begins)
+> **Project Phase:** **Development Phase – In Progress** *(Architecture v1.3 documentation update awaiting explicit approval before refactoring `NK-3` transport/envelope)*
 
 ---
 
@@ -29,8 +29,8 @@
 | **ADR-03** | Business Ownership Cardinality | Business Decision | **Option A** — One business per owner (`ownerId @unique`) | No | Approved |
 | **ADR-04** | MVP Business Activation Flow | Business Decision | **Option B** — Manual approval before activation (`DRAFT → PENDING_REVIEW → ACTIVE`) | No | Approved |
 | **ADR-05** | Authentication Lifecycle | Hybrid | **Option A** — Complete auth lifecycle (forgot/reset/change password + email verification) | No | Approved |
-| **ADR-06** | Session Token Strategy | Technical | **Option B** — Short-lived access JWT + rotating DB-backed refresh token | No | Approved |
-| **ADR-07** | Cross-Origin Cookie Topology & CSRF | Technical | **Option A + B** — Same-parent domain + CSRF (prod); BFF proxy (preview/local as needed) | No | Approved |
+| **ADR-06** | Session Token Strategy | Technical | **Option B (Updated v1.3)** — Short-lived `15m` access JWT + rotating opaque DB-backed refresh token (JSON transport per `ADR-18`) | No | Approved (Updated v1.3) |
+| **ADR-07** | Web Authentication Transport & CSRF | Technical | **Superseded by `ADR-18`** — Backend HTTP-only cookies replaced by unified JSON tokens + `Authorization: Bearer` | No | Superseded by ADR-18 |
 | **ADR-08** | Cancellation Policy & Post-Start Cutoff | Business Decision | **Option B** — Owner presets `12 / 24 / 48h` (default `24h`); no customer cancel after `startAt` | **Yes** (T&C disclosure) | Approved |
 | **ADR-09** | Booking Completion & No-Show Timing | Business Decision | **Option B** — `COMPLETED >= endAt`; `NO_SHOW >= startAt + 15m`; auto-complete `+48h` after `endAt` | No | Approved |
 | **ADR-10** | Late-Payment Reconciliation | Hybrid | **Option A** — Automatic full refund for late payment after expiry/cancel | **Yes** (refund disclosure) | Approved |
@@ -40,6 +40,8 @@
 | **ADR-14** | Production Hosting & Hold Sweeper | Technical | **Option A** (prod: paid always-on Render + sweeper); **Option B** (dev only) | No | Approved |
 | **ADR-15** | Concurrency & Webhook Hardening | Technical | All **6 hardening items** approved | No | Approved |
 | **ADR-16** | Frontend Tooling | Technical | **Tailwind CSS + Radix-based UI primitives + TanStack Query** | No | Approved |
+| **ADR-17** | Unified JSON API Response Format | Technical | **Unified Envelope** — `{ success, status, message, data, timestamp }` + optional `errors[]` + `data.items` pagination + empty `204` | No | Approved (v1.3 — Pending Code Refactor) |
+| **ADR-18** | JSON Token Authentication for Web & Mobile | Technical | **Pure JSON + Bearer API** — `accessToken` (15m JWT) + opaque `refreshToken` in JSON for both Web & Mobile; no backend cookie fallback; W1 BFF encrypted cookie recommended for Web reload persistence | No | Approved (v1.3 — Pending Code Refactor) |
 
 ---
 
@@ -146,39 +148,30 @@
 
 ---
 
-### ADR-06 — Session Token Strategy
+### ADR-06 — Session Token Strategy *(Updated in v1.3)*
 - **Decision ID:** `ADR-06`
 - **Type:** Technical Recommendation
-- **Problem & Reason Needed:** Resolves stateless JWT revocation and aligns `SYSTEM_DESIGN.md` with `MEMORY.md` (`CRIT-5`).
+- **Problem & Reason Needed:** Resolves stateless JWT revocation and defines token lifetime, hashing, rotation, and reuse detection for both Web and future Mobile clients (`CRIT-5`, `ADR-18`).
 - **Available Options:**
-  - **Option A — Single JWT Cookie + `tokenVersion`**
-  - **Option B — Short-Lived Access JWT + Rotating DB-Backed Refresh Token** *(Selected)*
+  - **Option A — Single JWT + `tokenVersion`**
+  - **Option B — Short-Lived Access JWT + Rotating DB-Backed Opaque Refresh Token** *(Selected)*
 - **Advantages & Disadvantages:** Minimizes blast radius of compromised access tokens (`15m` TTL), enables true server-side revocation, multi-device logout, and refresh-token reuse detection; requires careful client refresh queuing and rotation logic.
-- **Approved Decision:** **Option B** — Short-lived access JWT (default `15m`) + rotating opaque refresh token (default `7d`–`30d`, env-configurable) stored as SHA-256 hash in `RefreshSession` with token-family reuse detection. Detecting reuse of a previously rotated refresh token revokes the entire token family immediately.
-- **Frontend Impact:** Axios/fetch client wrapper with single-flight `401` refresh interceptor + request retry queue; explicit logout calls backend `/auth/logout`.
-- **Backend Impact:** Add `POST /auth/refresh` (with rotation + reuse detection), `POST /auth/logout` (revoke current family), `POST /auth/logout-all` (revoke all user sessions). Keep both tokens in HTTP-only cookies.
-- **Database Impact:** Add `RefreshSession` model (`id`, `userId`, `familyId`, `tokenHash` unique, `replacedBySessionId?`, `expiresAt`, `revokedAt?`, `revokedReason?`, `userAgent?`, `ipAddress?`, `createdAt`).
+- **Approved Decision:** **Option B (Updated v1.3)** — Short-lived access JWT (`HS256`, **`15m` / `900s`** TTL) + rotating cryptographically random **opaque** refresh token (32 bytes, `base64url`, NOT a JWT; default `14d`, env-configurable `1–90d`) stored solely as SHA-256 hash in `RefreshSession` with token-family reuse detection. Detecting reuse of a previously rotated or revoked refresh token immediately revokes the entire `familyId`. **Transport updated in v1.3:** per `ADR-18`, both tokens are returned in **JSON response bodies** for Web and Mobile rather than backend HTTP-only cookies.
+- **Frontend / Mobile Impact:** Single-flight `401` refresh interceptor sending `{ refreshToken }` to `POST /api/v1/auth/refresh` and updating in-memory `accessToken` + client-appropriate refresh persistence (`ADR-18`). Explicit logout calls `POST /api/v1/auth/logout` with `{ refreshToken }` and clears local tokens.
+- **Backend Impact:** `POST /auth/refresh` (rotation + reuse detection), `@Public() POST /auth/logout` (revoke current family), `POST /auth/logout-all` (revoke all user sessions), `POST /auth/reset-password` (revoke all sessions), `POST /auth/change-password` (rotate current family when `refreshToken` matches, revoke all others; else revoke all). **Zero** backend auth cookies.
+- **Database Impact:** `RefreshSession` model (`id`, `userId`, `familyId`, `tokenHash` unique, `replacedBySessionId?`, `expiresAt`, `revokedAt?`, `revokedReason?`, `userAgent?`, `ipAddress?`, `createdAt`) — **no migration required** for v1.3!
 - **Legal / Accounting Validation Required:** No.
-- **Final Status:** `Approved`
+- **Final Status:** `Approved (Updated v1.3)`
 
 ---
 
-### ADR-07 — Cross-Origin Cookie Topology & CSRF Protection
+### ADR-07 — Web Authentication Transport & CSRF Protection *(Superseded by ADR-18 in v1.3)*
 - **Decision ID:** `ADR-07`
 - **Type:** Technical Recommendation
-- **Problem & Reason Needed:** Prevents third-party cookie blocking across `*.vercel.app` and `*.onrender.com` and eliminates CSRF exposure (`CRIT-5`).
-- **Available Options:**
-  - **Option A — Custom Same-Parent Domain (`www.*` + `api.*`) + `SameSite=Lax` + CSRF Protection** *(Selected for Production)*
-  - **Option B — Next.js BFF Proxy Rewrites** *(Selected for Preview / Local as needed)*
-  - **Option C — `SameSite=None; Secure`** *(Rejected)*
-  - **Option D — Bearer Token Only in JS Storage** *(Rejected)*
-- **Advantages & Disadvantages:** True first-party cookies in all browsers (including Safari ITP), zero JS-accessible token exposure, strong CSRF defense via `SameSite=Lax` + strict `Origin`/`Referer` validation + double-submit CSRF header when appropriate.
-- **Approved Decision:** **Option A + B** — Production uses custom same-parent domain (`Domain=.nearkart.example` configurable via env; omitted on `localhost`) with `HttpOnly; Secure; SameSite=Lax` cookies and CSRF protection (strict `Origin`/`Referer` allowlist check + CSRF header protection on state-changing cookie-authenticated routes). Previews and local environments use Next.js BFF proxy rewrites where required so auth cookies stay first-party.
-- **Frontend Impact:** `credentials: 'include'`; Next.js rewrite config for preview/local proxy mode; ensure multipart uploads bypass tight proxy limits or use direct same-parent API domain in production.
-- **Backend Impact:** Remove `COOKIE_DOMAIN=localhost` pitfall; enforce `Origin`/`Referer` CSRF guard on mutating cookie routes (excluding `/api/v1/webhooks/stripe`); strict CORS allowlist driven by `FRONTEND_URL`.
-- **Database Impact:** None.
-- **Legal / Accounting Validation Required:** No.
-- **Final Status:** `Approved`
+- **Historical Context (v1.0–v1.2):** Originally selected Option A + B — backend-issued `HttpOnly; Secure; SameSite=Lax` cookies (`nk_access`, `nk_refresh` `Path=/api/v1/auth`) on custom same-parent domain (`www.*` + `api.*`) in production, plus Next.js `/api/v1/*` BFF rewrite proxy for previews/local, guarded by `CsrfOriginGuard` (`Origin`/`Referer` allowlist).
+- **Superseded Decision (v1.3):** **Superseded by `ADR-18`.** To provide a single unified authentication contract for **both Web and Mobile (future React Native)**, the NestJS backend no longer sets or reads `nk_access` / `nk_refresh` auth cookies and no longer relies on cookie-based CSRF guards. All backend authentication uses **JSON token delivery + `Authorization: Bearer <accessToken>`**.
+- **Residual Note:** If the Next.js Web app implements **Option W1** (recommended in `ADR-18` — storing the JSON refresh token inside a Next.js-only encrypted `HttpOnly` BFF session cookie so browser JS never persists refresh tokens in `localStorage`/`sessionStorage`), **that BFF layer alone** carries `SameSite=Lax` + `Origin`/`Referer` CSRF protection on its internal Next.js routes. The NestJS backend remains 100% pure Bearer/JSON with **no undocumented cookie fallback**.
+- **Final Status:** `Superseded by ADR-18`
 
 ---
 
@@ -331,6 +324,121 @@
 
 ---
 
+### ADR-17 — Unified JSON API Response Format *(Added v1.3)*
+- **Decision ID:** `ADR-17`
+- **Type:** Technical Recommendation
+- **Problem & Reason Needed:** Standardizes every API response across all backend modules, Web, and future Mobile clients, replacing inconsistent raw payloads, legacy `{ data, meta }` pagination envelopes, and `{ statusCode, error, message, requestId, path }` error shapes.
+- **Approved Decision:** All NearKart API endpoints (except `HTTP 204 No Content`) MUST return the following unified JSON envelopes:
+  - **Success (`200`, `201`, `202`):**
+    ```json
+    {
+      "success": true,
+      "message": "Request successful.",
+      "status": 200,
+      "data": {},
+      "timestamp": "2026-12-31T10:00:00.000Z"
+    }
+    ```
+  - **Error (`400`, `401`, `403`, `404`, `409`, `422`, `429`, `500`, `503`):**
+    ```json
+    {
+      "success": false,
+      "status": 400,
+      "message": "Invalid request.",
+      "timestamp": "2026-12-31T10:00:00.000Z"
+    }
+    ```
+  - **Validation Error (`400` / `422` when appropriate):** Adds an optional `errors` array:
+    ```json
+    {
+      "success": false,
+      "status": 400,
+      "message": "Validation failed.",
+      "errors": [
+        { "field": "email", "message": "Please provide a valid email address." },
+        { "field": "password", "message": "Password is required." }
+      ],
+      "timestamp": "2026-12-31T10:00:00.000Z"
+    }
+    ```
+  - **Pagination Structure (strictly inside `data`):**
+    ```json
+    {
+      "items": [],
+      "page": 1,
+      "limit": 20,
+      "total": 0,
+      "totalPages": 0
+    }
+    ```
+- **HTTP Status Code Rules:**
+  - Supported codes: `200`, `201`, `202`, `204`, `400`, `401`, `403`, `404`, `409`, `422` (only when appropriate), `429`, `500`, `503`.
+  - JSON `status` **must always match** the actual HTTP status code. Never return HTTP `200` for failed requests.
+  - **`HTTP 204 No Content`** MUST return an **empty body** (never wrapped in JSON).
+  - Never include internal stack traces, secrets, `passwordHash`, `tokenHash`, or raw SQL details in JSON responses (keep `X-Request-Id` in HTTP response headers and server logs only, avoiding unnecessary JSON envelope fields).
+  - `timestamp` is always ISO 8601 UTC (`new Date().toISOString()`).
+- **Webhook Note:** `POST /api/v1/webhooks/stripe` verifies the raw unparsed **request** body; its HTTP response uses `200` with the unified envelope (or `400`/`500` unified error envelope on invalid signature / processing failure).
+- **Swagger / OpenAPI Impact:** Document reusable generic envelope schema wrappers (`ApiSuccessResponseDto<T>`, `ApiPaginatedResponseDto<T>`, `ApiErrorResponseDto`, `ApiValidationErrorResponseDto`) so Swagger displays exact success, validation, and error envelopes consistently.
+- **Frontend & Mobile Impact:** Single typed API client parser unwraps `envelope.data`, checks `envelope.success`, reads `envelope.errors[]` for inline form errors, and uses identical types on Web and Mobile.
+- **Backend Impact (Refactoring Task Required Post-Approval):** Add global `ResponseEnvelopeInterceptor` (skipping `204`), update `HttpExceptionFilter` and `PrismaExceptionFilter` to emit `{ success: false, status, message, errors?, timestamp }`, normalize `class-validator` `ValidationPipe` errors into `{ field, message }[]`, and update Swagger helpers & tests.
+- **Database Impact:** None.
+- **Legal / Accounting Validation Required:** No.
+- **Final Status:** `Approved (v1.3 — Pending Code Refactor)`
+
+---
+
+### ADR-18 — JSON Token Authentication for Web and Mobile *(Added v1.3; Supersedes ADR-07)*
+- **Decision ID:** `ADR-18`
+- **Type:** Technical Recommendation
+- **Problem & Reason Needed:** NearKart requires a single, identical authentication API contract supporting **both Web (Next.js) and future Mobile (React Native)** without maintaining separate cookie vs. Bearer backend response shapes.
+- **Approved Decision:**
+  1. **Unified JSON Token Delivery (Web & Mobile):**
+     - `POST /auth/login` (`200`) and `POST /auth/register` (`201`) return inside the `ADR-17` `data` object:
+       ```json
+       {
+         "accessToken": "JWT_ACCESS_TOKEN",
+         "refreshToken": "OPAQUE_REFRESH_TOKEN",
+         "tokenType": "Bearer",
+         "expiresIn": 900,
+         "user": { "id": "...", "email": "...", "firstName": "...", "lastName": "...", "role": "CUSTOMER" }
+       }
+       ```
+     - `POST /auth/refresh` (`200`, request body `{ refreshToken }`) rotates the token and returns `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }` inside `data`.
+  2. **Access & Refresh Tokens (`ADR-06` preserved):**
+     - Access token: short-lived JWT (`HS256`, **`15m` / `900s`** TTL). Sent exclusively as `Authorization: Bearer <accessToken>`.
+     - Refresh token: opaque 32-byte CSPRNG string (NOT a JWT), stored strictly as SHA-256 hash in `RefreshSession`, rotated on every refresh, with family reuse detection revoking the entire `familyId`. Never expose hashes or session internals.
+  3. **Strict Bearer-Only Backend Guard (No Cookie Fallback):**
+     - `JwtAuthGuard` accepts **only** `Authorization: Bearer <accessToken>`. It validates JWT signature, expiration, `user.isActive`, and `passwordChangedAt`.
+     - Backend auth cookies (`nk_access`, `nk_refresh`) and undocumented cookie fallbacks are **removed**.
+  4. **Logout & Password Session Rules:**
+     - `POST /auth/logout` (`@Public()`) accepts `{ refreshToken }` in JSON body, revokes that token's `familyId` if found (succeeding idempotently even if `accessToken` is expired), and clients clear local tokens.
+     - `POST /auth/logout-all` (Bearer auth) revokes all active sessions for the user.
+     - `POST /auth/reset-password` revokes all active sessions and sets `passwordChangedAt`.
+     - `POST /auth/change-password` accepts optional `refreshToken` in body: if it matches an active session belonging to the user, revokes **all other** families and rotates/returns new `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }`; otherwise revokes all sessions and requires fresh sign-in.
+  5. **Browser (Web) Token Storage Security & XSS Evaluation:**
+     - **Forbidden:** Never store `refreshToken` in `localStorage`, `sessionStorage`, or `IndexedDB` (all are JavaScript-accessible and allow persistent theft under XSS).
+     - **Access Token (Web):** Held strictly **in JavaScript memory** (React state/closure); never persisted in Web Storage. Sent explicitly as `Authorization: Bearer <accessToken>`.
+     - **Refresh Token Persistence (Web — Explicitly Selected in v1.3 Implementation):**
+       - **Option W2 — SELECTED (Pure In-Memory SPA):** Both `accessToken` and `refreshToken` are returned in JSON and held **strictly in JavaScript memory** (zero `localStorage`, zero `sessionStorage`, zero `IndexedDB`, zero cookies anywhere). **Trade-off explicitly accepted:** a hard page reload (`F5`) or new tab clears memory and requires signing in again.
+       - **Option W1 — Not Selected (Next.js BFF Encrypted Session Cookie):** Evaluated alternative using a Next.js-only encrypted `HttpOnly` cookie for reload persistence; deferred because the user explicitly required zero authentication cookies across NearKart.
+       - **Option W3 — `localStorage` / `sessionStorage` / `IndexedDB`:** **REJECTED** for refresh tokens due to persistent XSS exfiltration risk.
+     - **Explicit Security Trade-Off:** Any JavaScript-accessible token (`accessToken` in memory, or `refreshToken` under Option W2) **does not have the same XSS protection as an `HttpOnly` cookie**. Mitigate with strict CSP, React auto-escaping, short `15m` access TTL, rotating opaque refresh tokens with family reuse detection, and zero Web Storage persistence.
+  6. **Mobile (Future React Native) Token Storage Security:**
+     - Store `refreshToken` (and optionally `accessToken`, or memory-only `accessToken`) in **iOS Keychain / Android Keystore** backed secure storage (`expo-secure-store` / `react-native-keychain`).
+     - **Never** store tokens in ordinary unencrypted `AsyncStorage`.
+     - Send `Authorization: Bearer <accessToken>`, rotate refresh tokens via `POST /api/v1/auth/refresh`, and wipe secure storage on logout.
+  7. **CORS & CSRF Implications:**
+     - Because the NestJS backend accepts **only** `Authorization: Bearer` headers (no auth cookies), browsers do not auto-attach credentials on cross-site requests; **cookie-based CSRF does not apply to the NestJS backend**. Remove backend `CsrfOriginGuard` cookie-CSRF assumptions.
+     - Retain strict **`ALLOWED_ORIGINS` CORS** (explicit origins, no `*` wildcard, `Authorization` allowed header), `Helmet`, and strict rate limiting on `/auth/*`.
+     - *If Next.js uses Option W1 BFF cookie for browser↔Next.js reload persistence, CSRF defense (`SameSite=Lax` + `Origin`/`Referer` check) lives strictly on those Next.js BFF routes.*
+- **Frontend Impact:** Update `api-client.ts` to attach `Authorization: Bearer <accessToken>`, hold `accessToken` in memory only, implement single-flight refresh, and clear client state on logout.
+- **Backend Impact (Refactoring Task Required Post-Approval):** Remove `cookie-parser` auth cookie handling and `CsrfOriginGuard` from NestJS auth flow; update `AuthController`/`AuthService`/`AuthDto` to return/accept JSON tokens; restrict `JwtAuthGuard` strictly to `Authorization: Bearer`; update Swagger `@ApiBearerAuth('bearerAuth')`; update unit & E2E tests.
+- **Database Impact:** None (`RefreshSession` schema already supports SHA-256 opaque refresh tokens and family reuse detection!).
+- **Legal / Accounting Validation Required:** No.
+- **Final Status:** `Approved (v1.3 — Pending Code Refactor)`
+
+---
+
 ## Traceability Matrix (`CRIT-1`–`5` & `HIGH-1`–`8`)
 
 | Review ID | Summary | Resolved By | Doc Updated |
@@ -339,7 +447,7 @@
 | **CRIT-2** | Orphan `PENDING_PAYMENT` holds, 32-bit lock, missing sweeper / DB constraint | `ADR-14` + `ADR-15` (#1, #2) | `SYSTEM_DESIGN.md` |
 | **CRIT-3** | Webhook tx rollback, retry/`RECEIVED` gaps, `payment_intent.succeeded` mismatch | `ADR-15` (#3, #4, #6) | `REQUIREMENTS.md`, `SYSTEM_DESIGN.md` |
 | **CRIT-4** | `Business.ownerId` missing `@unique` & blocked MVP activation | `ADR-03` + `ADR-04` | `REQUIREMENTS.md`, `SYSTEM_DESIGN.md`, `DESIGN.md` |
-| **CRIT-5** | Cross-origin cookie blocking & missing CSRF protection | `ADR-06` + `ADR-07` | `REQUIREMENTS.md`, `SYSTEM_DESIGN.md`, `DESIGN.md` |
+| **CRIT-5** | Auth revocation, cross-origin transport & CSRF | `ADR-06` + `ADR-18` *(supersedes `ADR-07` in v1.3)* | `REQUIREMENTS.md`, `SYSTEM_DESIGN.md`, `DESIGN.md` |
 | **HIGH-1** | Single `stripeRefundId`, no `refund.failed`, double-cancel race, post-start cancel | `ADR-08` + `ADR-15` (#5) + `Refund` table | `REQUIREMENTS.md`, `SYSTEM_DESIGN.md` |
 | **HIGH-2** | `America/Chicago` DST rules, overnight hours, slot alignment, buffer, advance window | `ADR-11` + DST/validation spec | `REQUIREMENTS.md`, `SYSTEM_DESIGN.md` |
 | **HIGH-3** | Missing DTO schemas, booking double-click lockout, resume URL, `bookingNumber` race | `ADR-12` + PG sequence + `Idempotency-Key` + resume endpoint + DTO contracts | `SYSTEM_DESIGN.md`, `DESIGN.md` |
