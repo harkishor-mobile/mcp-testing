@@ -43,7 +43,7 @@ Learning/
     │   └── backend/
     │       └── SYSTEM_DESIGN.md       # NestJS, Prisma & Stripe webhook design (v1.3)
     ├── fullstack/
-    │   ├── frontend/                  # Next.js 16 (App Router) + Tailwind v4 + Radix UI (NK-9 code verified; browser QA pending)
+    │   ├── frontend/                  # Next.js 16 (App Router) + Tailwind v4 + Radix UI (NK-9 & NK-10 code verified; browser QA pending)
     │   ├── backend/                   # NestJS 12 + Prisma 7 + TypeScript (NK-1–NK-8 Completed)
     │   └── admin/                     # Admin portal (Phase 5 — Future)
     ├── MEMORY.md                      # Approved decisions, blockers & current phase

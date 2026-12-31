@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { AppLink } from '@/components/layout/app-link';
 import { siteConfig } from '@/config/site';
 import { routes } from '@/lib/routes';
 
@@ -17,19 +17,19 @@ export function SiteFooter() {
           <p className="text-sm font-semibold text-foreground">Marketplace</p>
           <ul className="mt-3 flex flex-col gap-2 text-sm text-secondary">
             <li>
-              <Link href={routes.search} className="hover:text-foreground">
+              <AppLink href={routes.search} className="hover:text-foreground">
                 Explore Studios
-              </Link>
+              </AppLink>
             </li>
             <li>
-              <Link href={routes.categories} className="hover:text-foreground">
+              <AppLink href={routes.categories} className="hover:text-foreground">
                 Categories
-              </Link>
+              </AppLink>
             </li>
             <li>
-              <Link href={routes.howItWorks} className="hover:text-foreground">
+              <AppLink href={routes.howItWorks} className="hover:text-foreground">
                 How It Works
-              </Link>
+              </AppLink>
             </li>
           </ul>
         </div>
@@ -37,19 +37,19 @@ export function SiteFooter() {
           <p className="text-sm font-semibold text-foreground">Policies</p>
           <ul className="mt-3 flex flex-col gap-2 text-sm text-secondary">
             <li>
-              <Link href={routes.policies.cancellation} className="hover:text-foreground">
+              <AppLink href={routes.policies.cancellation} className="hover:text-foreground">
                 Cancellation Policy
-              </Link>
+              </AppLink>
             </li>
             <li>
-              <Link href={routes.policies.privacy} className="hover:text-foreground">
+              <AppLink href={routes.policies.privacy} className="hover:text-foreground">
                 Privacy Policy
-              </Link>
+              </AppLink>
             </li>
             <li>
-              <Link href={routes.policies.terms} className="hover:text-foreground">
+              <AppLink href={routes.policies.terms} className="hover:text-foreground">
                 Terms of Service
-              </Link>
+              </AppLink>
             </li>
           </ul>
         </div>

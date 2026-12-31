@@ -38,7 +38,7 @@
 
 ---
 
-## Plane Task Sync (Verified — All `Backlog`, Assigned to `harkishor`)
+## Plane Task Sync (Verified Against Live Plane Board, Assigned to `harkishor`)
 
 | Order | Plane ID | Task | Blocked By | Plane Status |
 | --- | --- | --- | --- | --- |
@@ -51,13 +51,13 @@
 | 7 | `NK-7` | B7 – Bookings, Pricing & Stripe TEST-Mode Payments | `NK-3`, `NK-4`, `NK-5`, `NK-6` | **`Done`** |
 | 8 | `NK-8` | B8 – Scheduled Jobs & Swagger Documentation | `NK-5`, `NK-6`, `NK-7` | **`Done`** |
 | 9 | `NK-9` | F1 – Next.js Scaffold & Tooling | `NK-1` | `Backlog` *(code/build/HTTP smoke verified; browser check pending)* |
-| 10 | `NK-10` | F2 – API Client, Authentication & Layout | `NK-9`, `NK-3` | `Backlog` |
-| 11 | `NK-11` | F3 – Authentication Lifecycle Pages | `NK-10`, `NK-3` | `Backlog` |
-| 12 | `NK-12` | F4 – Public Discovery & Business Profiles | `NK-10`, `NK-4`, `NK-5`, `NK-6` | `Backlog` |
-| 13 | `NK-13` | F5 – Booking & Checkout UI | `NK-10`, `NK-12`, `NK-6`, `NK-7` | `Backlog` |
-| 14 | `NK-14` | F6 – Customer & Owner Dashboards | `NK-10`, `NK-11`, `NK-13`, `NK-5`, `NK-6`, `NK-7`, `NK-8` | `Backlog` |
+| 10 | `NK-10` | F2 – API Client, Authentication & Layout | `NK-9`, `NK-3` | `Backlog` *(code/11 unit/build/live backend+Neon integration verified; browser QA pending)* |
+| 11 | `NK-11` | F3 – Authentication Lifecycle Pages | `NK-10`, `NK-3` | `Todo` |
+| 12 | `NK-12` | F4 – Public Discovery & Business Profiles | `NK-10`, `NK-4`, `NK-5`, `NK-6` | `Todo` |
+| 13 | `NK-13` | F5 – Booking & Checkout UI | `NK-10`, `NK-12`, `NK-6`, `NK-7` | `Todo` |
+| 14 | `NK-14` | F6 – Customer & Owner Dashboards | `NK-10`, `NK-11`, `NK-13`, `NK-5`, `NK-6`, `NK-7`, `NK-8` | `Todo` |
 | 15 | `NK-15` | ARCH – Unified API Response & JSON Token Auth (`ADR-17`/`ADR-18`) | `NK-3` | **`Done`** |
-| 16 | `NK-16` | B3b – Backend v1.3 Refactor (`ADR-17` & `ADR-18`) | `NK-15` | `Backlog` *(code & live HTTP verified; Chrome DevTools check pending)* |
+| 16 | `NK-16` | B3b – Backend v1.3 Refactor (`ADR-17` & `ADR-18`) | `NK-15` | `Todo` *(code & live HTTP verified; Chrome DevTools check pending)* |
 
 ---
 
@@ -74,7 +74,7 @@
 - [ ] **Booking UI** (`/book/[businessSlug]`, date picker respecting `maxAdvanceDays`, slot grid, notes, self-booking block, `Idempotency-Key`, no tipping) — *Status: Pending*
 - [ ] **Checkout UI** (Stripe redirect, `/checkout/result` TanStack Query polling, resume payment CTA, late-payment auto-refund notice) — *Status: Pending*
 - [ ] **Customer & owner dashboards** (`/dashboard/**` + `/owner/bookings`, time-gated `Completed`/`No-Show` buttons, cancel modal, review form, change password, logout-all) — *Status: Pending*
-- [ ] **API integration** (typed `api-client.ts` with `Authorization: Bearer`, `ADR-17` envelope unwrapper, in-memory access token, Option W1 BFF encrypted refresh session or W2 in-memory, single-flight refresh queue) — *Status: Pending*
+- [ ] **API integration & Auth/Layout foundation (`NK-10` / F2)** (`token-manager.ts` Option W2 in-memory-only tokens, single-flight `401` refresh `api-client.ts` with `credentials: 'omit'` & `ADR-17` unwrapping, typed `api/{auth,users,discovery}.ts`, `AuthProvider`, `ProtectedRoute`/`GuestOnlyRoute`, `UnverifiedEmailBanner`, `DashboardShell`, dual-role `SiteHeader`; `typecheck`/`lint`/`npm test` **11/11**/`build`/security scan/live NestJS + Neon integration test **PASS** — **browser QA blocked by `DevToolsActivePort ENOENT`**) — *Status: In Progress (Returned to Backlog pending browser QA)*
 
 ---
 

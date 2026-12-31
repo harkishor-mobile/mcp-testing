@@ -1,9 +1,10 @@
 import type { MetadataRoute } from 'next';
 import { siteConfig } from '@/config/site';
+import { isRouteAvailable } from '@/lib/route-availability';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  return [
+  const entries: MetadataRoute.Sitemap = [
     { url: `${siteConfig.appUrl}/`, lastModified: now, changeFrequency: 'daily', priority: 1 },
     {
       url: `${siteConfig.appUrl}/search`,
@@ -24,4 +25,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.6,
     },
   ];
+  // Only advertise pages that exist; planned pages appear once they are implemented.
+  return entries.filter(({ url }) => isRouteAvailable(new URL(url).pathname));
 }

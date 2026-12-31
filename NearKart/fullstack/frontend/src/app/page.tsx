@@ -1,6 +1,6 @@
 import { ArrowRight, MapPin, ShieldCheck, Sparkles, Star } from 'lucide-react';
-import Link from 'next/link';
 import { DesignSystemPreview } from '@/components/home/design-system-preview';
+import { AppLink } from '@/components/layout/app-link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { siteConfig } from '@/config/site';
@@ -45,13 +45,13 @@ export default function HomePage() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Button size="lg" asChild>
-                <Link href={routes.search}>
+                <AppLink href={routes.search}>
                   Explore Studios
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+                </AppLink>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <Link href={routes.auth.register}>List Your Studio</Link>
+                <AppLink href={routes.auth.register}>List Your Studio</AppLink>
               </Button>
             </div>
           </div>

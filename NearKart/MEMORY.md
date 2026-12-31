@@ -27,8 +27,8 @@
 - **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
 - **Tasks Created (backend-first with `blocked_by` dependencies):**
-  - Backend: **`NK-1`–`NK-8` `Done`** · `NK-15` `Done` · `NK-16` `Backlog` *(code/live HTTP done; Chrome DevTools pending)*
-  - Frontend: `NK-9` (F1) `Backlog` *(code/typecheck/lint/build/HTTP smoke done; browser check pending)* · `NK-10` (F2) → `NK-14` (F6) `Todo`
+  - Backend: **`NK-1`–`NK-8` `Done`** · `NK-15` `Done` · `NK-16` `Todo` *(code/live HTTP done; Chrome DevTools pending)*
+  - Frontend: `NK-9` (F1) `Backlog` *(code/typecheck/lint/build/HTTP smoke done; browser QA pending)* · `NK-10` (F2) `Backlog` *(code/11 unit/build/live backend+Neon integration done; browser QA pending)* · `NK-11` (F3) → `NK-14` (F6) `Todo`
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
 - Single boolean env var `STRIPE_LIVE_MODE` (strict parsing: accepts only literal `"true"` or `"false"`; reject arbitrary strings at startup).
@@ -165,3 +165,9 @@
   - Reusable UI primitives (`src/components/ui/`): `Button`, `Card`, `Badge`, `Alert`, `Input`, `Label`, `Skeleton`/`Spinner`, `EmptyState`, `Dialog`, `Sheet`, `ConfirmDialog`, `DropdownMenu`, `Tabs`, `Select`, `Tooltip` + `DesignSystemPreview` on `/`.
   - Foundation (`src/lib/`): `api-client.ts` (`ADR-17` envelope unwrapper + strict `ADR-18` Option W2 in-memory-only Bearer token store, `credentials: 'omit'`, zero Web Storage/cookies), `formatters.ts`, `routes.ts`, `cn.ts`, `hooks/use-debounced-value.ts`, `config/site.ts`, `robots.ts`, `sitemap.ts`, `error.tsx`, `not-found.tsx`.
   - Verified: `typecheck` pass, `lint` pass, `next build` pass (5 static routes), HTTP smoke (`/` `200`, `/robots.txt` `200`, `/sitemap.xml` `200`, `/does-not-exist-nk9` `404`, `x-powered-by=null`), security scan clean (zero `any`, zero forbidden storage/cookies/secrets). Note: frontend `.env` has `STRIPE_PUBLISHABLE_KEY` without `NEXT_PUBLIC_` prefix (flagged for `NK-13`). **Blocked:** automated browser visual/theme/responsive check (`DevToolsActivePort ENOENT`).
+- **Implemented `NK-10` (F2 – API Client, Authentication & Layout — returned to `Backlog` pending browser QA):**
+  - Followed frozen v1.3 **`ADR-17`** (unified JSON envelope) and **`ADR-18` Option W2** (strictly in-memory JS tokens, `credentials: 'omit'`, zero `localStorage`/`sessionStorage`/`IndexedDB`/cookies); ignored stale v1.2 cookie text in Plane description.
+  - Added `src/lib/token-manager.ts`, upgraded `src/lib/api-client.ts` (typed methods, `ADR-17` envelope unwrapping, HTTP `204`, malformed JSON/network errors, `AbortSignal`, single-flight `401` refresh queue rotating both tokens atomically and skipping `NO_REFRESH_PATHS`/`403`/`5xx`), `src/types/auth.ts`, `src/types/discovery.ts`, `src/lib/api/{auth,users,discovery}.ts`.
+  - Added `src/contexts/auth-context.tsx` (`AuthProvider` + `useAuth()`), `src/components/auth/route-guard.tsx` (`ProtectedRoute` with `allowedRoles`, `GuestOnlyRoute`), `src/components/layout/unverified-email-banner.tsx`, `src/components/layout/dashboard-shell.tsx`, upgraded dual-role `src/components/layout/site-header.tsx` (`My Bookings` + `Owner Portal`, avatar menu, Sign Out / Sign Out All confirm dialogs), wired `app-providers.tsx` & `layout.tsx`.
+  - Installed `tsx` devDependency (`npm test`: `tsx --test tests/*.test.ts`); added `tests/token-manager.test.ts` (2) and `tests/api-client.test.ts` (9).
+  - Verified: `typecheck` pass, `lint` pass, `npm test` **11/11 PASS (2 suites)**, `npm run build` pass (5 static routes), security scan clean (zero `any`, zero forbidden storage/cookies/`credentials: 'include'`/secrets), **live NestJS + Neon `development` integration test PASS** (`register -> getMe -> users/me -> refresh rotation -> categories (10) -> logout -> revoked refresh rejected`, `remaining temp users=0`). Plane comment `901bb257-d970-4bb3-92a6-bb8dd5f6079b`. **Blocked:** automated browser check (`DevToolsActivePort ENOENT`).

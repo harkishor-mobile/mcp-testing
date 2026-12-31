@@ -3,6 +3,7 @@ import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import * as React from 'react';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
+import { UnverifiedEmailBanner } from '@/components/layout/unverified-email-banner';
 import { siteConfig } from '@/config/site';
 import { AppProviders } from '@/providers/app-providers';
 import '@/styles/globals.css';
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-screen flex-col font-sans antialiased">
         <AppProviders>
           <SiteHeader />
+          <UnverifiedEmailBanner />
           <main className="flex-1">{children}</main>
           <SiteFooter />
         </AppProviders>
