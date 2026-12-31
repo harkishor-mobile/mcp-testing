@@ -27,8 +27,8 @@
 - **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
 - **Tasks Created (backend-first with `blocked_by` dependencies):**
-  - Backend: **`NK-1`–`NK-8` `Done`** · `NK-15` `Done` · `NK-16` `Todo` *(code/live HTTP done; Chrome DevTools pending)*
-  - Frontend: `NK-9` (F1) `Backlog` *(code/typecheck/lint/build/HTTP smoke done; browser QA pending)* · `NK-10` (F2) `Backlog` *(code/11 unit/build/live backend+Neon integration done; browser QA pending)* · `NK-11` (F3) → `NK-14` (F6) `Todo`
+  - Backend: **`NK-1`–`NK-8` `Done`** · **`NK-15` `Done`** · **`NK-16` `Done`** *(pushed `92555a4`; live API, Swagger Chrome & 135 unit / 23 E2E verified)*
+  - Frontend: **`NK-9` (F1) `Done`** *(pushed `f682547`; follow-ups: favicon & `loading.tsx`)* · **`NK-10` (F2) `Done`** *(pushed `d397296` + `f443f49`; follow-ups: request timeout & refresh network error)* · `NK-11` (F3) `Backlog` *(implemented & Chrome-verified, pushed `f443f49`; email delivery blocked on verified Resend domain)* · `NK-12` (F4) → `NK-14` (F6) `Todo`
   - Additional Feature Tasks (separate from core MVP roadmap, both `Backlog` / `High`):
     - **`NK-17`** (`cbd26b28-7590-4d53-9e6b-e6daf5547155`) — `F1 – Firebase Push Notifications (Web + Future Mobile)` (`blocked_by`: `NK-1`–`NK-8`; FCM Web + backend-ready `WEB`/`ANDROID`/`IOS` tokens, multi-device, invalid-token cleanup, `NotificationLog` + preferences; backend-only Admin credentials; preserves `ADR-17`/`ADR-18` Option W2; no React Native UI now)
     - **`NK-18`** (`0a50f67f-cf6a-4a85-bd9a-e38a5f7e9305`) — `F2 – Payment Email Notifications via Resend` (`blocked_by`: `NK-4`, `NK-7`; verified backend-only Payment Success/Failed/Refund Processed/cancellation emails, responsive HTML, separate provider-acceptance vs. delivery status, `STRIPE_LIVE_MODE=false`; **explicitly excludes** PDF invoices, PDF storage, Cloudinary doc upload, invoice module/UI, tax docs; live delivery blocked until `RESEND_FROM_EMAIL` domain verified)
