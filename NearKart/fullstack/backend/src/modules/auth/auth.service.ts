@@ -107,6 +107,11 @@ export class AuthService {
     });
 
     const tokens = await this.issueTokenPair(user.id, user.email, user.role, req);
+    await this.authMailService.sendWelcomeEmail({
+      userId: user.id,
+      email: user.email,
+      firstName: user.firstName,
+    });
     await this.createAndSendVerificationOtp(user.id, user.email, user.firstName);
 
     return {

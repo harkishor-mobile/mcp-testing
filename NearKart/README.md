@@ -44,7 +44,7 @@ Learning/
     │       └── SYSTEM_DESIGN.md       # NestJS, Prisma & Stripe webhook design (v1.3)
     ├── fullstack/
     │   ├── frontend/                  # Next.js (App Router) + TypeScript (Phase 2) — contains example.env
-    │   ├── backend/                   # NestJS 12 + Prisma 7 + TypeScript (NK-1, NK-2, NK-3 Completed)
+    │   ├── backend/                   # NestJS 12 + Prisma 7 + TypeScript (NK-1–NK-4 Completed)
     │   └── admin/                     # Admin portal (Phase 5 — Future)
     ├── MEMORY.md                      # Approved decisions, blockers & current phase
     ├── TASKS.md                       # Phased task tracker

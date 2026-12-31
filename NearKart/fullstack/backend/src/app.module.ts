@@ -9,6 +9,9 @@ import { ResponseEnvelopeInterceptor } from './common/interceptors/response-enve
 import { validateEnv } from './config/env.validation';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { LocationModule } from './modules/location/location.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -29,6 +32,9 @@ import { PrismaModule } from './prisma/prisma.module';
       },
     ]),
     PrismaModule,
+    UploadsModule,
+    LocationModule,
+    NotificationsModule,
     AuthModule,
     UsersModule,
     HealthModule,

@@ -27,7 +27,7 @@
 - **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
 - **Tasks Created (backend-first with `blocked_by` dependencies):**
-  - Backend: **`NK-1` (B1) `Done`** · **`NK-2` (B2) `Done`** · **`NK-3` (B3) `Done`** · `NK-4` (B4) → `NK-8` (B8) `Todo`
+  - Backend: **`NK-1`–`NK-4` `Done`** · `NK-5` (B5) → `NK-8` (B8) `Todo` · `NK-15` `Done` · `NK-16` `Backlog` *(code/live HTTP done; Chrome DevTools pending)*
   - Frontend: `NK-9` (F1) → `NK-14` (F6) `Backlog`
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
@@ -120,3 +120,9 @@
   - Removed `cookie-parser`, `@types/cookie-parser`, `CsrfOriginGuard`, `@SkipCsrf`, `csrf-origin.guard.spec.ts`, `nk_access`/`nk_refresh`, `Set-Cookie`, `COOKIE_DOMAIN`, and `COOKIE_SECURE` (zero cookie/CSRF code references verified).
   - Added `ResponseEnvelopeInterceptor`, `@ResponseMessage`, `ApiResponseDto` Swagger helpers, field-level `ValidationPipe` `exceptionFactory` (`errors: [{ field, message }]`), updated `HttpExceptionFilter` / `PrismaExceptionFilter`, CORS `credentials: false`, `bearerAuth`-only Swagger.
   - Verified: `typecheck`/lint/build, 41/41 unit, 12/12 E2E, live HTTP smoke test against Neon `development` (Swagger `["bearerAuth"]`, register `201`, login `200`, zero `Set-Cookie`, cookie-only `401`, Bearer `200`, refresh `200` rotated, logout `200`, test rows cleaned up). Pending Chrome DevTools UI check once remote debugging is enabled.
+- **Completed `NK-4` (B4 – Cloudinary, Geoapify & Resend Integrations):**
+  - Packages added: `cloudinary@2.12.1`, dev `@types/multer@2.3.0`.
+  - **`UploadsModule` (Cloudinary):** magic-byte + MIME + pixel dimension (`1–8000px`) validation, strict **`4 MB` (`4,194,304` bytes)** cap per `NEW-9` (note: preserved over prompt's 5 MB mention to respect approved `NEW-9` Vercel BFF alignment), centralized `f_auto`/`q_auto` profiles (`AVATAR` `512×512`, `BUSINESS_GALLERY` `1600×1200`, derived `BUSINESS_THUMBNAIL` `600×450`, `SERVICE_IMAGE` `1200×900`), `replaceImage()` compensating cleanup, ownership prefix check, wired `POST/DELETE /api/v1/users/me/avatar`.
+  - **`LocationModule` (Geoapify):** Greater Austin bounding-box proxy (`AUSTIN_BOUNDS_*`), `5s` timeout, `5m` in-memory cache (`max 500`), `20/min/IP` throttle, `GET /api/v1/location/autocomplete` (`@Public`, `q` 3–100) and `GET /api/v1/location/geocode` (Bearer).
+  - **`NotificationsModule` (Resend):** 10 HTML-escaped reusable templates (Welcome, Email Verify OTP, Password Reset, Confirmed/Cancelled customer+owner, Payment Failed, Expired, Late-Payment Refund), `NotificationLog` `(eventType, recipient, sourceEventId)` dedupe, non-blocking failure logging; `AuthMailService` refactored to delegate (zero duplication); Welcome email wired on signup.
+  - Verified: zero `any`/secrets, `typecheck`/lint/build, 7/7 unit suites (54/54), 3/3 E2E suites (14/14). No DB migrations needed.

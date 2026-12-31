@@ -45,7 +45,7 @@
 | 1 | `NK-1` | B1 – NestJS Scaffold & Runtime Hardening | — | **`Done`** |
 | 2 | `NK-2` | B2 – Prisma & Neon PostgreSQL Setup | `NK-1` | **`Done`** |
 | 3 | `NK-3` | B3 – Authentication & User Management | `NK-1`, `NK-2` | **`Done`** |
-| 4 | `NK-4` | B4 – Cloudinary, Geoapify & Resend Integrations | `NK-1`, `NK-2` | `Todo` |
+| 4 | `NK-4` | B4 – Cloudinary, Geoapify & Resend Integrations | `NK-1`, `NK-2` | **`Done`** |
 | 5 | `NK-5` | B5 – Categories, Business & Service Modules | `NK-2`, `NK-3`, `NK-4` | `Todo` |
 | 6 | `NK-6` | B6 – Availability Engine & Reviews | `NK-5` | `Todo` |
 | 7 | `NK-7` | B7 – Bookings, Pricing & Stripe TEST-Mode Payments | `NK-3`, `NK-4`, `NK-5`, `NK-6` | `Todo` |
@@ -84,7 +84,7 @@
 - [x] **Prisma and database (`NK-2` / B2)** (Prisma `7.10.1` + `@prisma/adapter-pg`, `prisma.config.ts` → `DIRECT_URL`, pooled `DATABASE_URL`, full v1.2 schema + migration `20261231093000_init_nearkart_schema` with `btree_gist`/`pg_trgm`/`booking_number_seq`/cover index/`booking_no_overlap_confirmed`/8 `CHECK`s applied to Neon `development` branch; 10-category idempotent seed, `PrismaExceptionFilter`, live `/health` DB ping; constraints, 27 unit, 7 E2E, live health/shutdown verified) — *Status: Completed*
 - [x] **Authentication (`NK-3` / B3 — v1.2 baseline)** (committed in `74ab631`: register, login, `15m` access JWT, rotating `RefreshSession` + reuse detection, `@Public()` logout, logout-all, forgot/reset/change password, 6-digit OTP email verify with `AuthToken.attempts` lockout & dev-only `'123456'`, `ADMIN` self-reg blocked, global `JwtAuthGuard` + `RolesGuard`, Resend `AuthMailService`; `typecheck`/lint/build/50 unit/11 E2E verified) — *Status: Completed (pending v1.3 `ADR-17`/`ADR-18` refactor)*
 - [ ] **Backend v1.3 refactor (`NK-16` / B3b — `ADR-17` & `ADR-18`)** (cookies/`cookie-parser`/`CsrfOriginGuard` removed; `ResponseEnvelopeInterceptor`, unified filters, `{ field, message }[]` validation errors, empty `204`, Bearer-only `JwtAuthGuard`, JSON token pair responses, `bearerAuth` Swagger, Option W2 docs; `typecheck`/lint/build/41 unit/12 E2E/live HTTP against Neon passed; **Chrome DevTools UI verification pending remote debugging**) — *Status: In Progress*
-- [ ] **User module** (`GET/PATCH /users/me` completed in `NK-3`; magic-byte avatar upload `POST /users/me/avatar` deferred to `NK-4` Cloudinary module) — *Status: In Progress*
+- [x] **User module (`NK-3` + `NK-4`)** (`GET/PATCH /users/me`, `POST/DELETE /users/me/avatar` with magic-byte Cloudinary upload, `512×512` `f_auto`/`q_auto`, safe replace + compensating cleanup) — *Status: Completed*
 - [ ] **Business module** (Greater Austin Haversine `$queryRaw` + `pg_trgm` search, single-business owner CRUD, `submit-for-review`, `pause`/`resume`, gallery max 15 + single `isCover`) — *Status: Pending*
 - [ ] **Service module** (CRUD, `priceCents >= 50`, `15–480m`, reorder, image upload/delete, soft deactivate) — *Status: Pending*
 - [ ] **Availability module** (hours `0=Sun…6=Sat`, `openTime < closeTime`, blocked times + conflict warnings, configurable scheduling params, DST-safe `America/Chicago` engine) — *Status: Pending*
@@ -92,9 +92,9 @@
 - [ ] **Scheduled jobs** (`@nestjs/schedule`: 5m orphan-hold sweeper, 48h auto-complete, refund retry sweeper, daily 90d webhook PII redaction) — *Status: Pending*
 - [ ] **Stripe Checkout & `PricingService`** (strict boolean `STRIPE_LIVE_MODE=false` mode switch with prefix validation & fail-closed live gate, single account test mode, `0%` commission, pluggable tax pending `ADR-02`, 30m aligned expiry, resume session endpoint) — *Status: Pending*
 - [ ] **Stripe webhooks & refunds** (raw-body verification, two-step `StripeWebhookEvent` persistence, `checkout.session.completed` + amount/currency check, late-payment auto-refund, `charge.refunded`/`refund.failed`) — *Status: Pending*
-- [ ] **Email integration** (Resend: Welcome, Verify, Reset, Confirmed & Cancelled for customer+owner, Payment Failed, Expired, Late-Payment Refund; HTML-escaped, deduped `NotificationLog`) — *Status: Pending*
-- [ ] **Image integration** (Cloudinary wrapper, MIME + magic-byte validation, destroy on delete) — *Status: Pending*
-- [ ] **Location integration** (Geoapify Greater Austin proxy, strict throttling + caching) — *Status: Pending*
+- [x] **Email integration (`NK-4` / B4)** (Resend `NotificationsModule`: Welcome, Verify OTP, Password Reset, Confirmed & Cancelled for customer+owner, Payment Failed, Expired, Late-Payment Refund; HTML-escaped, deduped `NotificationLog`, `AuthMailService` refactored to delegate cleanly) — *Status: Completed*
+- [x] **Image integration (`NK-4` / B4)** (Cloudinary `UploadsModule`: magic-byte + MIME + dimension validation, `4 MB` `NEW-9` cap, `f_auto`/`q_auto` profiles for avatar/gallery/thumbnail/service, safe replace + compensating cleanup, ownership prefix check) — *Status: Completed*
+- [x] **Location integration (`NK-4` / B4)** (Geoapify `LocationModule`: Greater Austin proxy, `5s` timeout, `20/min/IP` throttling, short-TTL cache, `GET /location/autocomplete` & Bearer `GET /location/geocode`) — *Status: Completed*
 - [ ] **Swagger** (`@nestjs/swagger` OpenAPI docs, full field-level DTO classes matching `SYSTEM_DESIGN.md` §7, cookie + dev Bearer schemes — required before Phase 3 completion, `HIGH-3`) — *Status: Pending*
 - [ ] **Testing** (unit: DST/buffer/pricing/cancel/state; E2E: auth rotation & reuse, CSRF, isolation, self-booking block, concurrent double-booking, raw-body webhooks, failed retry, late-payment refund, atomic double-cancel) — *Status: Pending*
 

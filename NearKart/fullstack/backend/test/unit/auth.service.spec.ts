@@ -17,6 +17,7 @@ import {
 } from '../../src/modules/auth/auth.crypto';
 import type { AuthMailService } from '../../src/modules/auth/auth-mail.service';
 import { AuthService } from '../../src/modules/auth/auth.service';
+import type { CloudinaryService } from '../../src/modules/uploads/cloudinary.service';
 import { UsersService } from '../../src/modules/users/users.service';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 
@@ -280,6 +281,7 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
     store = { users: [], sessions: [], tokens: [] };
     prismaMock = createFakePrisma(store);
     mailMock = {
+      sendWelcomeEmail: jest.fn().mockResolvedValue(undefined),
       sendEmailVerificationOtp: jest.fn().mockResolvedValue(undefined),
       sendPasswordResetLink: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<AuthMailService>;
@@ -290,7 +292,16 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
       createConfigMock(),
       mailMock,
     );
-    usersService = new UsersService(prismaMock as unknown as PrismaService);
+    const cloudinaryMock = {
+      replaceImage: jest.fn(),
+      getOwnerPrefix: jest.fn((_p: string, id: string) => `nearkart/avatars/${id}/`),
+      assertOwnershipPrefix: jest.fn(),
+      deleteAssetSafely: jest.fn(),
+    } as unknown as CloudinaryService;
+    usersService = new UsersService(
+      prismaMock as unknown as PrismaService,
+      cloudinaryMock,
+    );
   });
 
   it('registers a user, hashes password with bcrypt, returns JSON token pair + user, and sends OTP', async () => {

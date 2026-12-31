@@ -68,11 +68,4 @@ export function parseDurationToMs(raw: string): number {
   }
 }
 
-export function escapeHtml(input: string): string {
-  return input
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+export { escapeHtml } from '../../common/utils/html-escape.util';

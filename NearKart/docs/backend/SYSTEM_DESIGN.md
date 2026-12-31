@@ -629,11 +629,16 @@ stateDiagram-v2
 
 ---
 
-## 14. External Service Integrations
+## 14. External Service Integrations (`NK-4`)
 
-- **Resend (Email):** Templates for Welcome, Verify Email, Password Reset, Booking Confirmed (customer + owner), Booking Cancelled + Refund Info (customer + owner), Payment Failed, Booking Expired, Late-Payment Auto-Refund (`ADR-13`). **All user-supplied text HTML-escaped.** Logged in `NotificationLog` with unique `(eventType, recipient, sourceEventId)` so redelivery of the same event is deduped while multiple distinct `PAYMENT_FAILED` attempts send properly (`NEW-8`). Non-blocking.
-- **Geoapify (Location):** Server-side proxy only. Greater Austin metro bounding box bias/validation (env-configurable defaults: `AUSTIN_BOUNDS_MIN_LAT=29.95`, `AUSTIN_BOUNDS_MAX_LAT=30.75`, `AUSTIN_BOUNDS_MIN_LNG=-98.15`, `AUSTIN_BOUNDS_MAX_LNG=-97.35`, `NEW-2`). `/location/autocomplete` strictly throttled (20/min/IP), `q` 3–100 chars, short-TTL cache. Distance search via parameterized `$queryRaw` Haversine SQL + bounding-box index pre-filter with matching `COUNT(*)` pagination.
-- **Cloudinary (Images):** Server-side multipart upload via `UploadsModule`. Validates MIME **and file magic bytes** (JPEG/PNG/WebP), **max `4 MB` (`4,194,304` bytes)** across frontend, BFF proxy (safe under Vercel's `4.5 MB` serverless limit!), backend Multer, and Cloudinary (`NEW-9`). Max 15 gallery images per business. Destroys old `publicId` on replace/delete.
+- **Resend (`NotificationsModule`):** Reusable non-blocking service with HTML-escaped templates for Welcome, Verify Email OTP, Password Reset, Booking Confirmed (customer + owner), Booking Cancelled + Refund Info (customer + owner), Payment Failed, Booking Expired, and Late-Payment Auto-Refund (`ADR-13`). `AuthMailService` delegates directly to `NotificationsService`. Deduplicates already-`SENT` rows via unique `(eventType, recipient, sourceEventId)` in `NotificationLog` so duplicate webhooks are skipped while distinct `PAYMENT_FAILED` attempts send separately (`NEW-8`). Provider errors/missing config log `FAILED` without throwing or leaking OTPs, reset tokens, API keys, or provider details.
+- **Geoapify (`LocationModule`):** Server-side proxy only (`GEOAPIFY_API_KEY` never exposed). Greater Austin metro bounding box bias/validation (`AUSTIN_BOUNDS_MIN_LAT=29.95`, `AUSTIN_BOUNDS_MAX_LAT=30.75`, `AUSTIN_BOUNDS_MIN_LNG=-98.15`, `AUSTIN_BOUNDS_MAX_LNG=-97.35`, `NEW-2`), `5s` request timeout via `AbortController`, and short-TTL (`5m`, max `500` entries) cache. Endpoints: `GET /api/v1/location/autocomplete?q=...&limit=...` (`@Public()`, `20/min/IP`, `q` 3–100 chars) and `GET /api/v1/location/geocode?address=...` (Bearer auth, `20/min/IP`). Returns normalized `{ formattedAddress, addressLine1, city, state, postalCode, country, latitude, longitude, placeId?, withinGreaterAustin }`.
+- **Cloudinary (`UploadsModule`):** Backend-only SDK wrapper (`CLOUDINARY_API_SECRET` strictly server-side; zero standalone public upload routes). Validates binary magic bytes + declared MIME match + pixel dimensions (`1–8000px`) + strict **`4 MB` (`4,194,304` bytes)** cap per `NEW-9` (JPEG/PNG/WebP only; rejects SVG, markup, GIF, PDF, executables, and arbitrary external URL uploads). Centralized `f_auto`/`q_auto` profiles:
+  - `AVATAR`: `nearkart/avatars/<userId>/<uuid>`, `512 × 512`, `crop: 'fill'`, `gravity: 'face'`
+  - `BUSINESS_GALLERY`: `nearkart/businesses/<businessId>/<uuid>`, `1600 × 1200`, `crop: 'limit'`
+  - `BUSINESS_THUMBNAIL`: derived variant `600 × 450`, `crop: 'fill'`, `gravity: 'auto'` (no re-upload)
+  - `SERVICE_IMAGE`: `nearkart/services/<businessId>/<uuid>`, `1200 × 900`, `crop: 'limit'`
+  - Safe `replaceImage()` uploads & validates first, persists DB reference, runs compensating cleanup on DB failure, and deletes old asset only after DB commit succeeds. Ownership prefix checks prevent cross-user deletion (`403`). Wired to `POST /api/v1/users/me/avatar` and `DELETE /api/v1/users/me/avatar`.
 
 ---
 

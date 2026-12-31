@@ -47,7 +47,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
       const body = exception.getResponse();
 
       if (statusCode === HttpStatus.PAYLOAD_TOO_LARGE) {
-        message = 'Request body exceeds the maximum allowed size of 1 MB.';
+        message =
+          typeof body === 'object' &&
+          body !== null &&
+          typeof (body as Record<string, unknown>).message === 'string' &&
+          !(body as Record<string, string>).message.includes('request entity too large')
+            ? (body as Record<string, string>).message
+            : 'Request payload exceeds the maximum allowed size.';
       } else if (
         statusCode === HttpStatus.BAD_REQUEST &&
         this.isInvalidJsonError(exception.cause ?? exception)
