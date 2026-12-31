@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -31,6 +32,7 @@ import {
 } from '../../common/dto/api-response.dto';
 import {
   CreateBlockedTimeDto,
+  ListBlockedTimesQueryDto,
   ReplaceBusinessHoursDto,
 } from './availability.dto';
 import { AvailabilityService } from './availability.service';
@@ -67,10 +69,16 @@ export class OwnerAvailabilityController {
 
   @Get('blocked-times')
   @ResponseMessage('Blocked times retrieved successfully.')
-  @ApiOperation({ summary: 'List upcoming blocked times / closures for the owner business' })
-  @ApiOkResponse({ description: 'Upcoming blocked time ranges.' })
-  async listBlockedTimes(@CurrentUser() user: AuthenticatedUser) {
-    return this.availabilityService.listOwnerBlockedTimes(user.id);
+  @ApiOperation({
+    summary: 'List blocked times / closures with pagination, search (reason), date range, and sorting',
+  })
+  @ApiOkResponse({ description: 'Paginated blocked time ranges.' })
+  @ApiBadRequestResponse({ type: ApiValidationErrorResponseDto })
+  async listBlockedTimes(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListBlockedTimesQueryDto,
+  ) {
+    return this.availabilityService.listOwnerBlockedTimes(user.id, query);
   }
 
   @Post('blocked-times')

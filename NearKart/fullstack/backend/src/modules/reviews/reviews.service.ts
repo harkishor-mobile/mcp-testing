@@ -138,22 +138,34 @@ export class ReviewsService {
     let orderBy: Prisma.ReviewOrderByWithRelationInput[];
     switch (query.sort) {
       case 'highest':
-        orderBy = [{ rating: 'desc' }, { createdAt: 'desc' }];
+        orderBy = [{ rating: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }];
         break;
       case 'lowest':
-        orderBy = [{ rating: 'asc' }, { createdAt: 'desc' }];
+        orderBy = [{ rating: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }];
         break;
       default:
-        orderBy = [{ createdAt: 'desc' }];
+        orderBy = [{ createdAt: 'desc' }, { id: 'desc' }];
         break;
     }
 
+    const where: Prisma.ReviewWhereInput = {
+      businessId: business.id,
+      isVisible: true,
+      ...(typeof query.minRating === 'number' ? { rating: { gte: query.minRating } } : {}),
+      ...(query.search && query.search.trim().length > 0
+        ? {
+            comment: {
+              contains: query.search.trim(),
+              mode: 'insensitive',
+            },
+          }
+        : {}),
+    };
+
     const [total, rows] = await Promise.all([
-      this.prisma.review.count({
-        where: { businessId: business.id, isVisible: true },
-      }),
+      this.prisma.review.count({ where }),
       this.prisma.review.findMany({
-        where: { businessId: business.id, isVisible: true },
+        where,
         orderBy,
         skip,
         take: limit,

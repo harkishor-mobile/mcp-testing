@@ -4,12 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { BusinessStatus } from '@prisma/client';
+import { BusinessStatus, type Prisma } from '@prisma/client';
+import type { PaginatedData } from '../../common/dto/api-response.dto';
+import { buildPaginatedData } from '../../common/dto/pagination-query.dto';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { UploadedFileInput } from '../businesses/businesses.service';
 import { CloudinaryService } from '../uploads/cloudinary.service';
 import type {
   CreateServiceDto,
+  ListOwnerServicesQueryDto,
   ReorderServicesDto,
   ServiceResponseDto,
   UpdateServiceDto,
@@ -28,14 +31,66 @@ export class ServicesService {
     private readonly cloudinaryService: CloudinaryService,
   ) {}
 
-  async listOwnerServices(ownerId: string): Promise<ServiceResponseDto[]> {
+  async listOwnerServices(
+    ownerId: string,
+    query: ListOwnerServicesQueryDto = {},
+  ): Promise<PaginatedData<ServiceResponseDto>> {
     const business = await this.requireOwnerBusiness(ownerId);
-    const services = await this.prisma.service.findMany({
-      where: { businessId: business.id },
-      orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }],
-      include: { category: { select: { id: true, name: true, slug: true } } },
-    });
-    return services.map((s) => this.toDto(s));
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const search = query.search?.trim();
+
+    const where: Prisma.ServiceWhereInput = {
+      businessId: business.id,
+      ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+      ...(typeof query.isActive === 'boolean' ? { isActive: query.isActive } : {}),
+      ...(search && search.length > 0
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' } },
+              { description: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const dir = query.sortOrder === 'desc' ? 'desc' : 'asc';
+    let orderBy: Prisma.ServiceOrderByWithRelationInput[];
+    switch (query.sortBy) {
+      case 'name':
+        orderBy = [{ name: dir }, { id: 'asc' }];
+        break;
+      case 'price':
+        orderBy = [{ priceCents: dir }, { id: 'asc' }];
+        break;
+      case 'duration':
+        orderBy = [{ durationMinutes: dir }, { id: 'asc' }];
+        break;
+      case 'createdAt':
+        orderBy = [{ createdAt: query.sortOrder === 'asc' ? 'asc' : 'desc' }, { id: 'desc' }];
+        break;
+      default:
+        orderBy = [{ displayOrder: dir }, { createdAt: 'asc' }, { id: 'asc' }];
+        break;
+    }
+
+    const [total, services] = await Promise.all([
+      this.prisma.service.count({ where }),
+      this.prisma.service.findMany({
+        where,
+        orderBy,
+        skip: (page - 1) * limit,
+        take: limit,
+        include: { category: { select: { id: true, name: true, slug: true } } },
+      }),
+    ]);
+
+    return buildPaginatedData(
+      services.map((s) => this.toDto(s)),
+      total,
+      page,
+      limit,
+    );
   }
 
   async createService(

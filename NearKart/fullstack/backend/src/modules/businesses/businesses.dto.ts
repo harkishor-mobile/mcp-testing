@@ -25,15 +25,35 @@ const trimString = ({ value }: { value: unknown }) =>
 const trimAndLower = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
 
-export type BusinessSearchSort = 'relevance' | 'distance' | 'rating' | 'price';
+export type BusinessSearchSort =
+  | 'relevance'
+  | 'distance'
+  | 'rating'
+  | 'price'
+  | 'name'
+  | 'createdAt';
 
 export class SearchBusinessesQueryDto {
-  @ApiPropertyOptional({ maxLength: 100, example: 'balayage' })
+  @ApiPropertyOptional({ maxLength: 100, example: 'balayage', description: 'Keyword search (name, description, city, address, service name).' })
   @IsOptional()
   @Transform(trimString)
   @IsString()
   @MaxLength(100)
   q?: string;
+
+  @ApiPropertyOptional({ maxLength: 100, example: 'salon', description: 'Alias for q (standardized list search parameter).' })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({ example: 'Austin', maxLength: 100 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(100)
+  city?: string;
 
   @ApiPropertyOptional({ example: 'hair-salon-styling' })
   @IsOptional()
@@ -89,12 +109,29 @@ export class SearchBusinessesQueryDto {
   minRating?: number;
 
   @ApiPropertyOptional({
-    enum: ['relevance', 'distance', 'rating', 'price'],
+    enum: ['relevance', 'distance', 'rating', 'price', 'name', 'createdAt'],
     default: 'relevance',
   })
   @IsOptional()
-  @IsIn(['relevance', 'distance', 'rating', 'price'])
+  @IsIn(['relevance', 'distance', 'rating', 'price', 'name', 'createdAt'])
   sort?: BusinessSearchSort = 'relevance';
+
+  @ApiPropertyOptional({
+    enum: ['name', 'rating', 'price', 'distance', 'createdAt'],
+    description: 'Standardized sort field alias (overridden by explicit sort if both provided).',
+  })
+  @IsOptional()
+  @IsIn(['name', 'rating', 'price', 'distance', 'createdAt'])
+  sortBy?: 'name' | 'rating' | 'price' | 'distance' | 'createdAt';
+
+  @ApiPropertyOptional({
+    enum: ['asc', 'desc'],
+    description: 'Sort direction when using sortBy (allowlisted: asc or desc).',
+  })
+  @IsOptional()
+  @Transform(trimAndLower)
+  @IsIn(['asc', 'desc'])
+  sortOrder?: 'asc' | 'desc';
 
   @ApiPropertyOptional({ example: 1, minimum: 1, default: 1 })
   @IsOptional()
@@ -103,12 +140,12 @@ export class SearchBusinessesQueryDto {
   @Min(1)
   page?: number = 1;
 
-  @ApiPropertyOptional({ example: 12, minimum: 1, maximum: 50, default: 12 })
+  @ApiPropertyOptional({ example: 12, minimum: 1, maximum: 100, default: 12 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(50)
+  @Max(100)
   limit?: number = 12;
 }
 

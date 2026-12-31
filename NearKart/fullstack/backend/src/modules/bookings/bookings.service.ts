@@ -447,9 +447,20 @@ export class BookingsService {
   ): Promise<PaginatedData<BookingResponseView>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+    const search = query.search?.trim();
     const where: Prisma.BookingWhereInput = {
       customerId,
       ...(query.status ? { status: query.status } : {}),
+      ...(query.serviceId ? { serviceId: query.serviceId } : {}),
+      ...(search && search.length > 0
+        ? {
+            OR: [
+              { bookingNumber: { contains: search, mode: 'insensitive' } },
+              { serviceNameSnapshot: { contains: search, mode: 'insensitive' } },
+              { business: { name: { contains: search, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
       ...(query.fromDate || query.toDate
         ? {
             startAt: {
@@ -460,13 +471,14 @@ export class BookingsService {
         : {}),
     };
 
+    const orderBy = this.buildBookingOrderBy(query.sortBy, query.sortOrder);
     const now = new Date();
     const [total, rows] = await Promise.all([
       this.prisma.booking.count({ where }),
       this.prisma.booking.findMany({
         where,
         include: bookingInclude,
-        orderBy: { startAt: 'desc' },
+        orderBy,
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -495,9 +507,19 @@ export class BookingsService {
 
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+    const search = query.search?.trim();
     const where: Prisma.BookingWhereInput = {
       businessId: business.id,
       ...(query.status ? { status: query.status } : {}),
+      ...(query.serviceId ? { serviceId: query.serviceId } : {}),
+      ...(search && search.length > 0
+        ? {
+            OR: [
+              { bookingNumber: { contains: search, mode: 'insensitive' } },
+              { serviceNameSnapshot: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
       ...(query.fromDate || query.toDate
         ? {
             startAt: {
@@ -508,13 +530,14 @@ export class BookingsService {
         : {}),
     };
 
+    const orderBy = this.buildBookingOrderBy(query.sortBy, query.sortOrder);
     const now = new Date();
     const [total, rows] = await Promise.all([
       this.prisma.booking.count({ where }),
       this.prisma.booking.findMany({
         where,
         include: bookingInclude,
-        orderBy: { startAt: 'desc' },
+        orderBy,
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -527,6 +550,25 @@ export class BookingsService {
       total,
       totalPages: total === 0 ? 0 : Math.ceil(total / limit),
     };
+  }
+
+  private buildBookingOrderBy(
+    sortBy: ListBookingsQueryDto['sortBy'] = 'startAt',
+    sortOrder: ListBookingsQueryDto['sortOrder'] = 'desc',
+  ): Prisma.BookingOrderByWithRelationInput[] {
+    const dir = sortOrder === 'asc' ? 'asc' : 'desc';
+    switch (sortBy) {
+      case 'createdAt':
+        return [{ createdAt: dir }, { id: 'desc' }];
+      case 'endAt':
+        return [{ endAt: dir }, { id: 'desc' }];
+      case 'bookingNumber':
+        return [{ bookingNumber: dir }, { id: 'desc' }];
+      case 'status':
+        return [{ status: dir }, { startAt: 'desc' }, { id: 'desc' }];
+      default:
+        return [{ startAt: dir }, { id: 'desc' }];
+    }
   }
 
   async getBookingById(bookingId: string, userId: string): Promise<BookingResponseView> {

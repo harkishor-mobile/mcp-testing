@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -34,10 +35,12 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import {
   ApiErrorResponseDto,
   ApiValidationErrorResponseDto,
+  type PaginatedData,
 } from '../../common/dto/api-response.dto';
 import type { UploadedFileInput } from '../businesses/businesses.service';
 import {
   CreateServiceDto,
+  ListOwnerServicesQueryDto,
   ReorderServicesDto,
   UpdateServiceDto,
   type ServiceResponseDto,
@@ -55,10 +58,17 @@ export class ServicesController {
 
   @Get()
   @ResponseMessage('Services retrieved successfully.')
-  @ApiOperation({ summary: 'List all services (active & inactive) for the owner business' })
-  @ApiOkResponse({ description: 'List of owner services ordered by displayOrder.' })
-  async list(@CurrentUser() user: AuthenticatedUser): Promise<ServiceResponseDto[]> {
-    return this.servicesService.listOwnerServices(user.id);
+  @ApiOperation({
+    summary:
+      'List owner services with pagination, search, category/active filters, and allowlisted sorting',
+  })
+  @ApiOkResponse({ description: 'Paginated owner services (data: { items, page, limit, total, totalPages }).' })
+  @ApiBadRequestResponse({ type: ApiValidationErrorResponseDto })
+  async list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListOwnerServicesQueryDto,
+  ): Promise<PaginatedData<ServiceResponseDto>> {
+    return this.servicesService.listOwnerServices(user.id, query);
   }
 
   @Post()

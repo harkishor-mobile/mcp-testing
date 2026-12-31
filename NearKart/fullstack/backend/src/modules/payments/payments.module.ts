@@ -4,6 +4,7 @@ import { PaymentsCleanupService } from './payments-cleanup.service';
 import { PaymentsWebhookService } from './payments-webhook.service';
 import { PricingService } from './pricing.service';
 import { StripeService } from './stripe.service';
+import { WebhookPiiRedactionService } from './webhook-pii-redaction.service';
 import { WebhooksController } from './webhooks.controller';
 
 @Module({
@@ -14,12 +15,14 @@ import { WebhooksController } from './webhooks.controller';
     StripeService,
     PaymentsWebhookService,
     PaymentsCleanupService,
+    WebhookPiiRedactionService,
   ],
   exports: [
     PricingService,
     StripeService,
     PaymentsWebhookService,
     PaymentsCleanupService,
+    WebhookPiiRedactionService,
   ],
 })
 export class PaymentsModule {}

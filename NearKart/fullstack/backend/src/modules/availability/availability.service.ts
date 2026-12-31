@@ -4,7 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { BookingStatus, BusinessStatus } from '@prisma/client';
+import { BookingStatus, BusinessStatus, type Prisma } from '@prisma/client';
+import { buildPaginatedData } from '../../common/dto/pagination-query.dto';
 import {
   diffLocalCalendarDays,
   formatLocalDate,
@@ -22,6 +23,7 @@ import type {
   AvailableSlotDto,
   CreateBlockedTimeDto,
   ImpactedBookingWarningDto,
+  ListBlockedTimesQueryDto,
   ReplaceBusinessHoursDto,
 } from './availability.dto';
 
@@ -337,15 +339,53 @@ export class AvailabilityService {
     };
   }
 
-  async listOwnerBlockedTimes(ownerId: string) {
+  async listOwnerBlockedTimes(
+    ownerId: string,
+    query: ListBlockedTimesQueryDto = {},
+  ) {
     const business = await this.requireOwnerBusiness(ownerId);
-    return this.prisma.businessBlockedTime.findMany({
-      where: {
-        businessId: business.id,
-        endAt: { gte: new Date() },
-      },
-      orderBy: { startAt: 'asc' },
-    });
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const search = query.search?.trim();
+
+    const andConditions: Prisma.BusinessBlockedTimeWhereInput[] = [];
+    if (!query.includePast) {
+      andConditions.push({ endAt: { gte: new Date() } });
+    }
+    if (query.fromDate) {
+      andConditions.push({ endAt: { gte: new Date(query.fromDate) } });
+    }
+    if (query.toDate) {
+      andConditions.push({ startAt: { lte: new Date(query.toDate) } });
+    }
+    if (search && search.length > 0) {
+      andConditions.push({ reason: { contains: search, mode: 'insensitive' } });
+    }
+
+    const where: Prisma.BusinessBlockedTimeWhereInput = {
+      businessId: business.id,
+      ...(andConditions.length > 0 ? { AND: andConditions } : {}),
+    };
+
+    const dir = query.sortOrder === 'desc' ? 'desc' : 'asc';
+    const orderBy: Prisma.BusinessBlockedTimeOrderByWithRelationInput[] =
+      query.sortBy === 'createdAt'
+        ? [{ createdAt: dir }, { id: 'asc' }]
+        : query.sortBy === 'endAt'
+          ? [{ endAt: dir }, { id: 'asc' }]
+          : [{ startAt: dir }, { id: 'asc' }];
+
+    const [total, items] = await Promise.all([
+      this.prisma.businessBlockedTime.count({ where }),
+      this.prisma.businessBlockedTime.findMany({
+        where,
+        orderBy,
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    return buildPaginatedData(items, total, page, limit);
   }
 
   async createBlockedTime(ownerId: string, dto: CreateBlockedTimeDto) {

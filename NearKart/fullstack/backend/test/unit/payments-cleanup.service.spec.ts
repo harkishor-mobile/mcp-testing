@@ -80,9 +80,13 @@ describe('PaymentsCleanupService', () => {
     expect(notifications.sendBookingExpired).toHaveBeenCalledTimes(1);
   });
 
-  it('auto-completes only CONFIRMED bookings >= 48h post-endAt', async () => {
-    const prisma = {
+  it('auto-completes only CONFIRMED bookings >= 48h post-endAt under advisory lock', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ locked: true }]),
       booking: { updateMany: jest.fn().mockResolvedValue({ count: 3 }) },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (cb: (c: typeof tx) => Promise<unknown>) => cb(tx)),
     };
     const service = new PaymentsCleanupService(
       prisma as unknown as PrismaService,
@@ -93,7 +97,7 @@ describe('PaymentsCleanupService', () => {
 
     const res = await service.autoCompleteBookings();
     expect(res.completedCount).toBe(3);
-    expect(prisma.booking.updateMany).toHaveBeenCalledWith(
+    expect(tx.booking.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ status: BookingStatus.CONFIRMED }),
         data: expect.objectContaining({
@@ -102,6 +106,26 @@ describe('PaymentsCleanupService', () => {
         }),
       }),
     );
+  });
+
+  it('skips auto-complete safely when advisory lock is held by another instance', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ locked: false }]),
+      booking: { updateMany: jest.fn() },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (cb: (c: typeof tx) => Promise<unknown>) => cb(tx)),
+    };
+    const service = new PaymentsCleanupService(
+      prisma as unknown as PrismaService,
+      {} as StripeService,
+      pricing,
+      {} as NotificationsService,
+    );
+
+    const res = await service.autoCompleteBookings();
+    expect(res.completedCount).toBe(0);
+    expect(tx.booking.updateMany).not.toHaveBeenCalled();
   });
 
   it('reconciles pending refund > 20h old via listRefundsForPaymentIntent without creating duplicates', async () => {

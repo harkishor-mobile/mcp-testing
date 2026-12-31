@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -15,9 +16,43 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
+
+export type OwnerServiceSortField =
+  | 'displayOrder'
+  | 'name'
+  | 'price'
+  | 'duration'
+  | 'createdAt';
+
+export class ListOwnerServicesQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ description: 'Filter by category UUID.' })
+  @IsOptional()
+  @IsUUID('all')
+  categoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by active status (true or false).' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return value;
+  })
+  @Type(() => Boolean)
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['displayOrder', 'name', 'price', 'duration', 'createdAt'],
+    default: 'displayOrder',
+  })
+  @IsOptional()
+  @IsIn(['displayOrder', 'name', 'price', 'duration', 'createdAt'])
+  sortBy?: OwnerServiceSortField = 'displayOrder';
+}
 
 export class CreateServiceDto {
   @ApiProperty({ example: 'Signature Blowout' })

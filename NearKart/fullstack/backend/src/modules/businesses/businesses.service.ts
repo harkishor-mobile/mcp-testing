@@ -81,22 +81,28 @@ export class BusinessesService {
       Prisma.sql`EXISTS (SELECT 1 FROM "Service" s_any WHERE s_any."businessId" = b."id" AND s_any."isActive" = true)`,
     ];
 
-    if (query.q && query.q.trim().length > 0) {
-      const q = query.q.trim();
-      const pattern = `%${q}%`;
+    const keyword = (query.q?.trim() || query.search?.trim() || '');
+    if (keyword.length > 0) {
+      const pattern = `%${keyword}%`;
       conditions.push(
         Prisma.sql`(
           b."name" ILIKE ${pattern}
           OR b."description" ILIKE ${pattern}
-          OR similarity(b."name", ${q}::text) > 0.2
+          OR b."city" ILIKE ${pattern}
+          OR b."addressLine1" ILIKE ${pattern}
+          OR similarity(b."name", ${keyword}::text) > 0.2
           OR EXISTS (
             SELECT 1 FROM "Service" sq
             WHERE sq."businessId" = b."id"
               AND sq."isActive" = true
-              AND (sq."name" ILIKE ${pattern} OR similarity(sq."name", ${q}::text) > 0.2)
+              AND (sq."name" ILIKE ${pattern} OR similarity(sq."name", ${keyword}::text) > 0.2)
           )
         )`,
       );
+    }
+
+    if (query.city && query.city.trim().length > 0) {
+      conditions.push(Prisma.sql`b."city" ILIKE ${query.city.trim()}`);
     }
 
     if (query.category) {
@@ -156,23 +162,46 @@ export class BusinessesService {
 
     const whereSql = Prisma.join(conditions, ' AND ');
 
+    const effectiveSort = query.sortBy ?? query.sort ?? 'relevance';
+    const isAsc = query.sortOrder === 'asc';
+
     let orderSql: Prisma.Sql;
-    switch (query.sort) {
+    switch (effectiveSort) {
       case 'distance':
         orderSql = useGeo
-          ? Prisma.sql`distance_miles ASC NULLS LAST, b."averageRating" DESC, b."reviewCount" DESC`
-          : Prisma.sql`b."averageRating" DESC, b."reviewCount" DESC`;
+          ? isAsc || !query.sortOrder
+            ? Prisma.sql`distance_miles ASC NULLS LAST, b."averageRating" DESC, b."reviewCount" DESC, b."id" ASC`
+            : Prisma.sql`distance_miles DESC NULLS LAST, b."averageRating" DESC, b."reviewCount" DESC, b."id" ASC`
+          : Prisma.sql`b."averageRating" DESC, b."reviewCount" DESC, b."id" ASC`;
         break;
       case 'rating':
-        orderSql = Prisma.sql`b."averageRating" DESC, b."reviewCount" DESC, b."name" ASC`;
+        orderSql =
+          query.sortOrder === 'asc'
+            ? Prisma.sql`b."averageRating" ASC, b."reviewCount" ASC, b."name" ASC, b."id" ASC`
+            : Prisma.sql`b."averageRating" DESC, b."reviewCount" DESC, b."name" ASC, b."id" ASC`;
         break;
       case 'price':
-        orderSql = Prisma.sql`starting_price_cents ASC NULLS LAST, b."averageRating" DESC`;
+        orderSql =
+          query.sortOrder === 'desc'
+            ? Prisma.sql`starting_price_cents DESC NULLS LAST, b."averageRating" DESC, b."id" ASC`
+            : Prisma.sql`starting_price_cents ASC NULLS LAST, b."averageRating" DESC, b."id" ASC`;
+        break;
+      case 'name':
+        orderSql =
+          query.sortOrder === 'desc'
+            ? Prisma.sql`b."name" DESC, b."id" ASC`
+            : Prisma.sql`b."name" ASC, b."id" ASC`;
+        break;
+      case 'createdAt':
+        orderSql =
+          query.sortOrder === 'asc'
+            ? Prisma.sql`b."createdAt" ASC, b."id" ASC`
+            : Prisma.sql`b."createdAt" DESC, b."id" ASC`;
         break;
       default:
-        orderSql = query.q
-          ? Prisma.sql`similarity(b."name", ${query.q.trim()}::text) DESC, b."averageRating" DESC, b."reviewCount" DESC`
-          : Prisma.sql`b."averageRating" DESC, b."reviewCount" DESC, b."createdAt" DESC`;
+        orderSql = keyword
+          ? Prisma.sql`similarity(b."name", ${keyword}::text) DESC, b."averageRating" DESC, b."reviewCount" DESC, b."id" ASC`
+          : Prisma.sql`b."averageRating" DESC, b."reviewCount" DESC, b."createdAt" DESC, b."id" ASC`;
         break;
     }
 

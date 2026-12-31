@@ -13,6 +13,10 @@ import {
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import type { ValidatedEnv } from './config/env.validation';
+import {
+  SWAGGER_GLOBAL_SEARCH_CSS,
+  SWAGGER_GLOBAL_SEARCH_JS,
+} from './swagger/swagger-search.assets';
 
 export type RawBodyRequest = Request & { rawBody?: Buffer };
 
@@ -90,12 +94,20 @@ export function configureApp(app: NestExpressApplication): {
   app.useGlobalFilters(new HttpExceptionFilter(), new PrismaExceptionFilter());
 
   // Swagger OpenAPI documentation at /api/docs (Bearer auth only — ADR-18)
+  const httpAdapter = app.getHttpAdapter();
+  httpAdapter.get('/api/docs/swagger-global-search.js', (_req: Request, res: Response) => {
+    res.type('application/javascript; charset=utf-8').send(SWAGGER_GLOBAL_SEARCH_JS);
+  });
+  httpAdapter.get('/api/docs/swagger-global-search.css', (_req: Request, res: Response) => {
+    res.type('text/css; charset=utf-8').send(SWAGGER_GLOBAL_SEARCH_CSS);
+  });
+
   const swaggerConfig = new DocumentBuilder()
     .setTitle('NearKart API')
     .setDescription(
-      'NearKart — Discover, Compare & Book Local Beauty and Wellness Services (Greater Austin, TX). All JSON responses follow the unified ADR-17 envelope; authentication uses Authorization: Bearer JWT exclusively (ADR-18).',
+      'NearKart — Discover, Compare & Book Local Beauty and Wellness Services (Greater Austin, TX). All JSON responses follow the unified ADR-17 envelope; authentication uses Authorization: Bearer JWT exclusively (ADR-18). Standard list pagination returns data: { items, page, limit, total, totalPages }.',
     )
-    .setVersion('0.2.0')
+    .setVersion('1.0.0')
     .addBearerAuth(
       {
         type: 'http',
@@ -115,7 +127,15 @@ export function configureApp(app: NestExpressApplication): {
       ValidationErrorItemDto,
     ],
   });
-  SwaggerModule.setup('api/docs', app, swaggerDocument);
+  SwaggerModule.setup('api/docs', app, swaggerDocument, {
+    customJs: '/api/docs/swagger-global-search.js',
+    customCssUrl: '/api/docs/swagger-global-search.css',
+    swaggerOptions: {
+      persistAuthorization: true,
+      displayRequestDuration: true,
+      docExpansion: 'list',
+    },
+  });
 
   // Graceful shutdown hooks for Render redeploys (ADR-14)
   app.enableShutdownHooks();

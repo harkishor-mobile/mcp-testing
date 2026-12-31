@@ -6,6 +6,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -16,6 +17,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -66,6 +68,34 @@ export class ReplaceBusinessHoursDto {
   @ValidateNested({ each: true })
   @Type(() => DayHoursInputDto)
   hours!: DayHoursInputDto[];
+}
+
+export class ListBlockedTimesQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ example: '2027-01-01T00:00:00.000Z' })
+  @IsOptional()
+  @IsDateString()
+  fromDate?: string;
+
+  @ApiPropertyOptional({ example: '2027-03-01T00:00:00.000Z' })
+  @IsOptional()
+  @IsDateString()
+  toDate?: string;
+
+  @ApiPropertyOptional({ default: false, description: 'Include past blocked times when true.' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return value;
+  })
+  @Type(() => Boolean)
+  @IsBoolean()
+  includePast?: boolean = false;
+
+  @ApiPropertyOptional({ enum: ['startAt', 'endAt', 'createdAt'], default: 'startAt' })
+  @IsOptional()
+  @IsIn(['startAt', 'endAt', 'createdAt'])
+  sortBy?: 'startAt' | 'endAt' | 'createdAt' = 'startAt';
 }
 
 export class CreateBlockedTimeDto {

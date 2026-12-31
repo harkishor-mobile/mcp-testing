@@ -27,7 +27,7 @@
 - **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
 - **Tasks Created (backend-first with `blocked_by` dependencies):**
-  - Backend: **`NK-1`–`NK-7` `Done`** · `NK-8` (B8) `Todo` · `NK-15` `Done` · `NK-16` `Backlog` *(code/live HTTP done; Chrome DevTools pending)*
+  - Backend: **`NK-1`–`NK-8` `Done`** · `NK-15` `Done` · `NK-16` `Backlog` *(code/live HTTP done; Chrome DevTools pending)*
   - Frontend: `NK-9` (F1) → `NK-14` (F6) `Backlog`
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
@@ -145,3 +145,17 @@
   - **`PaymentsModule`:** `PricingService` (integer cents, `0%` commission, pluggable tax pending `ADR-02`, floor `>= 50`), `StripeService` (TEST-mode only, fail-closed live gate, raw-body HMAC verification, `metadata.refundId` correlation), `PaymentsWebhookService` (`POST /api/v1/webhooks/stripe`, two-step `StripeWebhookEvent` claim outside domain tx, retry of `FAILED`/stale `RECEIVED`, `checkout.session.completed`/`async_payment_succeeded` + amount/currency check, `payment_intent.succeeded` ignored, monotonicity guards, `ADR-10` late-payment auto-refund, `charge.refunded` parsing `charge.refunds.data[]` with `metadata.refundId` fallback backfill), `PaymentsCleanupService` (`expireStaleHolds`, `autoCompleteBookings` +48h, `retryPendingRefunds` incl. >20h `listRefundsForPaymentIntent`).
   - **`BookingsModule`:** 64-bit advisory lock (`hashtextextended`), reuses `NK-6` `computeAvailableSlots`, `Idempotency-Key` replay (`200`) & in-flight `CHECKOUT_IN_PROGRESS` (`409` `Retry-After: 2`), self-booking `403`, inactive owner/business `409`, resume endpoint (`POST /bookings/:id/checkout-session`), customer/owner booking lists/details, atomic cancel (`202 FINALIZING_AUTO_REFUND` on cancel-vs-paid race), `COMPLETED >= endAt`, `NO_SHOW >= startAt + 15m`.
   - Verified: zero `any`/secrets, `prisma validate`, `migrate status` (`2 migrations`, up to date), `typecheck`/lint/build, 19/19 unit suites (128/128), 6/6 E2E suites (20/20), live Neon `development` + Stripe TEST-mode smoke test on temp port `4095` passed (`[201, 409]` concurrent race, real `$95.00 USD` `livemode=false` Stripe Checkout Session, `Idempotency-Key` replay, signed webhook confirm + duplicate no-op, real Stripe session expiration on cancel, `ADR-10` late-payment conflict refund row; `0` leftover temp rows).
+- **Completed `NK-8` (B8 – Scheduled Jobs & Swagger Documentation):**
+  - **Scheduled Jobs (`America/Chicago`, `@nestjs/schedule` disabled in `NODE_ENV=test`):**
+    - `expireStaleHolds` (`*/5 * * * *`, in-flight `Set` guard + atomic `updateMany`)
+    - `autoCompleteBookings` (`*/15 * * * *`, `pg_try_advisory_xact_lock`, 48h post-`endAt`)
+    - `retryPendingRefunds` (`*/15 * * * *`, in-flight `Set` guard, >20h `listRefundsForPaymentIntent`)
+    - `WebhookPiiRedactionService` (`0 3 * * *`, daily, `pg_try_advisory_xact_lock`, batches of `50`, default `90` days `WEBHOOK_PAYLOAD_RETENTION_DAYS`, recursive PII redaction preserving audit metadata & rows, per-row partial-failure isolation, zero PII in logs)
+  - **Standardized List APIs (`ADR-17` `data: { items, page, limit, total, totalPages }`, `max limit = 100`, allowlisted `sortBy`/`sortOrder`, deterministic `id` tie-breaker):**
+    - `GET /categories` kept unpaginated (fixed 10 config rows)
+    - `GET /businesses` (`q`/`search`, `city`, `addressLine1`, `name`/`createdAt` sorts, `sortBy`/`sortOrder`)
+    - `GET /businesses/:slug/reviews` (`search` comment-only zero-PII, `minRating`)
+    - `GET /owner/services` & `GET /owner/availability/blocked-times` upgraded to `PaginatedData` with `search`, filters, allowlisted sorting
+    - `GET /bookings/me` & `GET /owner/bookings` (`search`, `serviceId`, allowlisted `sortBy`/`sortOrder`)
+  - **Swagger Audit & Self-Hosted Global Search Plugin:** `47 paths / 56 ops / 14 tags`, zero duplicate/missing `operationId`, public webhook excludes `bearerAuth`, same-origin CSP-safe `/api/docs/swagger-global-search.js` & `.css` searching tag/path/method/summary/description across the loaded OpenAPI doc (syntax checked via `vm.Script`).
+  - Verified: zero `any`/secrets, `prisma validate`, `migrate status` (`2 migrations`, up to date), `typecheck`/lint/build, 20/20 unit suites (133/133), 7/7 E2E suites (23/23), live Neon smoke test passed (`0` leftover temp rows). **User Manual Browser Verification = PASS** (2026-12-31: user personally verified all 7 Swagger Global Search checks, Bearer `Authorize`, and `Try it out` with `GET /api/v1/health`). Automated Chrome DevTools MCP was unavailable (`DevToolsActivePort ENOENT`).

@@ -20,6 +20,7 @@ const STRIPE_IDEMPOTENCY_TTL_SAFETY_MS = 20 * 3_600_000;
 @Injectable()
 export class PaymentsCleanupService {
   private readonly logger = new Logger(PaymentsCleanupService.name);
+  private readonly activeJobs = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -28,8 +29,20 @@ export class PaymentsCleanupService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
-  @Cron('*/5 * * * *')
+  @Cron('*/5 * * * *', { timeZone: 'America/Chicago' })
   async expireStaleHolds(): Promise<{ expiredCount: number; skippedPaidCount: number }> {
+    if (this.activeJobs.has('expireStaleHolds')) {
+      return { expiredCount: 0, skippedPaidCount: 0 };
+    }
+    this.activeJobs.add('expireStaleHolds');
+    try {
+      return await this.runExpireStaleHolds();
+    } finally {
+      this.activeJobs.delete('expireStaleHolds');
+    }
+  }
+
+  private async runExpireStaleHolds(): Promise<{ expiredCount: number; skippedPaidCount: number }> {
     const cutoff = new Date(Date.now() - HOLD_GRACE_MS);
 
     const candidates = await this.prisma.booking.findMany({
@@ -121,26 +134,46 @@ export class PaymentsCleanupService {
     return { expiredCount, skippedPaidCount };
   }
 
-  @Cron('*/15 * * * *')
+  @Cron('*/15 * * * *', { timeZone: 'America/Chicago' })
   async autoCompleteBookings(): Promise<{ completedCount: number }> {
     const cutoff = new Date(Date.now() - AUTO_COMPLETE_DELAY_MS);
     const now = new Date();
-    const res = await this.prisma.booking.updateMany({
-      where: {
-        status: BookingStatus.CONFIRMED,
-        endAt: { lte: cutoff },
-      },
-      data: {
-        status: BookingStatus.COMPLETED,
-        completedAt: now,
-        autoCompleted: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const lockRows = await tx.$queryRaw<Array<{ locked: boolean }>>`
+        SELECT pg_try_advisory_xact_lock(hashtextextended('nearkart:job:auto-complete-bookings', 0)) AS locked
+      `;
+      if (!lockRows[0]?.locked) {
+        return { completedCount: 0 };
+      }
+      const res = await tx.booking.updateMany({
+        where: {
+          status: BookingStatus.CONFIRMED,
+          endAt: { lte: cutoff },
+        },
+        data: {
+          status: BookingStatus.COMPLETED,
+          completedAt: now,
+          autoCompleted: true,
+        },
+      });
+      return { completedCount: res.count };
     });
-    return { completedCount: res.count };
   }
 
-  @Cron('*/15 * * * *')
+  @Cron('*/15 * * * *', { timeZone: 'America/Chicago' })
   async retryPendingRefunds(): Promise<{ retriedCount: number; reconciledCount: number }> {
+    if (this.activeJobs.has('retryPendingRefunds')) {
+      return { retriedCount: 0, reconciledCount: 0 };
+    }
+    this.activeJobs.add('retryPendingRefunds');
+    try {
+      return await this.runRetryPendingRefunds();
+    } finally {
+      this.activeJobs.delete('retryPendingRefunds');
+    }
+  }
+
+  private async runRetryPendingRefunds(): Promise<{ retriedCount: number; reconciledCount: number }> {
     const now = Date.now();
     const minUpdatedAt = new Date(now - REFUND_RETRY_MIN_AGE_MS);
 

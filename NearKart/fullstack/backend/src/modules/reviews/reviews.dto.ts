@@ -38,13 +38,28 @@ export class ListReviewsQueryDto {
   @Min(1)
   page?: number = 1;
 
-  @ApiPropertyOptional({ example: 10, minimum: 1, maximum: 50, default: 10 })
+  @ApiPropertyOptional({ example: 10, minimum: 1, maximum: 100, default: 10 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(50)
+  @Max(100)
   limit?: number = 10;
+
+  @ApiPropertyOptional({ maxLength: 100, description: 'Case-insensitive search over public review comments only (zero PII).' })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({ example: 4, minimum: 1, maximum: 5, description: 'Filter by minimum star rating.' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  minRating?: number;
 
   @ApiPropertyOptional({ enum: ['newest', 'highest', 'lowest'], default: 'newest' })
   @IsOptional()
