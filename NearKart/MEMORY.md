@@ -27,7 +27,7 @@
 - **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
 - **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
 - **Tasks Created (backend-first with `blocked_by` dependencies):**
-  - Backend: **`NK-1` (B1) `Done`** · `NK-2` (B2) → `NK-8` (B8) `Backlog`
+  - Backend: **`NK-1` (B1) `Done`** · **`NK-2` (B2) `Done`** · `NK-3` (B3) → `NK-8` (B8) `Todo`
   - Frontend: `NK-9` (F1) → `NK-14` (F6) `Backlog`
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
@@ -99,4 +99,11 @@
   - Verified: `typecheck` pass, `lint` pass, `build` pass, 26/26 unit tests pass, 7/7 E2E tests pass, live `dist/main.js` startup/health/Swagger/`SIGTERM` and fail-closed env exits verified.
   - Note: NestJS 12 ships ESM; added lightweight `test/esm-cjs.transformer.js` (with `getCacheKey`) so Jest 30 runs cleanly with zero downgrades.
   - Plane task `NK-1` moved `In Progress → Done` with verified completion comment.
-  - No Prisma, Next.js, or Stripe Checkout/webhook code added yet.
+- **Completed `NK-2` (B2 – Prisma & Neon PostgreSQL Setup):**
+  - Prisma `7.10.1` (`prisma`, `@prisma/client`, `@prisma/adapter-pg`), `pg@^8.23.1`, `@types/pg`, `dotenv@^18.0.10`, `tsx@^4.23.18`.
+  - Official Prisma 7 setup (`prisma.config.ts` → `DIRECT_URL`; `PrismaService` via `PrismaPg` → pooled `DATABASE_URL`; no credentials logged).
+  - Full v1.2 schema (10 enums, 16 models, `onDelete: Restrict` on financial relations, `ownerId @unique`, `NotificationLog.sourceEventId`) + migration `20261231093000_init_nearkart_schema` (`btree_gist`, `pg_trgm`, `booking_number_seq`, `business_image_single_cover_idx`, `booking_no_overlap_confirmed`, 8 `CHECK` constraints) applied to Neon `development` branch (`neondb`, PostgreSQL 18.7; production untouched).
+  - Idempotent `prisma/seed.ts` (10 MVP categories), `PrismaExceptionFilter`, live `SELECT 1` DB ping in `GET /api/v1/health`, `tsconfig.build.json` excluding `prisma/` so `dist/main.js` is preserved.
+  - Verified: `prisma validate`/`generate`/`migrate status`, seed x2 (`10` categories), rolled-back constraint tests (`23505`/`23P01`), `typecheck`/`lint`/`build`, 27/27 unit, 7/7 E2E, live Neon health (`database: "up"`), graceful `SIGTERM` disconnect.
+  - Plane task `NK-2` moved `In Progress → Done` with verified completion comment.
+  - No Auth, Bookings, Payments, or Business modules added yet.

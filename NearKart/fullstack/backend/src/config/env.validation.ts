@@ -63,9 +63,21 @@ const rawEnvSchema = Joi.object<Record<string, unknown>>({
     .required(),
   ALLOWED_ORIGINS: Joi.string().trim().min(1).required(),
 
-  // Database (optional in NK-1; required starting NK-2)
-  DATABASE_URL: Joi.string().uri({ scheme: ['postgres', 'postgresql'] }).allow('').optional(),
-  DIRECT_URL: Joi.string().uri({ scheme: ['postgres', 'postgresql'] }).allow('').optional(),
+  // Database (required in development/production; optional in offline test mode)
+  DATABASE_URL: Joi.string()
+    .uri({ scheme: ['postgres', 'postgresql'] })
+    .when('NODE_ENV', {
+      is: 'test',
+      then: Joi.allow('').optional(),
+      otherwise: Joi.required(),
+    }),
+  DIRECT_URL: Joi.string()
+    .uri({ scheme: ['postgres', 'postgresql'] })
+    .when('NODE_ENV', {
+      is: 'test',
+      then: Joi.allow('').optional(),
+      otherwise: Joi.required(),
+    }),
 
   // Auth (optional in NK-1; required starting NK-3)
   JWT_SECRET: Joi.string().min(16).allow('').optional(),

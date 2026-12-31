@@ -1,0 +1,421 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =============================================================================
+// Enums (NearKart v1.2 — docs/backend/SYSTEM_DESIGN.md §5)
+// =============================================================================
+
+enum UserRole {
+  CUSTOMER
+  BUSINESS_OWNER
+  ADMIN // Reserved for Phase 5
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum BusinessStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  SUSPENDED
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  CANCELLED_BY_CUSTOMER
+  CANCELLED_BY_BUSINESS
+  COMPLETED
+  NO_SHOW
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUND_PENDING
+  PARTIALLY_REFUNDED
+  REFUNDED
+  EXPIRED
+}
+
+enum RefundReason {
+  CUSTOMER_CANCEL
+  BUSINESS_CANCEL
+  LATE_PAYMENT_CONFLICT
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum WebhookProcessingStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum NotificationChannel {
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// =============================================================================
+// Models
+// =============================================================================
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  email             String    @unique @db.VarChar(255)
+  passwordHash      String    @db.VarChar(255)
+  firstName         String    @db.VarChar(100)
+  lastName          String    @db.VarChar(100)
+  phone             String?   @db.VarChar(30)
+  role              UserRole
+  avatarUrl         String?   @db.Text
+  avatarPublicId    String?   @db.VarChar(255)
+  emailVerified     Boolean   @default(false)
+  passwordChangedAt DateTime? @db.Timestamptz(6)
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+
+  refreshSessions  RefreshSession[]
+  authTokens       AuthToken[]
+  business         Business?
+  bookings         Booking[]
+  reviews          Review[]
+  notificationLogs NotificationLog[]
+}
+
+model RefreshSession {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @db.Uuid
+  familyId            String    @db.Uuid
+  tokenHash           String    @unique @db.VarChar(64)
+  replacedBySessionId String?   @db.Uuid
+  expiresAt           DateTime  @db.Timestamptz(6)
+  revokedAt           DateTime? @db.Timestamptz(6)
+  revokedReason       String?   @db.VarChar(120)
+  userAgent           String?   @db.VarChar(512)
+  ipAddress           String?   @db.VarChar(64)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model AuthToken {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  type      AuthTokenType
+  tokenHash String        @unique @db.VarChar(64)
+  expiresAt DateTime      @db.Timestamptz(6)
+  usedAt    DateTime?     @db.Timestamptz(6)
+  createdAt DateTime      @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, expiresAt])
+}
+
+model Business {
+  id                   String         @id @default(uuid()) @db.Uuid
+  ownerId              String         @unique @db.Uuid
+  name                 String         @db.VarChar(150)
+  slug                 String         @unique @db.VarChar(180)
+  description          String         @db.Text
+  phone                String         @db.VarChar(30)
+  email                String         @db.VarChar(255)
+  addressLine1         String         @db.VarChar(255)
+  addressLine2         String?        @db.VarChar(255)
+  city                 String         @db.VarChar(100)
+  state                String         @db.VarChar(10)
+  postalCode           String         @db.VarChar(20)
+  country              String         @default("US") @db.VarChar(2)
+  latitude             Decimal        @db.Decimal(9, 6)
+  longitude            Decimal        @db.Decimal(9, 6)
+  timezone             String         @default("America/Chicago") @db.VarChar(64)
+  status               BusinessStatus @default(DRAFT)
+  isVerified           Boolean        @default(false)
+  submittedForReviewAt DateTime?      @db.Timestamptz(6)
+  approvedAt           DateTime?      @db.Timestamptz(6)
+  cancellationHours    Int            @default(24)
+  slotIntervalMinutes  Int            @default(15)
+  minLeadTimeMinutes   Int            @default(60)
+  bufferMinutes        Int            @default(0)
+  maxAdvanceDays       Int            @default(90)
+  averageRating        Decimal        @default(0) @db.Decimal(3, 2)
+  reviewCount          Int            @default(0)
+  createdAt            DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime       @updatedAt @db.Timestamptz(6)
+
+  owner        User                  @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  categories   BusinessCategory[]
+  images       BusinessImage[]
+  hours        BusinessHours[]
+  blockedTimes BusinessBlockedTime[]
+  services     Service[]
+  bookings     Booking[]
+  reviews      Review[]
+
+  @@index([status])
+  @@index([latitude, longitude])
+  @@index([averageRating])
+}
+
+model Category {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(100)
+  slug         String   @unique @db.VarChar(120)
+  description  String?  @db.Text
+  icon         String?  @db.VarChar(100)
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  businesses BusinessCategory[]
+  services   Service[]
+}
+
+model BusinessCategory {
+  businessId String @db.Uuid
+  categoryId String @db.Uuid
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([businessId, categoryId])
+}
+
+model BusinessImage {
+  id           String   @id @default(uuid()) @db.Uuid
+  businessId   String   @db.Uuid
+  imageUrl     String   @db.Text
+  publicId     String   @db.VarChar(255)
+  altText      String?  @db.VarChar(200)
+  displayOrder Int      @default(0)
+  isCover      Boolean  @default(false) @map("is_cover")
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, displayOrder])
+}
+
+model BusinessHours {
+  id         String  @id @default(uuid()) @db.Uuid
+  businessId String  @db.Uuid
+  dayOfWeek  Int // 0 = Sunday ... 6 = Saturday
+  openTime   String? @db.VarChar(5) // "09:00"
+  closeTime  String? @db.VarChar(5) // "18:00"
+  isClosed   Boolean @default(false)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, dayOfWeek])
+}
+
+model BusinessBlockedTime {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  startAt    DateTime @db.Timestamptz(6)
+  endAt      DateTime @db.Timestamptz(6)
+  reason     String?  @db.VarChar(200)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, startAt, endAt])
+}
+
+model Service {
+  id              String   @id @default(uuid()) @db.Uuid
+  businessId      String   @db.Uuid
+  categoryId      String   @db.Uuid
+  name            String   @db.VarChar(150)
+  description     String?  @db.Text
+  durationMinutes Int
+  priceCents      Int
+  currency        String   @default("USD") @db.VarChar(3)
+  imageUrl        String?  @db.Text
+  imagePublicId   String?  @db.VarChar(255)
+  isActive        Boolean  @default(true)
+  displayOrder    Int      @default(0)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  category Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  bookings Booking[]
+
+  @@index([businessId, isActive, displayOrder])
+  @@index([categoryId])
+  @@index([priceCents])
+}
+
+model Booking {
+  id                             String        @id @default(uuid()) @db.Uuid
+  bookingNumber                  String        @unique @db.VarChar(24)
+  idempotencyKey                 String?       @db.VarChar(100)
+  customerId                     String        @db.Uuid
+  businessId                     String        @map("business_id") @db.Uuid
+  serviceId                      String        @db.Uuid
+  serviceNameSnapshot            String        @db.VarChar(150)
+  serviceDurationMinutesSnapshot Int
+  cancellationHoursSnapshot      Int
+  bufferMinutesSnapshot          Int           @default(0)
+  startAt                        DateTime      @map("start_at") @db.Timestamptz(6)
+  endAt                          DateTime      @map("end_at") @db.Timestamptz(6)
+  timezone                       String        @db.VarChar(64)
+  subtotalCents                  Int
+  taxCents                       Int
+  platformFeeCents               Int
+  totalCents                     Int
+  currency                       String        @db.VarChar(3)
+  status                         BookingStatus
+  customerNotes                  String?       @db.VarChar(500)
+  cancellationReason             String?       @db.VarChar(500)
+  cancelledAt                    DateTime?     @db.Timestamptz(6)
+  cancelledByUserId              String?       @db.Uuid
+  completedAt                    DateTime?     @db.Timestamptz(6)
+  noShowMarkedAt                 DateTime?     @db.Timestamptz(6)
+  autoCompleted                  Boolean       @default(false)
+  expiresAt                      DateTime?     @db.Timestamptz(6)
+  createdAt                      DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt                      DateTime      @updatedAt @db.Timestamptz(6)
+
+  customer         User              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  business         Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  service          Service           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  payment          Payment?
+  review           Review?
+  notificationLogs NotificationLog[]
+
+  @@unique([customerId, idempotencyKey])
+  @@index([businessId, startAt, endAt, status])
+  @@index([customerId, status])
+  @@index([status, expiresAt])
+  @@index([status, endAt])
+}
+
+model Payment {
+  id                      String        @id @default(uuid()) @db.Uuid
+  bookingId               String        @unique @db.Uuid
+  stripeCheckoutSessionId String?       @unique @db.VarChar(255)
+  stripeCheckoutUrl       String?       @db.Text
+  stripePaymentIntentId   String?       @unique @db.VarChar(255)
+  stripeChargeId          String?       @db.VarChar(255)
+  amountCents             Int
+  refundedAmountCents     Int           @default(0)
+  currency                String        @db.VarChar(3)
+  status                  PaymentStatus
+  paidAt                  DateTime?     @db.Timestamptz(6)
+  refundedAt              DateTime?     @db.Timestamptz(6)
+  failureReason           String?       @db.Text
+  anomalyFlag             Boolean       @default(false)
+  createdAt               DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt               DateTime      @updatedAt @db.Timestamptz(6)
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  refunds Refund[]
+}
+
+model Refund {
+  id             String       @id @default(uuid()) @db.Uuid
+  paymentId      String       @db.Uuid
+  stripeRefundId String?      @unique @db.VarChar(255)
+  idempotencyKey String       @unique @db.VarChar(120)
+  amountCents    Int
+  currency       String       @db.VarChar(3)
+  reason         RefundReason
+  status         RefundStatus @default(PENDING)
+  attemptCount   Int          @default(0)
+  errorMessage   String?      @db.Text
+  succeededAt    DateTime?    @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([status, updatedAt])
+}
+
+model StripeWebhookEvent {
+  id               String                  @id @default(uuid()) @db.Uuid
+  stripeEventId    String                  @unique @db.VarChar(120)
+  eventType        String                  @db.VarChar(100)
+  apiVersion       String?                 @db.VarChar(40)
+  payload          Json
+  processingStatus WebhookProcessingStatus @default(RECEIVED)
+  processedAt      DateTime?               @db.Timestamptz(6)
+  errorMessage     String?                 @db.Text
+  retryCount       Int                     @default(0)
+  redactedAt       DateTime?               @db.Timestamptz(6)
+  createdAt        DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime                @updatedAt @db.Timestamptz(6)
+
+  @@index([processingStatus, createdAt])
+}
+
+model Review {
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String   @unique @db.Uuid
+  customerId String   @db.Uuid
+  businessId String   @db.Uuid
+  rating     Int
+  comment    String?  @db.VarChar(1000)
+  isVisible  Boolean  @default(true)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+
+  booking  Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  customer User     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, isVisible])
+}
+
+model NotificationLog {
+  id                String              @id @default(uuid()) @db.Uuid
+  userId            String?             @db.Uuid
+  bookingId         String?             @db.Uuid
+  sourceEventId     String              @db.VarChar(120)
+  channel           NotificationChannel @default(EMAIL)
+  eventType         String              @db.VarChar(80)
+  providerMessageId String?             @db.VarChar(255)
+  recipient         String              @db.VarChar(255)
+  status            NotificationStatus  @default(PENDING)
+  errorMessage      String?             @db.Text
+  sentAt            DateTime?           @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @db.Timestamptz(6)
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@unique([eventType, recipient, sourceEventId])
+  @@index([status, createdAt])
+}

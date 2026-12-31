@@ -75,6 +75,8 @@ describe('validateEnv', () => {
       validateEnv({
         ...baseTestEnv(),
         NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+        DIRECT_URL: 'postgresql://user:pass@localhost:5432/nearkart',
         COOKIE_SECURE: 'true',
         STRIPE_LIVE_MODE: 'true',
         STRIPE_SECRET_KEY: 'sk_live_placeholder_key',
@@ -97,9 +99,20 @@ describe('validateEnv', () => {
       validateEnv({
         ...baseTestEnv(),
         NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+        DIRECT_URL: 'postgresql://user:pass@localhost:5432/nearkart',
         COOKIE_SECURE: 'false',
       }),
     ).toThrow(/COOKIE_SECURE/);
+  });
+
+  it('requires DATABASE_URL and DIRECT_URL outside test mode', () => {
+    expect(() =>
+      validateEnv({
+        ...baseTestEnv(),
+        NODE_ENV: 'development',
+      }),
+    ).toThrow(/DATABASE_URL/);
   });
 
   it('rejects ALLOWED_ORIGINS entries containing paths', () => {

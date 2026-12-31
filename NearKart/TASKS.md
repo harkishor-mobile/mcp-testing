@@ -42,13 +42,13 @@
 | Order | Plane ID | Task | Blocked By | Plane Status |
 | --- | --- | --- | --- | --- |
 | 1 | `NK-1` | B1 – NestJS Scaffold & Runtime Hardening | — | **`Done`** |
-| 2 | `NK-2` | B2 – Prisma & Neon PostgreSQL Setup | `NK-1` | `Backlog` |
-| 3 | `NK-3` | B3 – Authentication & User Management | `NK-1`, `NK-2` | `Backlog` |
-| 4 | `NK-4` | B4 – Cloudinary, Geoapify & Resend Integrations | `NK-1`, `NK-2` | `Backlog` |
-| 5 | `NK-5` | B5 – Categories, Business & Service Modules | `NK-2`, `NK-3`, `NK-4` | `Backlog` |
-| 6 | `NK-6` | B6 – Availability Engine & Reviews | `NK-5` | `Backlog` |
-| 7 | `NK-7` | B7 – Bookings, Pricing & Stripe TEST-Mode Payments | `NK-3`, `NK-4`, `NK-5`, `NK-6` | `Backlog` |
-| 8 | `NK-8` | B8 – Scheduled Jobs & Swagger Documentation | `NK-5`, `NK-6`, `NK-7` | `Backlog` |
+| 2 | `NK-2` | B2 – Prisma & Neon PostgreSQL Setup | `NK-1` | **`Done`** |
+| 3 | `NK-3` | B3 – Authentication & User Management | `NK-1`, `NK-2` | `Todo` |
+| 4 | `NK-4` | B4 – Cloudinary, Geoapify & Resend Integrations | `NK-1`, `NK-2` | `Todo` |
+| 5 | `NK-5` | B5 – Categories, Business & Service Modules | `NK-2`, `NK-3`, `NK-4` | `Todo` |
+| 6 | `NK-6` | B6 – Availability Engine & Reviews | `NK-5` | `Todo` |
+| 7 | `NK-7` | B7 – Bookings, Pricing & Stripe TEST-Mode Payments | `NK-3`, `NK-4`, `NK-5`, `NK-6` | `Todo` |
+| 8 | `NK-8` | B8 – Scheduled Jobs & Swagger Documentation | `NK-5`, `NK-6`, `NK-7` | `Todo` |
 | 9 | `NK-9` | F1 – Next.js Scaffold & Tooling | `NK-1` | `Backlog` |
 | 10 | `NK-10` | F2 – API Client, Authentication & Layout | `NK-9`, `NK-3` | `Backlog` |
 | 11 | `NK-11` | F3 – Authentication Lifecycle Pages | `NK-10`, `NK-3` | `Backlog` |
@@ -78,7 +78,7 @@
 ## Phase 3 – Backend Development (`fullstack/backend/`)
 
 - [x] **NestJS setup (`NK-1` / B1)** (NestJS 12, strict TS, Joi env validation + strict boolean `STRIPE_LIVE_MODE=false` fail-closed gate, Helmet, `ALLOWED_ORIGINS` CORS, `CsrfOriginGuard`, Throttler, `ValidationPipe`, `HttpExceptionFilter`, `enableShutdownHooks`, `1mb` JSON + `rawBody`, `@SkipThrottle()` `/api/v1/health`, Swagger `/api/docs`; `typecheck`/lint/build/26 unit/7 E2E/live smoke verified) — *Status: Completed*
-- [ ] **Prisma and database** (Neon PostgreSQL, `schema.prisma` with `ownerId @unique`, `RefreshSession`, `AuthToken`, `Refund`, `onDelete: Restrict`, exact types, `btree_gist` `EXCLUDE`, `pg_trgm`, `booking_number_seq`, 10-category seed) — *Status: Pending*
+- [x] **Prisma and database (`NK-2` / B2)** (Prisma `7.10.1` + `@prisma/adapter-pg`, `prisma.config.ts` → `DIRECT_URL`, pooled `DATABASE_URL`, full v1.2 schema + migration `20261231093000_init_nearkart_schema` with `btree_gist`/`pg_trgm`/`booking_number_seq`/cover index/`booking_no_overlap_confirmed`/8 `CHECK`s applied to Neon `development` branch; 10-category idempotent seed, `PrismaExceptionFilter`, live `/health` DB ping; constraints, 27 unit, 7 E2E, live health/shutdown verified) — *Status: Completed*
 - [ ] **Authentication** (register, login, `15m` access JWT, rotating `RefreshSession` + reuse detection, logout, logout-all, forgot/reset/change password, email verify, `ADMIN` self-reg blocked) — *Status: Pending*
 - [ ] **User module** (profile fetch/update, magic-byte avatar upload) — *Status: Pending*
 - [ ] **Business module** (Greater Austin Haversine `$queryRaw` + `pg_trgm` search, single-business owner CRUD, `submit-for-review`, `pause`/`resume`, gallery max 15 + single `isCover`) — *Status: Pending*

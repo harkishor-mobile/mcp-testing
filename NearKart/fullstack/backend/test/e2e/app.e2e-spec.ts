@@ -66,6 +66,7 @@ describe('NearKart Backend Runtime Hardening (e2e)', () => {
       service: 'nearkart-backend',
       environment: 'test',
       stripeMode: 'test',
+      database: 'unconfigured',
     });
     expect(typeof res.body.timestamp).toBe('string');
     expect(res.headers['x-request-id']).toBeDefined();

@@ -6,6 +6,7 @@ import { CsrfOriginGuard } from './common/guards/csrf-origin.guard';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './modules/health/health.module';
+import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { HealthModule } from './modules/health/health.module';
         limit: 60,
       },
     ]),
+    PrismaModule,
     HealthModule,
   ],
   providers: [

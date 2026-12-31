@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import express, { type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import type { ValidatedEnv } from './config/env.validation';
 
 export type RawBodyRequest = Request & { rawBody?: Buffer };
@@ -56,8 +57,8 @@ export function configureApp(app: NestExpressApplication): {
     }),
   );
 
-  // Normalized JSON error responses (never leak internals)
-  app.useGlobalFilters(new HttpExceptionFilter());
+  // Normalized JSON error responses (specific Prisma filter registered after catch-all for LIFO order)
+  app.useGlobalFilters(new HttpExceptionFilter(), new PrismaExceptionFilter());
 
   // Swagger OpenAPI documentation at /api/docs
   const swaggerConfig = new DocumentBuilder()
