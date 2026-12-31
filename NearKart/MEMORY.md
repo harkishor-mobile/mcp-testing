@@ -17,6 +17,19 @@
 - **Development Phase – In Progress** *(explicitly authorized 2026-12-31 after v1.2 independent architecture review `APPROVED` in `docs/REVIEW_REPORT_V1_2.md`)*
 - **Stripe Mode:** **TEST mode only** (`STRIPE_LIVE_MODE=false`). Live payments remain **STRICTLY BLOCKED**.
 
+## Mandatory Plane Task Status Workflow (Permanent Rule)
+- **Before starting any task:** locate Plane task → move `Backlog` → **`In Progress`** → verify transition → only then implement.
+- **After implementation:** move to **`Done`** only when complete, acceptance criteria pass, and required checks/tests succeed; return unfinished/blocked tasks to **`Backlog`** (documenting blocker); move abandoned scope to **`Cancelled`**.
+- Always verify the final Plane status. Applies to every backend and frontend task without exception.
+
+## Plane Project Management
+- **Workspace:** `MCP Testing` (`slug`: `mcp-testing-dev`, `id`: `5bb0780b-81b5-4934-931e-3b282ef513b4`)
+- **Project:** `NearKart` (`identifier`: **`NK`**, `id`: `80452b24-ca51-45e5-9270-7ae3ae355f93`, timezone: `America/Chicago`)
+- **Verified Assignee / Lead:** `Har Kishor` (`harkishor`, `harkishor@cssoftsolutions.com`, ID: `1dd42865-4bf8-4921-a955-403c6d67759e`)
+- **Tasks Created (all in `Backlog`, backend-first with `blocked_by` dependencies):**
+  - Backend: `NK-1` (B1) → `NK-8` (B8)
+  - Frontend: `NK-9` (F1) → `NK-14` (F6)
+
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
 - Single boolean env var `STRIPE_LIVE_MODE` (strict parsing: accepts only literal `"true"` or `"false"`; reject arbitrary strings at startup).
 - `false` → **Stripe TEST mode** (validate `sk_test_` / `pk_test_` prefixes; test webhook secret `whsec_`).
@@ -78,4 +91,7 @@
 - Created and recorded all 16 approved ADRs in `docs/ARCHITECTURE_DECISIONS.md` (frozen).
 - Applied v1.2 targeted patch resolving `CRIT-1`–`5`, `HIGH-1`–`8`, `MED-1`–`8`, `LOW-1`–`5`, and `NEW-1`–`11` across project docs.
 - Transitioned project phase to **Development Phase – In Progress** (Stripe TEST mode only).
+- Created Plane project `NearKart` (`NK`) with 14 dependency-linked `Backlog` tasks (`NK-1`–`NK-8` backend, `NK-9`–`NK-14` frontend) assigned to `harkishor`.
+- Added permanent Mandatory Plane Task Status Workflow rule across `.agent/rules/PROJECT_RULES.md`, `.agent/skills/nearkart/SKILL.md`, `MEMORY.md`, `TASKS.md`, and `README.md`.
+- Created development environment templates: `NearKart/fullstack/backend/example.env` and `NearKart/fullstack/frontend/example.env` (safe placeholders only, `STRIPE_LIVE_MODE=false`, zero backend secrets in frontend).
 - No application code, apps, packages, or database migrations created yet.

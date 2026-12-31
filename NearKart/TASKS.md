@@ -1,6 +1,7 @@
 # NearKart — Project Tasks Tracker
 
 > **Current Phase:** **Development Phase – In Progress** *(Authorized 2026-12-31 · Stripe TEST mode only)*  
+> **Plane Project:** `NearKart` (**`NK`**, workspace: `mcp-testing-dev`, project ID: `80452b24-ca51-45e5-9270-7ae3ae355f93`) · **Assignee:** `harkishor` (`1dd42865-4bf8-4921-a955-403c6d67759e`)  
 > **Statuses:** `Pending` · `In Progress` · `Completed`  
 > **Rule:** Never mark a task `Completed` without implementation and verification. Live Stripe payments remain strictly blocked.
 
@@ -20,6 +21,8 @@
 - [x] **Fresh independent architecture review (v1.2)** (`docs/REVIEW_REPORT_V1_2.md` — Verdict: `APPROVED`, Stripe test mode only) — *Status: Completed*
 - [x] **Final go-ahead approval to start development** (explicitly authorized 2026-12-31 — **TEST mode only**) — *Status: Completed*
 
+- [x] **Mandatory Plane workflow rule & dev environment templates** (updated `PROJECT_RULES.md`, `SKILL.md`, `MEMORY.md`, `TASKS.md`, `README.md`; created `fullstack/backend/example.env` and `fullstack/frontend/example.env` with safe placeholders only & `STRIPE_LIVE_MODE=false`) — *Status: Completed*
+
 ### Pre-Production Legal, Accounting & Live-Payment Authorization Gate
 - [ ] **Production Live-Payment Authorization Gate (`STRIPE_LIVE_MODE=true` fail-closed)** — keep `STRIPE_LIVE_MODE=true` throwing explicit startup/payment config error (no live Checkout, no live webhook confirmation, no fallback to test) until all blockers below clear and explicit production sign-off is granted — *Status: Pending (Blocked)*
 - [ ] **Validate single-account Stripe payment/payout & 1099-K compliance (`ADR-01`)** — *Status: Pending (Blocker before live payments)*
@@ -27,6 +30,31 @@
 - [ ] **Review cancellation, refund & late-payment auto-refund T&C disclosures (`ADR-08`, `ADR-10`)** — *Status: Pending*
 - [ ] **Confirm production custom domains (`www.*` / `api.*`) & verified Resend sender domain** — *Status: Pending*
 - [ ] **Confirm post-launch KPI targets (`BG-1`–`BG-5`) & `WEBHOOK_PAYLOAD_RETENTION_DAYS` (`90` vs. chargeback window, `NEW-6`)** — *Status: Pending*
+
+---
+
+> **Mandatory Plane Workflow (Permanent Rule):** Before starting any task, find it in Plane → move **`Backlog` → `In Progress`** → verify → implement. After work: **`Done`** only when complete & verified; **`Backlog`** if unfinished/blocked (document blocker); **`Cancelled`** if abandoned. Always verify final Plane status.
+
+---
+
+## Plane Task Sync (Verified — All `Backlog`, Assigned to `harkishor`)
+
+| Order | Plane ID | Task | Blocked By | Plane Status |
+| --- | --- | --- | --- | --- |
+| 1 | `NK-1` | B1 – NestJS Scaffold & Runtime Hardening | — | `Backlog` |
+| 2 | `NK-2` | B2 – Prisma & Neon PostgreSQL Setup | `NK-1` | `Backlog` |
+| 3 | `NK-3` | B3 – Authentication & User Management | `NK-1`, `NK-2` | `Backlog` |
+| 4 | `NK-4` | B4 – Cloudinary, Geoapify & Resend Integrations | `NK-1`, `NK-2` | `Backlog` |
+| 5 | `NK-5` | B5 – Categories, Business & Service Modules | `NK-2`, `NK-3`, `NK-4` | `Backlog` |
+| 6 | `NK-6` | B6 – Availability Engine & Reviews | `NK-5` | `Backlog` |
+| 7 | `NK-7` | B7 – Bookings, Pricing & Stripe TEST-Mode Payments | `NK-3`, `NK-4`, `NK-5`, `NK-6` | `Backlog` |
+| 8 | `NK-8` | B8 – Scheduled Jobs & Swagger Documentation | `NK-5`, `NK-6`, `NK-7` | `Backlog` |
+| 9 | `NK-9` | F1 – Next.js Scaffold & Tooling | `NK-1` | `Backlog` |
+| 10 | `NK-10` | F2 – API Client, Authentication & Layout | `NK-9`, `NK-3` | `Backlog` |
+| 11 | `NK-11` | F3 – Authentication Lifecycle Pages | `NK-10`, `NK-3` | `Backlog` |
+| 12 | `NK-12` | F4 – Public Discovery & Business Profiles | `NK-10`, `NK-4`, `NK-5`, `NK-6` | `Backlog` |
+| 13 | `NK-13` | F5 – Booking & Checkout UI | `NK-10`, `NK-12`, `NK-6`, `NK-7` | `Backlog` |
+| 14 | `NK-14` | F6 – Customer & Owner Dashboards | `NK-10`, `NK-11`, `NK-13`, `NK-5`, `NK-6`, `NK-7`, `NK-8` | `Backlog` |
 
 ---
 

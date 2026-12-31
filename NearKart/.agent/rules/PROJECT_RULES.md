@@ -14,7 +14,7 @@ These rules apply to all developers and AI coding agents working inside the `Nea
 
 ## 2. Security, Auth & Configuration
 7. **No Hardcoded Secrets:** Never hardcode API keys, DB URLs, JWT secrets, Stripe secrets, or credentials anywhere in code, tests, or docs.
-8. **Use Environment Variables:** Load all secrets and runtime config via validated environment variables; keep `.env.example` updated with placeholders only. Rely on the single root `Learning/.gitignore` — never create duplicate `.gitignore` files inside `NearKart/`.
+8. **Use Environment Variables:** Load all secrets and runtime config via validated environment variables; keep `fullstack/backend/example.env` and `fullstack/frontend/example.env` updated with safe placeholders only. Never expose backend secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `JWT_SECRET`, `DATABASE_URL`, `RESEND_API_KEY`, `GEOAPIFY_API_KEY`, `CLOUDINARY_API_SECRET`) to frontend code. Rely on the single root `Learning/.gitignore` — never create duplicate `.gitignore` files inside `NearKart/`.
 9. **Secure Auth & CSRF (`ADR-05`–`ADR-07`):**
    - Hash passwords with `bcrypt` (cost 12); hash refresh/reset/verify tokens with SHA-256.
    - Use `15m` access JWT + rotating DB-backed `RefreshSession` with family reuse detection.
@@ -26,7 +26,11 @@ These rules apply to all developers and AI coding agents working inside the `Nea
 12. **Proper Error Handling:** Return normalized, safe JSON errors via `HttpExceptionFilter` / `PrismaExceptionFilter`. Never leak stack traces, SQL errors, `passwordHash`, or `tokenHash`.
 
 ## 3. Payments, Booking & Concurrency Safety (`ADR-01`, `ADR-02`, `ADR-08`–`ADR-15`)
-13. **No Live Payments Before Legal/Accounting Sign-Off:** Never enable Stripe live keys until Texas/Austin sales-tax treatment (`ADR-02`) and single-account payment/payout compliance (`ADR-01`) are professionally validated.
+13. **Stripe Environment Mode & No Live Payments Before Legal/Accounting Sign-Off:**
+    - Use strict boolean `STRIPE_LIVE_MODE=false` (`"true"` / `"false"` only; reject arbitrary strings at startup).
+    - Validate Stripe credential prefixes match the selected mode (`sk_test_`/`pk_test_` for `false`; `sk_live_`/`pk_live_` for `true`).
+    - Never silently fall back from live to test mode.
+    - Until Texas/Austin sales-tax treatment (`ADR-02`), single-account payment/payout compliance (`ADR-01`), and explicit production authorization are completed, **`STRIPE_LIVE_MODE=true` must fail closed** (no live Checkout Sessions, no live webhook confirmation, explicit configuration error).
 14. **Backend-Only Pricing:** Compute `subtotalCents`, `taxCents`, `platformFeeCents`, and `totalCents` strictly server-side in integer cents (`priceCents >= 50`). Never trust frontend totals or redirects (`success_url`).
 15. **Double-Booking & Lifecycle Safety:** Always use 64-bit PostgreSQL advisory locks (`hashtextextended`), preserve the `btree_gist` `EXCLUDE` constraint on `CONFIRMED` bookings, enforce `onDelete: Restrict` on financial relations, and enforce business scheduling parameters identically in slot calculation and `POST /bookings`.
 16. **Two-Step Idempotent Webhooks & Safe Refunds:**
@@ -41,4 +45,20 @@ These rules apply to all developers and AI coding agents working inside the `Nea
 17. **Preserve Frozen Stack & Folder Structure:** Do not change the frozen technology stack or rename/move/delete `docs/`, `fullstack/frontend/`, `fullstack/backend/`, `fullstack/admin/`.
 18. **No Unrelated Changes:** Keep edits strictly scoped to the task. Do not silently invent business policies.
 19. **Keep Docs Synchronized:** Update `docs/`, `MEMORY.md`, `TASKS.md`, and `ARCHITECTURE_DECISIONS.md` whenever decisions change.
-20. **Documentation-First & Verification Gate:** Follow `Requirements → Design → Architecture Review → Development`. Do not start coding until a fresh architecture review confirms all critical issues are resolved. Never mark tasks `Completed` in `TASKS.md` without verification. Never commit or push unless explicitly instructed.
+20. **Documentation-First & Verification Gate:** Follow `Requirements → Design → Architecture Review → Development`. Never mark tasks `Completed` in `TASKS.md` or `Done` in Plane without completed implementation and verified checks/tests. Never commit or push unless explicitly instructed.
+
+## 5. Mandatory Plane Task Status Workflow (Permanent Project Rule)
+Applies to **every** NearKart backend and frontend task, without exception (Plane project: `NearKart` / **`NK`**):
+
+**Before starting any task:**
+1. Find the corresponding Plane task (`NK-1`–`NK-14`, or subsequent approved tasks).
+2. Move its status from **`Backlog`** to **`In Progress`**.
+3. Verify the status change succeeded in Plane.
+4. Only then begin implementation.
+
+**After implementation:**
+- **`Done`:** Move to `Done` **only** when implementation is complete, acceptance criteria are satisfied, and required checks/tests pass.
+- **`Backlog`:** If work is unfinished or blocked (document the blocker) but still planned, return it to `Backlog` unless actively being worked on.
+- **`Cancelled`:** If the task is no longer required or its scope is abandoned, move it to `Cancelled`.
+
+Always verify the final Plane status after every transition. Never mark incomplete or unverified work as `Done`.

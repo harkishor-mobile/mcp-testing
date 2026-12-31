@@ -9,9 +9,10 @@
 
 **Current Phase:** **Development Phase – In Progress** *(Authorized 2026-12-31)*  
 The independent **v1.2** architecture review is **`APPROVED`** ([REVIEW_REPORT_V1_2.md](./docs/REVIEW_REPORT_V1_2.md)). All 16 ADRs (`ADR-01`–`ADR-16`) and the technology stack are frozen.  
-Development runs in **Stripe TEST mode only** via strict boolean `STRIPE_LIVE_MODE=false`. **`STRIPE_LIVE_MODE=true` must fail closed** until legal/accounting validation (`ADR-01`, `ADR-02`, `NEW-6`, T&C disclosures) and explicit production authorization are completed.
+Development runs in **Stripe TEST mode only** via strict boolean `STRIPE_LIVE_MODE=false`. **`STRIPE_LIVE_MODE=true` must fail closed** until legal/accounting validation (`ADR-01`, `ADR-02`, `NEW-6`, T&C disclosures) and explicit production authorization are completed.  
+Every backend and frontend task follows the **Mandatory Plane Task Status Workflow** (`Backlog → In Progress → verify → implement → Done / Backlog / Cancelled`) defined in [PROJECT_RULES.md](./.agent/rules/PROJECT_RULES.md).
 
-No application code has been written yet — development preparation and execution plan come first.
+Development environment templates are located at `fullstack/backend/example.env` and `fullstack/frontend/example.env` (safe placeholders only; never commit real `.env` files).
 
 Development sequence:  
 `Requirements → Design → Architecture Review → ADR Resolution → v1.2 Review (APPROVED) → Development (Stripe Test Mode)`
@@ -41,8 +42,8 @@ Learning/
     │   └── backend/
     │       └── SYSTEM_DESIGN.md       # NestJS, Prisma & Stripe webhook design (v1.2)
     ├── fullstack/
-    │   ├── frontend/                  # Next.js (App Router) + TypeScript (Phase 2)
-    │   ├── backend/                   # NestJS + TypeScript + Prisma (Phase 3)
+    │   ├── frontend/                  # Next.js (App Router) + TypeScript (Phase 2) — contains example.env
+    │   ├── backend/                   # NestJS + TypeScript + Prisma (Phase 3) — contains example.env
     │   └── admin/                     # Admin portal (Phase 5 — Future)
     ├── MEMORY.md                      # Approved decisions, blockers & current phase
     ├── TASKS.md                       # Phased task tracker
