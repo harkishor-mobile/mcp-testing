@@ -64,6 +64,7 @@
 | 18 | `NK-18` | F2 – Payment Email Notifications via Resend *(additional feature)* | `NK-4`, `NK-7` | `Backlog` *(High priority; planning only)* |
 | 19 | `NK-19` | INFRA – Migrate Resend to Gmail SMTP (Nodemailer) & Secure 6-Digit OTP | `NK-4`, `NK-11`, `NK-20` | `Backlog` *(implemented uncommitted; 137 unit / 23 E2E / 28 FE unit / builds & live Gmail SMTP `verify()` + 3 sends passed; pending `OTP_HASH_SECRET` in local `backend/.env` & live API round-trip / browser QA)* |
 | 20 | `NK-20` | CHORE – Defer All OTP & Outbound Email Delivery (Backend + Frontend) | `NK-4`, `NK-11` | **`Done`** *(centralized `EMAIL_DELIVERY_ENABLED` + `NEXT_PUBLIC_EMAIL_DELIVERY_ENABLED` gate retained)* |
+| 21 | `NK-21` | UI/UX – Premium Email Template System & 7-Template Design Preview | `NK-4`, `NK-19` | **`In Progress`** *(integrated uncommitted; 147 unit / 23 E2E / 29 FE unit / builds / 4 live Gmail SMTP emails / rendered auth screenshots PASS; awaiting user inbox check + click-through before `Done`)* |
 
 ---
 

@@ -11,6 +11,8 @@ import type {
   ResetPasswordPayload,
   VerifyEmailPayload,
   VerifyEmailResponse,
+  VerifyResetOtpPayload,
+  VerifyResetOtpResponse,
 } from '@/types/auth';
 
 export const authApi = {
@@ -81,6 +83,12 @@ export const authApi = {
 
   async forgotPassword(email: string): Promise<void> {
     await api.post<Record<string, never>>('/auth/forgot-password', { email }, { skipAuth: true });
+  },
+
+  verifyResetOtp(payload: VerifyResetOtpPayload): Promise<VerifyResetOtpResponse> {
+    return api.post<VerifyResetOtpResponse>('/auth/verify-reset-otp', payload, {
+      skipAuth: true,
+    });
   },
 
   /** The backend revokes every session, so any local tokens are cleared as well. */

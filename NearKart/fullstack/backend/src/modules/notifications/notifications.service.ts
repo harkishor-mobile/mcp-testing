@@ -12,12 +12,14 @@ import {
   buildBookingExpiredEmail,
   buildEmailVerificationOtpEmail,
   buildLatePaymentRefundEmail,
-  buildPasswordResetEmail,
+  buildPasswordRecoveryOtpEmail,
+  buildPasswordResetSuccessEmail,
   buildPaymentFailedEmail,
   buildWelcomeEmail,
   type BookingEmailContext,
   type RenderedEmailTemplate,
 } from './notifications.templates';
+import type { EmailBrandOptions } from './templates';
 
 export interface SendEmailResult {
   outcome: 'sent' | 'skipped_duplicate' | 'deferred' | 'failed';
@@ -178,16 +180,24 @@ export class NotificationsService implements OnModuleInit {
     }
   }
 
+  private getBrandOptions(): EmailBrandOptions {
+    return {
+      appUrl: this.frontendUrl,
+      supportEmail: this.fromEmail ?? undefined,
+    };
+  }
+
   async sendWelcomeEmail(params: {
     userId: string;
     email: string;
     firstName: string;
   }): Promise<SendEmailResult> {
+    const base = this.frontendUrl.replace(/\/+$/, '');
     return this.sendTemplate({
       userId: params.userId,
       recipient: params.email,
       sourceEventId: `user:${params.userId}:welcome`,
-      template: buildWelcomeEmail(params.firstName, this.frontendUrl),
+      template: buildWelcomeEmail(params.firstName, `${base}/search`, this.getBrandOptions()),
     });
   }
 
@@ -202,24 +212,51 @@ export class NotificationsService implements OnModuleInit {
       userId: params.userId,
       recipient: params.email,
       sourceEventId: `auth:${params.tokenId}`,
-      template: buildEmailVerificationOtpEmail(params.firstName, params.otp),
+      template: buildEmailVerificationOtpEmail(
+        params.firstName,
+        params.otp,
+        this.getBrandOptions(),
+      ),
     });
   }
 
-  async sendPasswordResetLink(params: {
+  async sendPasswordRecoveryOtp(params: {
     userId: string;
     email: string;
     firstName: string;
-    rawToken: string;
+    otp: string;
     tokenId: string;
   }): Promise<SendEmailResult> {
-    const base = this.frontendUrl.replace(/\/+$/, '');
-    const resetUrl = `${base}/reset-password?token=${encodeURIComponent(params.rawToken)}`;
     return this.sendTemplate({
       userId: params.userId,
       recipient: params.email,
       sourceEventId: `auth:${params.tokenId}`,
-      template: buildPasswordResetEmail(params.firstName, resetUrl),
+      template: buildPasswordRecoveryOtpEmail(
+        params.firstName,
+        params.otp,
+        this.getBrandOptions(),
+      ),
+    });
+  }
+
+  async sendPasswordResetSuccess(params: {
+    userId: string;
+    email: string;
+    firstName: string;
+    tokenId: string;
+    completedAtLabel?: string;
+  }): Promise<SendEmailResult> {
+    const base = this.frontendUrl.replace(/\/+$/, '');
+    return this.sendTemplate({
+      userId: params.userId,
+      recipient: params.email,
+      sourceEventId: `auth:${params.tokenId}:reset-success`,
+      template: buildPasswordResetSuccessEmail(
+        params.firstName,
+        `${base}/login`,
+        params.completedAtLabel,
+        this.getBrandOptions(),
+      ),
     });
   }
 
@@ -233,19 +270,20 @@ export class NotificationsService implements OnModuleInit {
     ownerEmail: string;
     ownerContext: BookingEmailContext;
   }): Promise<void> {
+    const brand = this.getBrandOptions();
     await this.sendTemplate({
       userId: params.customerUserId,
       bookingId: params.bookingId,
       recipient: params.customerEmail,
       sourceEventId: params.sourceEventId,
-      template: buildBookingConfirmedCustomerEmail(params.customerContext),
+      template: buildBookingConfirmedCustomerEmail(params.customerContext, brand),
     });
     await this.sendTemplate({
       userId: params.ownerUserId,
       bookingId: params.bookingId,
       recipient: params.ownerEmail,
       sourceEventId: params.sourceEventId,
-      template: buildBookingConfirmedOwnerEmail(params.ownerContext),
+      template: buildBookingConfirmedOwnerEmail(params.ownerContext, brand),
     });
   }
 
@@ -259,19 +297,20 @@ export class NotificationsService implements OnModuleInit {
     ownerEmail: string;
     ownerContext: BookingEmailContext;
   }): Promise<void> {
+    const brand = this.getBrandOptions();
     await this.sendTemplate({
       userId: params.customerUserId,
       bookingId: params.bookingId,
       recipient: params.customerEmail,
       sourceEventId: params.sourceEventId,
-      template: buildBookingCancelledCustomerEmail(params.customerContext),
+      template: buildBookingCancelledCustomerEmail(params.customerContext, brand),
     });
     await this.sendTemplate({
       userId: params.ownerUserId,
       bookingId: params.bookingId,
       recipient: params.ownerEmail,
       sourceEventId: params.sourceEventId,
-      template: buildBookingCancelledOwnerEmail(params.ownerContext),
+      template: buildBookingCancelledOwnerEmail(params.ownerContext, brand),
     });
   }
 
@@ -287,7 +326,7 @@ export class NotificationsService implements OnModuleInit {
       bookingId: params.bookingId,
       recipient: params.email,
       sourceEventId: params.sourceEventId,
-      template: buildPaymentFailedEmail(params.context),
+      template: buildPaymentFailedEmail(params.context, this.getBrandOptions()),
     });
   }
 
@@ -303,7 +342,7 @@ export class NotificationsService implements OnModuleInit {
       bookingId: params.bookingId,
       recipient: params.email,
       sourceEventId: params.sourceEventId,
-      template: buildBookingExpiredEmail(params.context),
+      template: buildBookingExpiredEmail(params.context, this.getBrandOptions()),
     });
   }
 
@@ -319,13 +358,13 @@ export class NotificationsService implements OnModuleInit {
       bookingId: params.bookingId,
       recipient: params.email,
       sourceEventId: params.sourceEventId,
-      template: buildLatePaymentRefundEmail(params.context),
+      template: buildLatePaymentRefundEmail(params.context, this.getBrandOptions()),
     });
   }
 
   async sendTemplate(params: SendTemplateParams): Promise<SendEmailResult> {
     const recipient = params.recipient.trim().toLowerCase();
-    const { eventType, subject, html } = params.template;
+    const { eventType, subject, html, text } = params.template;
 
     // Outbound email delivery disabled gate: zero network calls, zero fake SENT logs.
     if (!this.emailDeliveryEnabled) {
@@ -404,6 +443,7 @@ export class NotificationsService implements OnModuleInit {
         to: recipient,
         subject,
         html,
+        text,
       });
 
       const rejected = Array.isArray(info.rejected) ? info.rejected : [];

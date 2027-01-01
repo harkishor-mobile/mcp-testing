@@ -375,6 +375,17 @@ describe('NearKart Auth & Users — ADR-17 & ADR-18 Bearer JSON (e2e)', () => {
       .send({ email: 'nobody@example.com' })
       .expect(503);
 
+    // verify-reset-otp rejects invalid codes and validates 6-digit format
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/verify-reset-otp')
+      .send({ email: 'customer@example.com', otp: '12ab56' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/verify-reset-otp')
+      .send({ email: 'customer@example.com', otp: '004291' })
+      .expect(400);
+
     // 5. Bearer GET /auth/me succeeds and preserves unverified status
     const meRes = await request(app.getHttpServer())
       .get('/api/v1/auth/me')

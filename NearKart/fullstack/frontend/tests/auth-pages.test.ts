@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { strings } from '@/config/strings';
 import { ApiClientError } from '@/lib/api-client';
 import { toFormErrors } from '@/lib/form-errors';
+import {
+  clearOtpDigitAt,
+  sanitizeOtpDigits,
+  splitOtpDigits,
+  updateOtpDigitAt,
+} from '@/lib/otp';
 import { getPostAuthPath, getSafeNextPath, withNext } from '@/lib/post-auth-path';
 import { validateEmail, validateNewPassword, validateOtp } from '@/lib/validation';
 
@@ -49,5 +56,15 @@ describe('form errors and validation', () => {
     assert.ok(validateOtp('4291'));
     assert.equal(validateOtp('004291'), undefined);
     assert.equal(validateOtp('123456'), undefined);
+  });
+
+  it('supports leading-zero-safe OTP input helpers and OTP recovery copy', () => {
+    assert.equal(sanitizeOtpDigits('Your code is 00-42-91!'), '004291');
+    assert.deepEqual(splitOtpDigits('0042'), ['0', '0', '4', '2', '', '']);
+    assert.equal(updateOtpDigitAt('0042', 4, '91'), '004291');
+    assert.equal(clearOtpDigitAt('004291', 1), '04291');
+    assert.ok(strings.auth.forgotText.includes('6-digit recovery code'));
+    assert.ok(!strings.auth.forgotSubmit.toLowerCase().includes('link'));
+    assert.equal(strings.auth.resetDoneTitle, 'Password Reset Successful!');
   });
 });

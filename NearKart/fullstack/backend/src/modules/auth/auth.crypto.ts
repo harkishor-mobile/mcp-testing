@@ -18,6 +18,14 @@ export function hashEmailOtp(userId: string, otp: string, secret: string): strin
   return hmacSha256Hex(secret, `email-otp:${userId}:${otp}`);
 }
 
+/**
+ * Distinct domain-separated HMAC-SHA256 hash for Password Recovery OTPs.
+ * Ensures an email-verification OTP can never be replayed for password recovery or vice versa.
+ */
+export function hashPasswordRecoveryOtp(userId: string, otp: string, secret: string): string {
+  return hmacSha256Hex(secret, `password-recovery-otp:${userId}:${otp}`);
+}
+
 export function hashPasswordResetToken(token: string): string {
   return sha256Hex(`password-reset:${token}`);
 }

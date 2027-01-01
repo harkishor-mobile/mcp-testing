@@ -299,7 +299,8 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
       isEmailDeliveryEnabled: jest.fn().mockReturnValue(true),
       sendWelcomeEmail: jest.fn().mockResolvedValue(undefined),
       sendEmailVerificationOtp: jest.fn().mockResolvedValue({ outcome: 'sent' }),
-      sendPasswordResetLink: jest.fn().mockResolvedValue(undefined),
+      sendPasswordRecoveryOtp: jest.fn().mockResolvedValue({ outcome: 'sent' }),
+      sendPasswordResetSuccess: jest.fn().mockResolvedValue({ outcome: 'sent' }),
     } as unknown as jest.Mocked<AuthMailService>;
 
     authService = new AuthService(
@@ -568,10 +569,10 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
     expect(store.sessions[1].revokedReason).toBe('LOGOUT_ALL');
   });
 
-  it('handles forgot-password without enumeration and reset-password revokes all sessions', async () => {
+  it('handles 2-step Password Recovery OTP without enumeration, blocks cross-purpose OTP reuse, revokes sessions, and sends reset-success email', async () => {
     const missing = await authService.forgotPassword({ email: 'nobody@example.com' });
     expect(missing).toEqual({});
-    expect(mailMock.sendPasswordResetLink).not.toHaveBeenCalled();
+    expect(mailMock.sendPasswordRecoveryOtp).not.toHaveBeenCalled();
 
     await authService.register(
       {
@@ -583,21 +584,75 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
       },
       createMockReq(),
     );
+    const verifyEmailOtp = mailMock.sendEmailVerificationOtp.mock.calls[0][0].otp;
 
     await authService.forgotPassword({ email: 'reset@example.com' });
-    expect(mailMock.sendPasswordResetLink).toHaveBeenCalledTimes(1);
+    expect(mailMock.sendPasswordRecoveryOtp).toHaveBeenCalledTimes(1);
 
-    const rawResetToken = mailMock.sendPasswordResetLink.mock.calls[0][0].rawToken;
-    expect(store.tokens.find((t) => t.type === AuthTokenType.PASSWORD_RESET)?.tokenHash).toBe(
-      hashPasswordResetToken(rawResetToken),
-    );
+    const recoveryOtp = mailMock.sendPasswordRecoveryOtp.mock.calls[0][0].otp;
+    expect(recoveryOtp).toMatch(/^\d{6}$/);
 
-    await authService.resetPassword({ token: rawResetToken, newPassword: 'NewPassword2!' });
+    // Silent cooldown prevents spam without revealing account existence
+    await authService.forgotPassword({ email: 'reset@example.com' });
+    expect(mailMock.sendPasswordRecoveryOtp).toHaveBeenCalledTimes(1);
+
+    // Cross-purpose isolation: email-verification OTP MUST NOT pass password recovery!
+    if (verifyEmailOtp !== recoveryOtp) {
+      await expect(
+        authService.verifyResetOtp({ email: 'reset@example.com', otp: verifyEmailOtp }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+
+    // Wrong OTP increments attempts
+    const badOtp = recoveryOtp === '000000' ? '999999' : '000000';
+    await expect(
+      authService.verifyResetOtp({ email: 'reset@example.com', otp: badOtp }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    // Valid recovery OTP cannot be used for email verification either!
+    if (verifyEmailOtp !== recoveryOtp) {
+      await expect(
+        authService.verifyEmail({ email: 'reset@example.com', otp: recoveryOtp }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+
+    // Valid recovery OTP returns short-lived single-use reset authorization
+    const verified = await authService.verifyResetOtp({
+      email: 'reset@example.com',
+      otp: recoveryOtp,
+    });
+    expect(verified.expiresIn).toBe(600);
+    expect(verified.resetToken.length).toBeGreaterThanOrEqual(32);
+
+    // Reusing consumed recovery OTP fails
+    await expect(
+      authService.verifyResetOtp({ email: 'reset@example.com', otp: recoveryOtp }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    // Raw OTP itself cannot be passed directly to resetPassword
+    await expect(
+      authService.resetPassword({ token: recoveryOtp, newPassword: 'NewPassword2!' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(
+      store.tokens.some((t) => t.tokenHash === hashPasswordResetToken(verified.resetToken)),
+    ).toBe(true);
+
+    // Reset completes, revokes sessions, and emails Password Reset Successful!
+    await authService.resetPassword({
+      token: verified.resetToken,
+      newPassword: 'NewPassword2!',
+    });
     expect(store.sessions[0].revokedReason).toBe('PASSWORD_RESET');
     expect(store.users[0].passwordChangedAt).not.toBeNull();
+    expect(mailMock.sendPasswordResetSuccess).toHaveBeenCalledTimes(1);
 
+    // Reset authorization token is single-use
     await expect(
-      authService.resetPassword({ token: rawResetToken, newPassword: 'AnotherPassword3!' }),
+      authService.resetPassword({
+        token: verified.resetToken,
+        newPassword: 'AnotherPassword3!',
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
 
     await expect(
@@ -606,6 +661,45 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
         createMockReq(),
       ),
     ).resolves.toMatchObject({ user: { email: 'reset@example.com' } });
+  }, 15_000);
+
+  it('locks password recovery OTP after 5 invalid attempts and rejects expired OTPs', async () => {
+    await authService.register(
+      {
+        email: 'lock@example.com',
+        password: 'OldPassword1!',
+        firstName: 'Sam',
+        lastName: 'Lock',
+        role: 'CUSTOMER',
+      },
+      createMockReq(),
+    );
+    await authService.forgotPassword({ email: 'lock@example.com' });
+    const recoveryOtp = mailMock.sendPasswordRecoveryOtp.mock.calls[0][0].otp;
+    const wrongOtp = recoveryOtp === '111111' ? '222222' : '111111';
+
+    for (let i = 0; i < 5; i += 1) {
+      await expect(
+        authService.verifyResetOtp({ email: 'lock@example.com', otp: wrongOtp }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+
+    // Even the real OTP is rejected after lockout
+    await expect(
+      authService.verifyResetOtp({ email: 'lock@example.com', otp: recoveryOtp }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    // Advance past cooldown and test expiry
+    const recToken = store.tokens.find((t) => t.type === AuthTokenType.PASSWORD_RESET)!;
+    recToken.createdAt = new Date(Date.now() - 120_000);
+    await authService.forgotPassword({ email: 'lock@example.com' });
+    const freshOtp = mailMock.sendPasswordRecoveryOtp.mock.calls[1][0].otp;
+    const freshRow = store.tokens[store.tokens.length - 1];
+    freshRow.expiresAt = new Date(Date.now() - 1_000);
+
+    await expect(
+      authService.verifyResetOtp({ email: 'lock@example.com', otp: freshOtp }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('change-password rotates matching refreshToken family and revokes others; revokes all when omitted', async () => {
@@ -702,7 +796,7 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
     await expect(
       authService.forgotPassword({ email: 'nonexistent@example.com' }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(mailMock.sendPasswordResetLink).not.toHaveBeenCalled();
+    expect(mailMock.sendPasswordRecoveryOtp).not.toHaveBeenCalled();
 
     // Verification cannot be bypassed when no OTP exists
     await expect(

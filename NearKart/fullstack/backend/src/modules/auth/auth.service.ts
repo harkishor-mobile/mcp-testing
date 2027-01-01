@@ -20,13 +20,15 @@ import {
   EMAIL_OTP_COOLDOWN_SECONDS,
   EMAIL_OTP_MAX_ATTEMPTS,
   EMAIL_OTP_TTL_MINUTES,
-  PASSWORD_RESET_TTL_MINUTES,
+  PASSWORD_RECOVERY_OTP_TTL_MINUTES,
+  PASSWORD_RESET_AUTH_TTL_MINUTES,
   TOKEN_TYPE_BEARER,
 } from './auth.constants';
 import {
   generateEmailOtp,
   generateOpaqueToken,
   hashEmailOtp,
+  hashPasswordRecoveryOtp,
   hashPasswordResetToken,
   hashRefreshToken,
   parseDurationToMs,
@@ -45,6 +47,8 @@ import type {
   ResetPasswordDto,
   TokenPairResponseDto,
   VerifyEmailDto,
+  VerifyResetOtpDto,
+  VerifyResetOtpResponseDto,
 } from './auth.dto';
 import type { SendEmailResult } from '../notifications/notifications.service';
 import { AuthMailService } from './auth-mail.service';
@@ -430,10 +434,22 @@ export class AuthService {
     return { sent: true };
   }
 
+  /**
+   * Step 1 of Password Recovery OTP flow:
+   * - Non-enumerating: returns `{}` whether or not the account exists or is in cooldown.
+   * - Returns honest `503` while outbound email delivery is deferred.
+   * - Generates a CSPRNG 6-digit recovery OTP hashed with HMAC-SHA256 using a distinct
+   *   `password-recovery-otp:` domain prefix so email-verify OTPs can never cross-match.
+   * - Never emails a reset link or token.
+   */
   async forgotPassword(dto: ForgotPasswordDto): Promise<Record<string, never>> {
-    // Same controlled 503 for every address while email delivery is deferred:
-    // prevents account enumeration AND never falsely claims a reset email was sent.
     if (!this.authMailService.isEmailDeliveryEnabled()) {
+      throw new ServiceUnavailableException(
+        'Password recovery via email is temporarily unavailable. Please try again later.',
+      );
+    }
+
+    if (!this.otpHashSecret) {
       throw new ServiceUnavailableException(
         'Password recovery via email is temporarily unavailable. Please try again later.',
       );
@@ -447,9 +463,23 @@ export class AuthService {
 
     if (user && user.isActive) {
       const now = new Date();
-      const rawToken = generateOpaqueToken(32);
-      const tokenHash = hashPasswordResetToken(rawToken);
-      const expiresAt = new Date(now.getTime() + PASSWORD_RESET_TTL_MINUTES * 60 * 1000);
+
+      // Silently enforce cooldown without disclosing whether the email is registered.
+      const latest = await this.prisma.authToken.findFirst({
+        where: {
+          userId: user.id,
+          type: AuthTokenType.PASSWORD_RESET,
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+      if (latest && now.getTime() - latest.createdAt.getTime() < this.otpCooldownMs) {
+        return {};
+      }
+
+      const otp = generateEmailOtp();
+      const tokenHash = hashPasswordRecoveryOtp(user.id, otp, this.otpHashSecret);
+      const expiresAt = new Date(now.getTime() + PASSWORD_RECOVERY_OTP_TTL_MINUTES * 60 * 1000);
 
       await this.prisma.authToken.updateMany({
         where: {
@@ -460,20 +490,25 @@ export class AuthService {
         data: { usedAt: now },
       });
 
+      await this.prisma.authToken.deleteMany({
+        where: { userId: user.id, type: AuthTokenType.PASSWORD_RESET, tokenHash },
+      });
+
       const created = await this.prisma.authToken.create({
         data: {
           userId: user.id,
           type: AuthTokenType.PASSWORD_RESET,
           tokenHash,
+          attempts: 0,
           expiresAt,
         },
       });
 
-      await this.authMailService.sendPasswordResetLink({
+      await this.authMailService.sendPasswordRecoveryOtp({
         userId: user.id,
         email: user.email,
         firstName: user.firstName,
-        rawToken,
+        otp,
         tokenId: created.id,
       });
     }
@@ -481,13 +516,106 @@ export class AuthService {
     return {};
   }
 
+  /**
+   * Step 2 of Password Recovery OTP flow:
+   * - Validates the 6-digit recovery OTP (15m expiry, max 5 attempts, single-use, HMAC-SHA256).
+   * - Consumes the OTP atomically and issues a short-lived (10m), single-use, server-backed
+   *   opaque reset authorization token returned in JSON (never emailed).
+   */
+  async verifyResetOtp(dto: VerifyResetOtpDto): Promise<VerifyResetOtpResponseDto> {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, isActive: true },
+    });
+
+    if (!user || !user.isActive || !this.otpHashSecret) {
+      throw new BadRequestException('Invalid or expired recovery code.');
+    }
+
+    const now = new Date();
+    const token = await this.prisma.authToken.findFirst({
+      where: {
+        userId: user.id,
+        type: AuthTokenType.PASSWORD_RESET,
+        usedAt: null,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!token || token.expiresAt <= now) {
+      throw new BadRequestException('Invalid or expired recovery code.');
+    }
+
+    if (token.attempts >= EMAIL_OTP_MAX_ATTEMPTS) {
+      throw new BadRequestException('Too many invalid attempts. Please request a new code.');
+    }
+
+    const expectedHash = hashPasswordRecoveryOtp(user.id, dto.otp, this.otpHashSecret);
+    if (!safeTimingEqualHex(expectedHash, token.tokenHash)) {
+      const nextAttempts = token.attempts + 1;
+      await this.prisma.authToken.update({
+        where: { id: token.id },
+        data: {
+          attempts: nextAttempts,
+          usedAt: nextAttempts >= EMAIL_OTP_MAX_ATTEMPTS ? now : null,
+        },
+      });
+      throw new BadRequestException(
+        nextAttempts >= EMAIL_OTP_MAX_ATTEMPTS
+          ? 'Too many invalid attempts. Please request a new code.'
+          : 'Invalid or expired recovery code.',
+      );
+    }
+
+    const rawResetToken = generateOpaqueToken(32);
+    const resetTokenHash = hashPasswordResetToken(rawResetToken);
+    const resetExpiresAt = new Date(
+      now.getTime() + PASSWORD_RESET_AUTH_TTL_MINUTES * 60 * 1000,
+    );
+
+    await this.prisma.$transaction([
+      // Mark recovery OTP (and any older pending recovery records) as consumed.
+      this.prisma.authToken.updateMany({
+        where: {
+          userId: user.id,
+          type: AuthTokenType.PASSWORD_RESET,
+          usedAt: null,
+        },
+        data: { usedAt: now },
+      }),
+      // Store short-lived single-use reset authorization (distinct SHA-256 domain prefix).
+      this.prisma.authToken.create({
+        data: {
+          userId: user.id,
+          type: AuthTokenType.PASSWORD_RESET,
+          tokenHash: resetTokenHash,
+          attempts: 0,
+          expiresAt: resetExpiresAt,
+        },
+      }),
+    ]);
+
+    return {
+      resetToken: rawResetToken,
+      expiresIn: PASSWORD_RESET_AUTH_TTL_MINUTES * 60,
+    };
+  }
+
+  /**
+   * Step 3 of Password Recovery OTP flow:
+   * Consumes the short-lived reset authorization token, updates the password,
+   * revokes all refresh sessions, and sends the Password Reset Successful confirmation email.
+   */
   async resetPassword(dto: ResetPasswordDto): Promise<{ sessionsRevoked: boolean }> {
     const now = new Date();
     const tokenHash = hashPasswordResetToken(dto.token);
 
     const token = await this.prisma.authToken.findUnique({
       where: { tokenHash },
-      include: { user: { select: { id: true, isActive: true } } },
+      include: {
+        user: { select: { id: true, email: true, firstName: true, isActive: true } },
+      },
     });
 
     if (
@@ -497,7 +625,7 @@ export class AuthService {
       token.expiresAt <= now ||
       !token.user.isActive
     ) {
-      throw new BadRequestException('Password reset token is invalid or expired.');
+      throw new BadRequestException('Password reset authorization is invalid or expired.');
     }
 
     const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_COST);
@@ -519,6 +647,24 @@ export class AuthService {
         data: { revokedAt: now, revokedReason: 'PASSWORD_RESET' },
       }),
     ]);
+
+    const completedAtLabel = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    }).format(now);
+
+    await this.authMailService.sendPasswordResetSuccess({
+      userId: token.user.id,
+      email: token.user.email,
+      firstName: token.user.firstName,
+      tokenId: token.id,
+      completedAtLabel,
+    });
 
     return { sessionsRevoked: true };
   }

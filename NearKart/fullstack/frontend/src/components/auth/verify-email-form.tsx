@@ -4,6 +4,7 @@ import Link from 'next/link';
 import * as React from 'react';
 import { AuthCard, authLinkClass } from '@/components/auth/auth-card';
 import { FormField } from '@/components/forms/form-field';
+import { OtpInput } from '@/components/forms/otp-input';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { siteConfig } from '@/config/site';
@@ -26,11 +27,12 @@ function ResendCode() {
 
   React.useEffect(() => {
     if (!waiting) return;
-    const timer = setInterval(() => setWaitSeconds((seconds) => seconds - 1), 1000);
+    const timer = setInterval(() => setWaitSeconds((seconds) => Math.max(0, seconds - 1)), 1000);
     return () => clearInterval(timer);
   }, [waiting]);
 
   const resend = async () => {
+    if (sending || waiting) return;
     setSending(true);
     setError(null);
     try {
@@ -50,7 +52,7 @@ function ResendCode() {
         type="button"
         variant="ghost"
         isLoading={sending}
-        disabled={waiting}
+        disabled={waiting || sending}
         onClick={() => void resend()}
       >
         {waiting ? strings.auth.verifyResendWait(waitSeconds) : strings.auth.verifyResend}
@@ -80,7 +82,9 @@ export function VerifyEmailForm() {
       <AuthCard title={strings.auth.verifyDoneTitle}>
         <Alert variant="success">{strings.auth.verifyDoneText}</Alert>
         <Button size="lg" className="mt-6 w-full" asChild>
-          <Link href={user ? routes.home : routes.auth.login}>{user ? strings.auth.verifyContinue : strings.common.signIn}</Link>
+          <Link href={user ? routes.home : routes.auth.login}>
+            {user ? strings.auth.verifyContinue : strings.common.signIn}
+          </Link>
         </Button>
       </AuthCard>
     );
@@ -99,6 +103,8 @@ export function VerifyEmailForm() {
     );
   }
 
+  const otpField = form.field('otp');
+
   return (
     <AuthCard
       title={strings.auth.verifyTitle}
@@ -106,7 +112,8 @@ export function VerifyEmailForm() {
         user ? (
           <>
             {strings.auth.verifySentTo}{' '}
-            <strong className="break-all text-foreground">{user.email}</strong>. {strings.auth.verifyExpiry}
+            <strong className="break-all text-foreground">{user.email}</strong>.{' '}
+            {strings.auth.verifyExpiry}
           </>
         ) : (
           strings.auth.verifyGuestText
@@ -126,23 +133,24 @@ export function VerifyEmailForm() {
       <form method="post" noValidate onSubmit={form.handleSubmit} className="flex flex-col gap-5">
         {form.formError ? <Alert variant="error">{form.formError}</Alert> : null}
         {user ? null : (
-          <FormField label={strings.common.email} type="email" autoComplete="email" {...form.field('email')} />
+          <FormField
+            label={strings.common.email}
+            type="email"
+            autoComplete="email"
+            disabled={form.submitting}
+            {...form.field('email')}
+          />
         )}
-        <FormField
+        <OtpInput
+          id="verify-email-otp"
           label={strings.auth.verifyCodeLabel}
-          inputMode="numeric"
-          pattern="\d{6}"
-          autoComplete="one-time-code"
-          maxLength={6}
-          className="tracking-[0.4em] tabular-nums"
-          {...form.field('otp')}
-          onChange={(event) => {
-            // Preserve leading zeros (e.g. "004291") and allow numeric digits only.
-            const digitsOnly = event.target.value.replace(/\D/g, '').slice(0, 6);
-            form.setValue('otp', digitsOnly);
-          }}
+          value={otpField.value}
+          onChange={(nextValue) => form.setValue('otp', nextValue)}
+          error={otpField.error}
+          hint={strings.auth.otpPasteHint}
+          disabled={form.submitting}
         />
-        <Button type="submit" size="lg" isLoading={form.submitting}>
+        <Button type="submit" size="lg" isLoading={form.submitting} disabled={form.submitting}>
           {strings.auth.verifySubmit}
         </Button>
       </form>

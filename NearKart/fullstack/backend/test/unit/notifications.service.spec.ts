@@ -101,10 +101,11 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
     jest.restoreAllMocks();
   });
 
-  it('escapes HTML in reusable templates', () => {
+  it('escapes HTML in reusable premium templates', () => {
     const welcome = buildWelcomeEmail('<script>alert(1)</script>', 'http://localhost:3000');
     expect(welcome.html).not.toContain('<script>');
     expect(welcome.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(welcome.text).toContain('Welcome to NearKart!');
 
     const confirmed = buildBookingConfirmedCustomerEmail({
       recipientName: 'A&B',
@@ -116,9 +117,10 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
     });
     expect(confirmed.html).not.toContain('<b>Spa</b>');
     expect(confirmed.html).toContain('&lt;b&gt;Spa&lt;/b&gt;');
+    expect(confirmed.text).toContain('Booking Confirmed!');
   });
 
-  it('delivers via Nodemailer SMTP, deduplicates identical sourceEventId, and sends distinct PAYMENT_FAILED events separately', async () => {
+  it('delivers premium HTML + plain-text fallback via Nodemailer SMTP, deduplicates identical sourceEventId, and sends distinct PAYMENT_FAILED events separately', async () => {
     const rows: LogRow[] = [];
     const service = new NotificationsService(makeConfig(), makePrisma(rows));
     const sendMail = jest
@@ -162,10 +164,15 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
     expect(duplicate.outcome).toBe('skipped_duplicate');
     expect(secondAttempt).toEqual({ outcome: 'sent', providerMessageId: '<msg-2@gmail.com>' });
     expect(sendMail).toHaveBeenCalledTimes(2);
+    const firstMail = sendMail.mock.calls[0][0] as { html: string; text: string };
+    expect(firstMail.html).toContain('#1F4E46');
+    expect(firstMail.html).toContain('Payment Failed');
+    expect(firstMail.text).toContain('Payment Failed');
+    expect(firstMail.text).toContain('Greater Austin, TX');
     expect(rows).toHaveLength(2);
   });
 
-  it('logs FAILED without throwing on missing config, auth failure, or connection timeout, and never logs OTPs/tokens/passwords', async () => {
+  it('logs FAILED without throwing on missing config, auth failure, or connection timeout, and never logs OTPs or passwords', async () => {
     const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const rows: LogRow[] = [];
     const unconfigured = new NotificationsService(
@@ -193,17 +200,17 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
     expect(health.status).toBe('failed');
     expect(health.reason).toContain('authentication');
 
-    const resetRes = await configured.sendPasswordResetLink({
+    const recoveryRes = await configured.sendPasswordRecoveryOtp({
       userId: 'u-1',
       email: 'alice@example.com',
       firstName: 'Alice',
-      rawToken: 'super-secret-reset-token-123456',
+      otp: '083417',
       tokenId: 'tok-2',
     });
-    expect(resetRes.outcome).toBe('failed');
+    expect(recoveryRes.outcome).toBe('failed');
     expect(rows[1].errorMessage).toContain('authentication');
     const serialized = JSON.stringify([rows, warnSpy.mock.calls]);
-    expect(serialized).not.toContain('super-secret-reset-token-123456');
+    expect(serialized).not.toContain('083417');
     expect(serialized).not.toContain('fake-app-password-for-unit-test');
     expect(serialized).not.toContain('535 bad app password');
 
@@ -230,19 +237,67 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
       otp: '004291',
       tokenId: 'tok-deferred-1',
     });
-    const resetRes = await service.sendPasswordResetLink({
+    const recoveryRes = await service.sendPasswordRecoveryOtp({
       userId: 'u-1',
       email: 'alice@example.com',
       firstName: 'Alice',
-      rawToken: 'secret-reset-token-deferred',
+      otp: '083417',
       tokenId: 'tok-deferred-2',
+    });
+    const successRes = await service.sendPasswordResetSuccess({
+      userId: 'u-1',
+      email: 'alice@example.com',
+      firstName: 'Alice',
+      tokenId: 'tok-deferred-3',
     });
 
     expect(otpRes).toEqual({ outcome: 'deferred' });
-    expect(resetRes).toEqual({ outcome: 'deferred' });
+    expect(recoveryRes).toEqual({ outcome: 'deferred' });
+    expect(successRes).toEqual({ outcome: 'deferred' });
     expect(rows).toHaveLength(0);
     expect(prisma.notificationLog.upsert).not.toHaveBeenCalled();
     expect(JSON.stringify(logSpy.mock.calls)).not.toContain('004291');
-    expect(JSON.stringify(logSpy.mock.calls)).not.toContain('secret-reset-token-deferred');
+    expect(JSON.stringify(logSpy.mock.calls)).not.toContain('083417');
+  });
+
+  it('sends premium OTP recovery email with NO reset link and sends Password Reset Successful email with HTML + text', async () => {
+    const rows: LogRow[] = [];
+    const service = new NotificationsService(makeConfig(), makePrisma(rows));
+    const sendMail = jest.fn().mockResolvedValue({
+      messageId: '<auth-1@gmail.com>',
+      accepted: ['alice@example.com'],
+      rejected: [],
+    });
+    (service as unknown as { transporter: { sendMail: typeof sendMail; verify: jest.Mock } }).transporter = {
+      sendMail,
+      verify: jest.fn().mockResolvedValue(true),
+    };
+
+    await service.sendPasswordRecoveryOtp({
+      userId: 'u-1',
+      email: 'alice@example.com',
+      firstName: 'Alice',
+      otp: '007412',
+      tokenId: 'tok-rec-1',
+    });
+    const recMail = sendMail.mock.calls[0][0] as { subject: string; html: string; text: string };
+    expect(recMail.html).toContain('007412');
+    expect(recMail.html).not.toMatch(/<a\s+href="https?:/i);
+    expect(recMail.html).not.toMatch(/reset-password|token=/i);
+    expect(recMail.text).toContain('007412');
+    expect(recMail.text).not.toMatch(/https?:\/\//i);
+
+    await service.sendPasswordResetSuccess({
+      userId: 'u-1',
+      email: 'alice@example.com',
+      firstName: 'Alice',
+      tokenId: 'tok-rec-2',
+      completedAtLabel: 'Jan 1, 2027, 11:30 AM CST',
+    });
+    const okMail = sendMail.mock.calls[1][0] as { subject: string; html: string; text: string };
+    expect(okMail.html).toContain('Password Reset Successful!');
+    expect(okMail.html).toContain('Go to Login');
+    expect(okMail.text).toContain('Password Reset Successful!');
+    expect(okMail.text).toContain('/login');
   });
 });

@@ -3,6 +3,7 @@ import {
   generateEmailOtp,
   generateOpaqueToken,
   hashEmailOtp,
+  hashPasswordRecoveryOtp,
   hashPasswordResetToken,
   hashRefreshToken,
   parseDurationToMs,
@@ -33,6 +34,16 @@ describe('auth.crypto', () => {
     expect(h1).not.toBe(h2);
     expect(h1).not.toBe(hDifferentSecret);
     expect(h1).toBe(hashEmailOtp('user-1', '004291', SECRET_A));
+  });
+
+  it('domain-separates email verification OTP and password recovery OTP hashes', () => {
+    const verifyHash = hashEmailOtp('user-1', '004291', SECRET_A);
+    const recoveryHash = hashPasswordRecoveryOtp('user-1', '004291', SECRET_A);
+    expect(verifyHash).toHaveLength(64);
+    expect(recoveryHash).toHaveLength(64);
+    expect(verifyHash).not.toBe(recoveryHash);
+    expect(recoveryHash).not.toBe(hashPasswordRecoveryOtp('user-2', '004291', SECRET_A));
+    expect(recoveryHash).not.toBe(hashPasswordRecoveryOtp('user-1', '004291', SECRET_B));
   });
 
   it('domain-separates refresh and password-reset hashes from each other', () => {

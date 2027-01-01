@@ -31,13 +31,23 @@ export class AuthMailService {
     return this.notificationsService.sendEmailVerificationOtp(params);
   }
 
-  async sendPasswordResetLink(params: {
+  async sendPasswordRecoveryOtp(params: {
     userId: string;
     email: string;
     firstName: string;
-    rawToken: string;
+    otp: string;
     tokenId: string;
-  }): Promise<void> {
-    await this.notificationsService.sendPasswordResetLink(params);
+  }): Promise<SendEmailResult> {
+    return this.notificationsService.sendPasswordRecoveryOtp(params);
+  }
+
+  async sendPasswordResetSuccess(params: {
+    userId: string;
+    email: string;
+    firstName: string;
+    tokenId: string;
+    completedAtLabel?: string;
+  }): Promise<SendEmailResult> {
+    return this.notificationsService.sendPasswordResetSuccess(params);
   }
 }

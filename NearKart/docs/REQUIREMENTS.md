@@ -172,7 +172,8 @@ Booking beauty and wellness services locally remains fragmented and inconvenient
 - **FR-NOTIF-01:** Transactional emails sent via **Gmail SMTP + Nodemailer** (`EMAIL_DELIVERY_ENABLED` gated, `ADR-19`) (**all IN for MVP**):
   - Welcome email on registration
   - Email verification link
-  - Password reset link
+  - Password recovery 6-digit OTP (no reset link/token emailed, `15m` TTL, single-use, `NK-21`)
+  - Password reset successful confirmation email (`NK-21`)
   - Booking confirmed (to **customer AND business owner**) once webhook succeeds
   - Booking cancelled + refund status/amount (to **customer AND business owner**)
   - Payment failed notification (to customer)

@@ -141,18 +141,32 @@ export const strings = {
     registerSubmit: 'Create Account',
 
     forgotTitle: 'Reset your password',
-    forgotText: "Enter your account email and we'll send a link to choose a new password.",
-    forgotSubmit: 'Send Reset Link',
+    forgotText: "Enter your account email and we'll send a 6-digit recovery code.",
+    forgotSubmit: 'Send Recovery Code',
     forgotBack: 'Back to sign in',
-    forgotSentTitle: 'Check your email',
-    forgotSentText:
-      'If an account uses that address, a reset link is on its way. It works once and expires in 1 hour. Check your spam folder too.',
+    forgotSentTitle: 'Enter your recovery code',
+    forgotSentText: (email: string) =>
+      `If an account uses ${email}, a 6-digit recovery code is on its way. It expires in 15 minutes and can only be used once.`,
+    forgotOtpLabel: 'Recovery code',
+    forgotOtpHint: 'Enter or paste the 6-digit code from your email.',
+    forgotVerifySubmit: 'Verify Code',
+    forgotResend: 'Resend recovery code',
+    forgotResendWait: (seconds: number) => `Send another code in ${seconds}s`,
+    forgotChangeEmail: 'Use a different email',
+    forgotPasswordStepTitle: 'Choose a new password',
+    forgotPasswordStepText: 'Your recovery code is verified. Set a strong new password below.',
+
+    otpDigitAria: (index: number, total: number) => `Digit ${index} of ${total}`,
+    otpCopy: 'Copy code',
+    otpCopied: 'Copied',
+    otpPasteHint: 'Paste or type the 6-digit code. Leading zeros are preserved.',
 
     resetTitle: 'Choose a new password',
-    resetNewLink: 'Request a new link',
-    resetInvalidTitle: 'This link is not valid',
-    resetInvalidText: 'Open the link from your email again, or request a new one.',
-    resetDoneTitle: 'Password updated',
+    resetNewLink: 'Start password recovery',
+    resetInvalidTitle: 'Recovery code required',
+    resetInvalidText:
+      'Password recovery now uses a 6-digit one-time code. Request a recovery code to choose a new password.',
+    resetDoneTitle: 'Password Reset Successful!',
     resetDoneText:
       'Your new password is ready. We signed you out on all devices to keep your account safe.',
 

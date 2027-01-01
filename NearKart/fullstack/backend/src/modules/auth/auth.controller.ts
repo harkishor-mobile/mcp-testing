@@ -45,6 +45,8 @@ import {
   ResetPasswordDto,
   TokenPairResponseDto,
   VerifyEmailDto,
+  VerifyResetOtpDto,
+  VerifyResetOtpResponseDto,
 } from './auth.dto';
 import { AuthService } from './auth.service';
 
@@ -198,8 +200,11 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('forgot-password')
-  @ResponseMessage('If an active account matches that email, a password reset link has been sent.')
-  @ApiOperation({ summary: 'Request password reset link (non-enumerating; 503 when email delivery is deferred)' })
+  @ResponseMessage('If an active account matches that email, a 6-digit recovery code has been sent.')
+  @ApiOperation({
+    summary:
+      'Request 6-digit password recovery OTP (no reset link/token emailed; non-enumerating; 503 when email delivery is deferred)',
+  })
   @ApiOkResponse({ description: 'Generic non-enumerating acknowledgment.' })
   @ApiServiceUnavailableResponse({
     description: 'Password recovery via email is temporarily unavailable while outbound email delivery is deferred.',
@@ -212,11 +217,32 @@ export class AuthController {
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
+  @Post('verify-reset-otp')
+  @ResponseMessage('Recovery code verified. Please choose a new password.')
+  @ApiOperation({
+    summary:
+      'Verify 6-digit password recovery OTP and receive a short-lived single-use reset authorization token',
+  })
+  @ApiOkResponse({ type: VerifyResetOtpResponseDto })
+  @ApiBadRequestResponse({
+    type: ApiErrorResponseDto,
+    description: 'Invalid, expired, reused, or locked recovery code',
+  })
+  async verifyResetOtp(@Body() dto: VerifyResetOtpDto): Promise<VerifyResetOtpResponseDto> {
+    return this.authService.verifyResetOtp(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
   @Post('reset-password')
   @ResponseMessage('Password reset successfully. Please sign in.')
-  @ApiOperation({ summary: 'Reset password using single-use token and revoke all sessions' })
-  @ApiOkResponse({ description: 'Password reset and all sessions revoked.' })
-  @ApiBadRequestResponse({ type: ApiErrorResponseDto, description: 'Invalid or expired reset token' })
+  @ApiOperation({
+    summary:
+      'Reset password using short-lived authorization from /auth/verify-reset-otp and revoke all sessions',
+  })
+  @ApiOkResponse({ description: 'Password reset, all sessions revoked, and confirmation email sent.' })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto, description: 'Invalid or expired reset authorization' })
   async resetPassword(@Body() dto: ResetPasswordDto): Promise<{ sessionsRevoked: boolean }> {
     return this.authService.resetPassword(dto);
   }

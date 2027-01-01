@@ -115,8 +115,36 @@ export class ForgotPasswordDto {
   email!: string;
 }
 
+export class VerifyResetOtpDto {
+  @ApiProperty({ example: 'alice@example.com' })
+  @Transform(trimAndLower)
+  @IsEmail({}, { message: 'Please provide a valid email address.' })
+  @MaxLength(255)
+  email!: string;
+
+  @ApiProperty({ example: '083417', description: '6-digit password recovery OTP' })
+  @Transform(trimString)
+  @IsString()
+  @Length(6, 6)
+  @Matches(/^\d{6}$/, { message: 'Recovery code must be a 6-digit numeric code.' })
+  otp!: string;
+}
+
+export class VerifyResetOtpResponseDto {
+  @ApiProperty({
+    description: 'Short-lived, single-use reset authorization token (10 minutes).',
+    example: 'OPAQUE_RESET_AUTH_TOKEN',
+  })
+  resetToken!: string;
+
+  @ApiProperty({ example: 600, description: 'Authorization TTL in seconds.' })
+  expiresIn!: number;
+}
+
 export class ResetPasswordDto {
-  @ApiProperty({ description: 'Single-use password reset token from email' })
+  @ApiProperty({
+    description: 'Short-lived single-use reset authorization token from /auth/verify-reset-otp',
+  })
   @Transform(trimString)
   @IsString()
   @MinLength(16)
