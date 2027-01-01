@@ -16,6 +16,16 @@ import type Stripe from 'stripe';
 import { formatLocalDisplayTime } from '../../common/utils/timezone.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import {
+  buildLateRefundInitiatedSourceEventId,
+  buildPaymentFailedSourceEventId,
+  buildPaymentSucceededSourceEventId,
+  buildRefundProcessedSourceEventId,
+  formatBusinessLocation,
+  formatDurationLabel,
+  mapRefundReasonLabel,
+  sanitizeRefundFailureCode,
+} from './payment-email-context.util';
 import { PricingService } from './pricing.service';
 import { StripeService } from './stripe.service';
 
@@ -51,10 +61,16 @@ type PostCommitAction =
       sourceEventId: string;
       bookingNumber: string;
       businessName: string;
+      businessLocation: string;
       serviceName: string;
+      durationMinutes: number;
+      serviceImageUrl?: string;
       startAt: Date;
       timezone: string;
       totalCents: number;
+      currency: string;
+      transactionReference: string;
+      paidAt: Date;
       customerId: string;
       customerEmail: string;
       customerFirstName: string;
@@ -89,7 +105,24 @@ type PostCommitAction =
       customerId: string;
       customerEmail: string;
       customerFirstName: string;
-      reason: string;
+    }
+  | {
+      kind: 'REFUND_PROCESSED';
+      bookingId: string;
+      sourceEventId: string;
+      bookingNumber: string;
+      businessName: string;
+      serviceName: string;
+      startAt: Date;
+      timezone: string;
+      refundAmountCents: number;
+      currency: string;
+      refundStatusLabel: string;
+      refundReference: string;
+      reasonLabel: string;
+      customerId: string;
+      customerEmail: string;
+      customerFirstName: string;
     }
   | {
       kind: 'LATE_PAYMENT_REFUND';
@@ -288,12 +321,12 @@ export class PaymentsWebhookService {
 
       case 'checkout.session.async_payment_failed': {
         const session = event.data.object as Stripe.Checkout.Session;
-        return this.processPaymentFailedFromSession(tx, event.id, session, postCommitActions);
+        return this.processPaymentFailedFromSession(tx, session, postCommitActions);
       }
 
       case 'checkout.session.expired': {
         const session = event.data.object as Stripe.Checkout.Session;
-        return this.processCheckoutExpired(tx, event.id, session, postCommitActions);
+        return this.processCheckoutExpired(tx, session, postCommitActions);
       }
 
       case 'payment_intent.succeeded': {
@@ -303,18 +336,18 @@ export class PaymentsWebhookService {
 
       case 'payment_intent.payment_failed': {
         const intent = event.data.object as Stripe.PaymentIntent;
-        return this.processPaymentIntentFailed(tx, event.id, intent, postCommitActions);
+        return this.processPaymentIntentFailed(tx, intent, postCommitActions);
       }
 
       case 'charge.refunded': {
         const charge = event.data.object as Stripe.Charge;
-        return this.processChargeRefunded(tx, charge);
+        return this.processChargeRefunded(tx, charge, postCommitActions);
       }
 
       case 'refund.updated':
       case 'refund.failed': {
         const refundObj = event.data.object as Stripe.Refund;
-        return this.processRefundEvent(tx, refundObj);
+        return this.processRefundEvent(tx, refundObj, postCommitActions);
       }
 
       default:
@@ -379,11 +412,16 @@ export class PaymentsWebhookService {
       where: { id: booking.id },
       include: {
         payment: true,
+        service: { select: { imageUrl: true } },
         customer: { select: { id: true, email: true, firstName: true } },
         business: {
           select: {
             id: true,
             name: true,
+            addressLine1: true,
+            city: true,
+            state: true,
+            postalCode: true,
             owner: { select: { id: true, email: true, firstName: true } },
           },
         },
@@ -429,13 +467,19 @@ export class PaymentsWebhookService {
       postCommitActions.push({
         kind: 'BOOKING_CONFIRMED',
         bookingId: freshBooking.id,
-        sourceEventId: eventId,
+        sourceEventId: buildPaymentSucceededSourceEventId(freshBooking.payment.id),
         bookingNumber: freshBooking.bookingNumber,
         businessName: freshBooking.business.name,
+        businessLocation: formatBusinessLocation(freshBooking.business),
         serviceName: freshBooking.serviceNameSnapshot,
+        durationMinutes: freshBooking.serviceDurationMinutesSnapshot,
+        serviceImageUrl: freshBooking.service?.imageUrl ?? undefined,
         startAt: freshBooking.startAt,
         timezone: freshBooking.timezone,
         totalCents: freshBooking.totalCents,
+        currency: freshBooking.currency,
+        transactionReference: paymentIntentId ?? session.id,
+        paidAt: now,
         customerId: freshBooking.customer.id,
         customerEmail: freshBooking.customer.email,
         customerFirstName: freshBooking.customer.firstName,
@@ -511,7 +555,7 @@ export class PaymentsWebhookService {
             paymentIntentId,
             amountCents: refundRow.amountCents,
             idempotencyKey,
-            sourceEventId: eventId,
+            sourceEventId: buildLateRefundInitiatedSourceEventId(refundRow.id),
           },
         });
       }
@@ -524,7 +568,6 @@ export class PaymentsWebhookService {
 
   private async processCheckoutExpired(
     tx: Prisma.TransactionClient,
-    eventId: string,
     session: Stripe.Checkout.Session,
     postCommitActions: PostCommitAction[],
   ): Promise<WebhookProcessingStatus> {
@@ -560,7 +603,7 @@ export class PaymentsWebhookService {
     postCommitActions.push({
       kind: 'BOOKING_EXPIRED',
       bookingId: payment.booking.id,
-      sourceEventId: eventId,
+      sourceEventId: `booking:${payment.booking.id}:expired`,
       bookingNumber: payment.booking.bookingNumber,
       businessName: payment.booking.business.name,
       serviceName: payment.booking.serviceNameSnapshot,
@@ -577,7 +620,6 @@ export class PaymentsWebhookService {
 
   private async processPaymentFailedFromSession(
     tx: Prisma.TransactionClient,
-    eventId: string,
     session: Stripe.Checkout.Session,
     postCommitActions: PostCommitAction[],
   ): Promise<WebhookProcessingStatus> {
@@ -586,9 +628,14 @@ export class PaymentsWebhookService {
       return WebhookProcessingStatus.IGNORED;
     }
 
+    const attemptRef =
+      typeof session.payment_intent === 'string'
+        ? session.payment_intent
+        : session.payment_intent?.id ?? session.id;
+
     return this.markPaymentFailedMonotonic(
       tx,
-      eventId,
+      buildPaymentFailedSourceEventId(payment.id, attemptRef),
       payment,
       'Asynchronous payment failed.',
       postCommitActions,
@@ -597,7 +644,6 @@ export class PaymentsWebhookService {
 
   private async processPaymentIntentFailed(
     tx: Prisma.TransactionClient,
-    eventId: string,
     intent: Stripe.PaymentIntent,
     postCommitActions: PostCommitAction[],
   ): Promise<WebhookProcessingStatus> {
@@ -628,7 +674,13 @@ export class PaymentsWebhookService {
       intent.last_payment_error?.code ??
       'Payment was declined.';
 
-    return this.markPaymentFailedMonotonic(tx, eventId, payment, reason, postCommitActions);
+    return this.markPaymentFailedMonotonic(
+      tx,
+      buildPaymentFailedSourceEventId(payment.id, intent.id),
+      payment,
+      reason,
+      postCommitActions,
+    );
   }
 
   private async markPaymentFailedMonotonic(
@@ -680,7 +732,6 @@ export class PaymentsWebhookService {
       customerId: payment.booking.customer.id,
       customerEmail: payment.booking.customer.email,
       customerFirstName: payment.booking.customer.firstName,
-      reason,
     });
 
     return WebhookProcessingStatus.PROCESSED;
@@ -689,6 +740,7 @@ export class PaymentsWebhookService {
   private async processChargeRefunded(
     tx: Prisma.TransactionClient,
     charge: Stripe.Charge,
+    postCommitActions: PostCommitAction[],
   ): Promise<WebhookProcessingStatus> {
     const refundsList = charge.refunds?.data ?? [];
     if (refundsList.length === 0) {
@@ -697,7 +749,7 @@ export class PaymentsWebhookService {
 
     let matchedAny = false;
     for (const stripeRefund of refundsList) {
-      const result = await this.reconcileSingleRefund(tx, stripeRefund, charge.id);
+      const result = await this.reconcileSingleRefund(tx, stripeRefund, charge.id, postCommitActions);
       if (result) {
         matchedAny = true;
       }
@@ -711,19 +763,21 @@ export class PaymentsWebhookService {
   private async processRefundEvent(
     tx: Prisma.TransactionClient,
     stripeRefund: Stripe.Refund,
+    postCommitActions: PostCommitAction[],
   ): Promise<WebhookProcessingStatus> {
     const chargeId =
       typeof stripeRefund.charge === 'string'
         ? stripeRefund.charge
         : stripeRefund.charge?.id;
-    const matched = await this.reconcileSingleRefund(tx, stripeRefund, chargeId);
+    const matched = await this.reconcileSingleRefund(tx, stripeRefund, chargeId, postCommitActions);
     return matched ? WebhookProcessingStatus.PROCESSED : WebhookProcessingStatus.IGNORED;
   }
 
   private async reconcileSingleRefund(
     tx: Prisma.TransactionClient,
     stripeRefund: Stripe.Refund,
-    chargeId?: string,
+    chargeId: string | undefined,
+    postCommitActions: PostCommitAction[],
   ): Promise<boolean> {
     const metaRefundId = stripeRefund.metadata?.refundId;
 
@@ -735,7 +789,18 @@ export class PaymentsWebhookService {
           ...(metaRefundId ? [{ id: metaRefundId }] : []),
         ],
       },
-      include: { payment: true },
+      include: {
+        payment: {
+          include: {
+            booking: {
+              include: {
+                customer: { select: { id: true, email: true, firstName: true } },
+                business: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!refundRow) {
@@ -753,6 +818,8 @@ export class PaymentsWebhookService {
     const nextStatus =
       refundRow.status === RefundStatus.SUCCEEDED ? RefundStatus.SUCCEEDED : mappedStatus;
 
+    const failureCode = sanitizeRefundFailureCode(stripeRefund.failure_reason);
+
     await tx.refund.update({
       where: { id: refundRow.id },
       data: {
@@ -762,7 +829,7 @@ export class PaymentsWebhookService {
           ? { succeededAt: new Date() }
           : {}),
         ...(nextStatus === RefundStatus.FAILED
-          ? { errorMessage: stripeRefund.failure_reason ?? 'Stripe refund failed.' }
+          ? { errorMessage: failureCode }
           : {}),
       },
     });
@@ -797,6 +864,54 @@ export class PaymentsWebhookService {
           : {}),
       },
     });
+
+    // Verified refund succeeded: emit customer REFUND_PROCESSED strictly once on transition.
+    if (
+      refundRow.status !== RefundStatus.SUCCEEDED &&
+      nextStatus === RefundStatus.SUCCEEDED &&
+      refundRow.payment.booking
+    ) {
+      const booking = refundRow.payment.booking;
+      postCommitActions.push({
+        kind: 'REFUND_PROCESSED',
+        bookingId: booking.id,
+        sourceEventId: buildRefundProcessedSourceEventId(refundRow.id),
+        bookingNumber: booking.bookingNumber,
+        businessName: booking.business.name,
+        serviceName: booking.serviceNameSnapshot,
+        startAt: booking.startAt,
+        timezone: booking.timezone,
+        refundAmountCents: refundRow.amountCents,
+        currency: refundRow.currency,
+        refundStatusLabel:
+          totalRefunded >= refundRow.payment.amountCents ? 'Refunded' : 'Partially Refunded',
+        refundReference: refundRow.stripeRefundId ?? stripeRefund.id,
+        reasonLabel: mapRefundReasonLabel(refundRow.reason),
+        customerId: booking.customer.id,
+        customerEmail: booking.customer.email,
+        customerFirstName: booking.customer.firstName,
+      });
+    } else if (
+      refundRow.status !== RefundStatus.FAILED &&
+      nextStatus === RefundStatus.FAILED
+    ) {
+      // Structured operational alert ONLY — never email raw Stripe failures to customer or owner.
+      this.logger.error(
+        JSON.stringify({
+          event: 'refund_failed_operational_alert',
+          severity: 'HIGH',
+          refundId: refundRow.id,
+          paymentId: refundRow.paymentId,
+          bookingId: refundRow.payment.bookingId,
+          bookingNumber: refundRow.payment.booking?.bookingNumber ?? null,
+          stripeRefundId: refundRow.stripeRefundId ?? stripeRefund.id,
+          amountCents: refundRow.amountCents,
+          currency: refundRow.currency,
+          reason: refundRow.reason,
+          failureCode,
+        }),
+      );
+    }
 
     return true;
   }
@@ -835,6 +950,7 @@ export class PaymentsWebhookService {
       if (action.kind === 'BOOKING_CONFIRMED') {
         const appt = formatLocalDisplayTime(action.startAt, action.timezone);
         const total = this.pricingService.formatUsdCents(action.totalCents);
+        const paidDate = formatLocalDisplayTime(action.paidAt, action.timezone);
         await this.notificationsService.sendBookingConfirmed({
           bookingId: action.bookingId,
           sourceEventId: action.sourceEventId,
@@ -843,10 +959,17 @@ export class PaymentsWebhookService {
           customerContext: {
             recipientName: action.customerFirstName,
             businessName: action.businessName,
+            businessLocation: action.businessLocation,
             serviceName: action.serviceName,
+            durationLabel: formatDurationLabel(action.durationMinutes),
+            serviceImageUrl: action.serviceImageUrl,
             bookingNumber: action.bookingNumber,
             appointmentLocalTime: appt,
             totalFormatted: total,
+            currency: action.currency,
+            paymentStatusLabel: 'Paid',
+            transactionReference: action.transactionReference,
+            paymentDate: paidDate,
           },
           ownerUserId: action.ownerId,
           ownerEmail: action.ownerEmail,
@@ -887,7 +1010,27 @@ export class PaymentsWebhookService {
             bookingNumber: action.bookingNumber,
             appointmentLocalTime: formatLocalDisplayTime(action.startAt, action.timezone),
             totalFormatted: this.pricingService.formatUsdCents(action.totalCents),
-            reason: action.reason,
+          },
+        });
+      } else if (action.kind === 'REFUND_PROCESSED') {
+        const refundFormatted = this.pricingService.formatUsdCents(action.refundAmountCents);
+        await this.notificationsService.sendRefundProcessed({
+          bookingId: action.bookingId,
+          userId: action.customerId,
+          email: action.customerEmail,
+          sourceEventId: action.sourceEventId,
+          context: {
+            recipientName: action.customerFirstName,
+            businessName: action.businessName,
+            serviceName: action.serviceName,
+            bookingNumber: action.bookingNumber,
+            appointmentLocalTime: formatLocalDisplayTime(action.startAt, action.timezone),
+            totalFormatted: refundFormatted,
+            refundFormatted,
+            currency: action.currency,
+            refundStatusLabel: action.refundStatusLabel,
+            refundReference: action.refundReference,
+            reason: action.reasonLabel,
           },
         });
       } else if (action.kind === 'LATE_PAYMENT_REFUND') {
@@ -897,6 +1040,7 @@ export class PaymentsWebhookService {
   }
 
   private async executeLatePaymentRefund(payload: PostCommitLateRefund): Promise<void> {
+    let refundQueuedForRetry = false;
     try {
       const created = await this.stripeService.createRefund({
         paymentIntentId: payload.paymentIntentId,
@@ -916,6 +1060,7 @@ export class PaymentsWebhookService {
         },
       });
     } catch (error) {
+      refundQueuedForRetry = true;
       await this.prisma.refund.update({
         where: { id: payload.refundId },
         data: {
@@ -946,6 +1091,8 @@ export class PaymentsWebhookService {
         appointmentLocalTime: formatLocalDisplayTime(payload.startAt, payload.timezone),
         totalFormatted: total,
         refundFormatted: total,
+        currency: 'USD',
+        refundQueuedForRetry,
       },
     });
   }

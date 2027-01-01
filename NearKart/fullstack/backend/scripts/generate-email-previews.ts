@@ -7,6 +7,7 @@ import {
   buildPremiumPasswordResetSuccessEmail,
   buildPremiumPaymentFailedEmail,
   buildPremiumPaymentSuccessEmail,
+  buildPremiumRefundProcessedEmail,
   buildPremiumWelcomeEmail,
   type RenderedPremiumEmail,
 } from '../src/modules/notifications/templates';
@@ -90,9 +91,9 @@ const previews: PreviewEntry[] = [
   {
     slug: '05-booking-confirmation',
     code: 'E',
-    label: 'Booking Confirmation',
+    label: 'Booking Confirmation & Receipt',
     group: 'Booking & Payment',
-    note: 'Reusable future template · NK-18 triggers NOT activated',
+    note: 'Active NK-18 consolidated customer receipt email (single email on verified payment)',
     rendered: buildPremiumBookingConfirmationEmail(
       {
         recipientName: 'Maya',
@@ -103,6 +104,10 @@ const previews: PreviewEntry[] = [
         appointmentDateTime: 'Fri, Jan 22, 2027 · 3:30 PM CST',
         durationLabel: '60 minutes',
         totalPaidFormatted: '$95.00 USD',
+        currency: 'USD',
+        paymentStatusLabel: 'Paid',
+        paymentDate: 'Jan 12, 2027 · 2:24 PM CST',
+        transactionReference: 'pi_test_3QxNearKart00192A',
         bookingDetailsUrl: 'https://nearkart.example/dashboard/bookings/NK-2027-000148',
         serviceImageAlt: 'Botanical Glow Facial suite at Sage & Cedar Spa',
       },
@@ -112,9 +117,9 @@ const previews: PreviewEntry[] = [
   {
     slug: '06-payment-success',
     code: 'F',
-    label: 'Payment Successful',
+    label: 'Payment Successful (Legacy Preview)',
     group: 'Booking & Payment',
-    note: 'Reusable future template · NK-18 triggers NOT activated',
+    note: 'Legacy design preview — NK-18 consolidates receipt fields into Template E (single customer email)',
     rendered: buildPremiumPaymentSuccessEmail(
       {
         recipientName: 'Maya',
@@ -145,6 +150,29 @@ const previews: PreviewEntry[] = [
         businessName: 'Sage & Cedar Spa',
         retryUrl: 'https://nearkart.example/book/sage-and-cedar-spa',
         supportEmail: 'support@nearkart.example',
+      },
+      PREVIEW_BRAND,
+    ),
+  },
+  {
+    slug: '08-refund-processed',
+    code: 'H',
+    label: 'Refund Processed',
+    group: 'Booking & Payment',
+    note: 'Active NK-18 email sent strictly after Stripe confirms refund status === succeeded',
+    rendered: buildPremiumRefundProcessedEmail(
+      {
+        recipientName: 'Maya',
+        bookingNumber: 'NK-2027-000148',
+        businessName: 'Sage & Cedar Spa',
+        serviceName: 'Botanical Glow Facial',
+        appointmentDateTime: 'Fri, Jan 22, 2027 · 3:30 PM CST',
+        refundAmountFormatted: '$95.00 USD',
+        currency: 'USD',
+        refundStatusLabel: 'Refunded',
+        refundReference: 're_test_3QxNearKart00991B',
+        reasonLabel: 'Customer cancellation',
+        bookingDetailsUrl: 'https://nearkart.example/dashboard/bookings/NK-2027-000148',
       },
       PREVIEW_BRAND,
     ),

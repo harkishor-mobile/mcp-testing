@@ -248,6 +248,7 @@ describe('NearKart Bookings & Stripe Webhooks NK-7 (e2e)', () => {
     sendBookingExpired: jest.fn().mockResolvedValue(undefined),
     sendPaymentFailed: jest.fn().mockResolvedValue(undefined),
     sendLatePaymentRefund: jest.fn().mockResolvedValue(undefined),
+    sendRefundProcessed: jest.fn().mockResolvedValue(undefined),
   };
 
   beforeAll(async () => {
@@ -430,8 +431,20 @@ describe('NearKart Bookings & Stripe Webhooks NK-7 (e2e)', () => {
     expect(whOk.body.data.outcome).toBe('processed');
     expect(storedBooking?.status).toBe(BookingStatus.CONFIRMED);
     expect((storedBooking?.payment as Record<string, unknown>).status).toBe(PaymentStatus.SUCCEEDED);
+    expect(mockNotifications.sendBookingConfirmed).toHaveBeenCalledTimes(1);
+    expect(mockNotifications.sendBookingConfirmed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceEventId: expect.stringMatching(/^payment:.+:succeeded$/),
+        customerEmail: 'cust@nearkart.test',
+        customerContext: expect.objectContaining({
+          currency: 'USD',
+          paymentStatusLabel: 'Paid',
+          transactionReference: 'pi_test_e2e_1',
+        }),
+      }),
+    );
 
-    // 7. Duplicate signed event -> 200 no-op
+    // 7. Duplicate signed event -> 200 no-op (zero duplicate emails)
     const whDup = await request(app.getHttpServer())
       .post('/api/v1/webhooks/stripe')
       .set('Content-Type', 'application/json')
@@ -440,6 +453,7 @@ describe('NearKart Bookings & Stripe Webhooks NK-7 (e2e)', () => {
       .expect(200);
 
     expect(whDup.body.data.outcome).toBe('duplicate');
+    expect(mockNotifications.sendBookingConfirmed).toHaveBeenCalledTimes(1);
   });
 
   it('returns 202 FINALIZING_AUTO_REFUND when cancelling a hold that completed concurrently', async () => {

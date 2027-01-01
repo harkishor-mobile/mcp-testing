@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { NotificationRetryService } from './notification-retry.service';
 import { PaymentsCleanupService } from './payments-cleanup.service';
 import { PaymentsWebhookService } from './payments-webhook.service';
 import { PricingService } from './pricing.service';
@@ -15,6 +16,7 @@ import { WebhooksController } from './webhooks.controller';
     StripeService,
     PaymentsWebhookService,
     PaymentsCleanupService,
+    NotificationRetryService,
     WebhookPiiRedactionService,
   ],
   exports: [
@@ -22,6 +24,7 @@ import { WebhooksController } from './webhooks.controller';
     StripeService,
     PaymentsWebhookService,
     PaymentsCleanupService,
+    NotificationRetryService,
     WebhookPiiRedactionService,
   ],
 })

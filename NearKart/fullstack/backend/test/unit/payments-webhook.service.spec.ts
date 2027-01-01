@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import {
   InternalServerErrorException,
   ServiceUnavailableException,
@@ -32,8 +33,14 @@ function makeBookingRecord(status: BookingStatus = BookingStatus.PENDING_PAYMENT
     business: {
       id: 'biz-1',
       name: 'Glow Studio',
+      addressLine1: '100 Congress Ave',
+      city: 'Austin',
+      state: 'TX',
+      postalCode: '78701',
       owner: { id: 'owner-1', email: 'o@example.com', firstName: 'Olivia' },
     },
+    service: { imageUrl: 'https://res.cloudinary.com/demo/facial.jpg' },
+    serviceDurationMinutesSnapshot: 60,
     payment: {
       id: 'pay-1',
       bookingId: 'bkg-1',
@@ -113,6 +120,7 @@ function buildWebhookService(bookingStatus: BookingStatus = BookingStatus.PENDIN
     sendBookingExpired: jest.fn().mockResolvedValue(undefined),
     sendPaymentFailed: jest.fn().mockResolvedValue(undefined),
     sendLatePaymentRefund: jest.fn().mockResolvedValue(undefined),
+    sendRefundProcessed: jest.fn().mockResolvedValue(undefined),
   };
 
   const pricing = new PricingService({
@@ -199,6 +207,18 @@ describe('PaymentsWebhookService', () => {
       }),
     );
     expect(notifications.sendBookingConfirmed).toHaveBeenCalledTimes(1);
+    expect(notifications.sendBookingConfirmed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceEventId: 'payment:pay-1:succeeded',
+        customerContext: expect.objectContaining({
+          currency: 'USD',
+          paymentStatusLabel: 'Paid',
+          transactionReference: 'pi_test_1',
+          durationLabel: '60 minutes',
+          businessLocation: '100 Congress Ave, Austin, TX 78701',
+        }),
+      }),
+    );
   });
 
   it('flags anomalyFlag outside rollback and persists FAILED on amount_total mismatch', async () => {
@@ -251,15 +271,120 @@ describe('PaymentsWebhookService', () => {
     expect(tx.booking.update).not.toHaveBeenCalled();
   });
 
-  it('reconciles charge.refunded via metadata.refundId fallback when stripeRefundId is null', async () => {
-    const { service, tx } = buildWebhookService();
+  it('reports refundQueuedForRetry=true when late-payment Stripe refund call fails', async () => {
+    const { service, stripe, notifications } = buildWebhookService(BookingStatus.EXPIRED);
+    stripe.createRefund.mockRejectedValueOnce(new Error('network timeout'));
+
+    const result = await service.handleVerifiedEvent(
+      makeCheckoutEvent('checkout.session.completed'),
+    );
+    expect(result.outcome).toBe('processed');
+    expect(notifications.sendLatePaymentRefund).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceEventId: 'refund:ref-late-1:initiated',
+        context: expect.objectContaining({
+          refundQueuedForRetry: true,
+          currency: 'USD',
+        }),
+      }),
+    );
+  });
+
+  it('uses shared deterministic sourceEventId across async_payment_failed and payment_intent.payment_failed without raw errors', async () => {
+    const { service, notifications } = buildWebhookService(BookingStatus.PENDING_PAYMENT);
+    await service.handleVerifiedEvent(
+      makeCheckoutEvent('checkout.session.async_payment_failed', {
+        id: 'cs_fail_1',
+        payment_intent: 'pi_fail_1',
+      }),
+    );
+    await service.handleVerifiedEvent({
+      id: 'evt_pi_fail_2',
+      livemode: false,
+      type: 'payment_intent.payment_failed',
+      data: {
+        object: {
+          id: 'pi_fail_1',
+          metadata: { bookingId: 'bkg-1' },
+          last_payment_error: { message: 'Sensitive issuer text' },
+        },
+      },
+    } as unknown as Stripe.Event);
+
+    expect(notifications.sendPaymentFailed).toHaveBeenCalledTimes(2);
+    const firstKey = notifications.sendPaymentFailed.mock.calls[0][0].sourceEventId;
+    const secondKey = notifications.sendPaymentFailed.mock.calls[1][0].sourceEventId;
+    expect(firstKey).toBe('payment:pay-1:failed:pi_fail_1');
+    expect(secondKey).toBe('payment:pay-1:failed:pi_fail_1');
+    expect(JSON.stringify(notifications.sendPaymentFailed.mock.calls)).not.toContain(
+      'Sensitive issuer text',
+    );
+  });
+
+  it('emits structured operational alert without emailing customer or owner on refund.failed', async () => {
+    const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { service, tx, notifications } = buildWebhookService();
+    tx.refund.findFirst.mockResolvedValueOnce({
+      id: 'ref-fail-1',
+      paymentId: 'pay-1',
+      stripeRefundId: 're_fail_1',
+      amountCents: 9500,
+      currency: 'USD',
+      reason: 'CUSTOMER_CANCEL',
+      status: RefundStatus.PENDING,
+      succeededAt: null,
+      payment: {
+        bookingId: 'bkg-1',
+        amountCents: 9500,
+        stripeChargeId: 'ch_1',
+        refundedAt: null,
+        status: PaymentStatus.REFUND_PENDING,
+        booking: makeBookingRecord(BookingStatus.CANCELLED_BY_CUSTOMER),
+      },
+    });
+    tx.refund.aggregate.mockResolvedValueOnce({ _sum: { amountCents: 0 } });
+
+    const res = await service.handleVerifiedEvent({
+      id: 'evt_refund_fail',
+      livemode: false,
+      type: 'refund.failed',
+      data: {
+        object: {
+          id: 're_fail_1',
+          status: 'failed',
+          failure_reason: 'expired_or_canceled_card',
+          metadata: { refundId: 'ref-fail-1' },
+        },
+      },
+    } as unknown as Stripe.Event);
+
+    expect(res.outcome).toBe('processed');
+    expect(notifications.sendRefundProcessed).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('refund_failed_operational_alert'),
+    );
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('c@example.com');
+  });
+
+  it('reconciles charge.refunded via metadata.refundId fallback and sends REFUND_PROCESSED strictly once on transition', async () => {
+    const { service, tx, notifications } = buildWebhookService();
     tx.refund.findFirst.mockResolvedValueOnce({
       id: 'ref-early-1',
       paymentId: 'pay-1',
       stripeRefundId: null,
+      amountCents: 9500,
+      currency: 'USD',
+      reason: 'CUSTOMER_CANCEL',
       status: RefundStatus.PENDING,
       succeededAt: null,
-      payment: { amountCents: 9500, stripeChargeId: null, refundedAt: null, status: PaymentStatus.REFUND_PENDING },
+      payment: {
+        bookingId: 'bkg-1',
+        amountCents: 9500,
+        stripeChargeId: null,
+        refundedAt: null,
+        status: PaymentStatus.REFUND_PENDING,
+        booking: makeBookingRecord(BookingStatus.CANCELLED_BY_CUSTOMER),
+      },
     });
 
     const chargeEvent = {
@@ -297,6 +422,17 @@ describe('PaymentsWebhookService', () => {
         data: expect.objectContaining({
           refundedAmountCents: 9500,
           status: PaymentStatus.REFUNDED,
+        }),
+      }),
+    );
+    expect(notifications.sendRefundProcessed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceEventId: 'refund:ref-early-1:succeeded',
+        email: 'c@example.com',
+        context: expect.objectContaining({
+          currency: 'USD',
+          refundStatusLabel: 'Refunded',
+          refundReference: 're_test_early',
         }),
       }),
     );

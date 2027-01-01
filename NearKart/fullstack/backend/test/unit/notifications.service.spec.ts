@@ -3,8 +3,11 @@ import type { ConfigService } from '@nestjs/config';
 import { NotificationStatus } from '@prisma/client';
 import type { ValidatedEnv } from '../../src/config/env.validation';
 import {
+  computeNextNotificationRetryAt,
   describeSmtpError,
   isValidEmailAddress,
+  MAX_NOTIFICATION_RETRY_ATTEMPTS,
+  NOTIFICATION_RETRY_WINDOW_MS,
   NotificationsService,
 } from '../../src/modules/notifications/notifications.service';
 import {
@@ -18,8 +21,11 @@ interface LogRow {
   recipient: string;
   sourceEventId: string;
   status: NotificationStatus;
+  attemptCount: number;
+  nextRetryAt: Date | null;
   providerMessageId: string | null;
   errorMessage?: string | null;
+  createdAt: Date;
 }
 
 function makeConfig(
@@ -89,7 +95,7 @@ function makePrisma(rows: LogRow[]) {
             Object.assign(existing, args.update);
             return existing;
           }
-          rows.push({ ...args.create });
+          rows.push({ ...args.create, createdAt: args.create.createdAt ?? new Date() });
           return args.create;
         },
       ),
@@ -380,5 +386,104 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
     expect(warnSpy).toHaveBeenCalled();
     expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('evil@x.com');
     expect(JSON.stringify(rows)).not.toContain('smtp-auth@gmail.com');
+  });
+
+  it('tracks retry attemptCount/nextRetryAt with backoff, stops after 5 attempts or 24h, and never retries OTPs', async () => {
+    const base = new Date('2027-01-01T12:00:00.000Z');
+    // Eligible payment/refund events get backoff up to attempt 4; attempt 5 stops retrying
+    expect(
+      computeNextNotificationRetryAt({
+        eventType: 'BOOKING_CONFIRMED_CUSTOMER',
+        attemptCount: 1,
+        createdAt: base,
+        now: base,
+      })?.getTime(),
+    ).toBe(base.getTime() + 5 * 60_000);
+    expect(
+      computeNextNotificationRetryAt({
+        eventType: 'REFUND_PROCESSED',
+        attemptCount: 4,
+        createdAt: base,
+        now: base,
+      })?.getTime(),
+    ).toBe(base.getTime() + 2 * 60 * 60_000);
+    expect(
+      computeNextNotificationRetryAt({
+        eventType: 'REFUND_PROCESSED',
+        attemptCount: MAX_NOTIFICATION_RETRY_ATTEMPTS,
+        createdAt: base,
+        now: base,
+      }),
+    ).toBeNull();
+    // Beyond 24h window stops retrying
+    expect(
+      computeNextNotificationRetryAt({
+        eventType: 'BOOKING_CONFIRMED_CUSTOMER',
+        attemptCount: 1,
+        createdAt: base,
+        now: new Date(base.getTime() + NOTIFICATION_RETRY_WINDOW_MS),
+      }),
+    ).toBeNull();
+    // Auth OTPs are never eligible for background retries
+    expect(
+      computeNextNotificationRetryAt({
+        eventType: 'EMAIL_VERIFICATION_OTP',
+        attemptCount: 1,
+        createdAt: base,
+        now: base,
+      }),
+    ).toBeNull();
+
+    // Full fail -> retry -> SENT lifecycle via sendRefundProcessed
+    const rows: LogRow[] = [];
+    const service = new NotificationsService(makeConfig(), makePrisma(rows));
+    const sendMail = jest
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error('temp'), { responseCode: 421 }))
+      .mockResolvedValueOnce({
+        messageId: '<refund-ok@gmail.com>',
+        accepted: ['maya@example.com'],
+        rejected: [],
+      });
+    (service as unknown as { transporter: { sendMail: typeof sendMail; verify: jest.Mock } }).transporter = {
+      sendMail,
+      verify: jest.fn().mockResolvedValue(true),
+    };
+
+    const payload = {
+      bookingId: 'bkg-ref-1',
+      email: 'maya@example.com',
+      sourceEventId: 'refund:ref-1:succeeded',
+      context: {
+        recipientName: 'Maya',
+        businessName: 'Sage Studio',
+        serviceName: 'Facial',
+        bookingNumber: 'NK-2027-REF1',
+        appointmentLocalTime: 'Jan 12, 2027 2:00 PM CST',
+        totalFormatted: '$95.00',
+        refundFormatted: '$95.00',
+        currency: 'USD',
+        refundStatusLabel: 'Refunded',
+        refundReference: 're_test_1',
+        reason: 'Customer cancellation',
+      },
+    };
+
+    const first = await service.sendRefundProcessed(payload);
+    expect(first.outcome).toBe('failed');
+    expect(rows[0].status).toBe(NotificationStatus.FAILED);
+    expect(rows[0].attemptCount).toBe(1);
+    expect(rows[0].nextRetryAt).toBeInstanceOf(Date);
+
+    const retry = await service.sendRefundProcessed(payload);
+    expect(retry).toEqual({ outcome: 'sent', providerMessageId: '<refund-ok@gmail.com>' });
+    expect(rows[0].status).toBe(NotificationStatus.SENT);
+    expect(rows[0].attemptCount).toBe(2);
+    expect(rows[0].nextRetryAt).toBeNull();
+
+    // Never resends once SENT (accepted by Gmail SMTP)
+    const afterSent = await service.sendRefundProcessed(payload);
+    expect(afterSent.outcome).toBe('skipped_duplicate');
+    expect(sendMail).toHaveBeenCalledTimes(2);
   });
 });

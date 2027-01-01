@@ -410,6 +410,8 @@ model NotificationLog {
   providerMessageId String?             @db.VarChar(255)
   recipient         String              @db.VarChar(255)
   status            NotificationStatus  @default(PENDING)
+  attemptCount      Int                 @default(0)
+  nextRetryAt       DateTime?           @db.Timestamptz(6)
   errorMessage      String?             @db.Text
   sentAt            DateTime?           @db.Timestamptz(6)
   createdAt         DateTime            @default(now()) @db.Timestamptz(6)
@@ -419,4 +421,5 @@ model NotificationLog {
 
   @@unique([eventType, recipient, sourceEventId])
   @@index([status, createdAt])
+  @@index([status, nextRetryAt])
 }

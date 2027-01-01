@@ -5,6 +5,7 @@ import {
   buildPremiumPasswordResetSuccessEmail,
   buildPremiumPaymentFailedEmail,
   buildPremiumPaymentSuccessEmail,
+  buildPremiumRefundProcessedEmail,
   buildPremiumWelcomeEmail,
   EMAIL_COLORS,
   sanitizeActionUrl,
@@ -40,6 +41,10 @@ describe('NearKart Minimal Email Template System (NK-21 UX Refactor)', () => {
       appointmentDateTime: 'Mon, Feb 1, 2027 · 10:00 AM CST',
       durationLabel: '45 minutes',
       totalPaidFormatted: '$55.00 USD',
+      currency: 'USD',
+      paymentStatusLabel: 'Paid',
+      paymentDate: 'Jan 12, 2027 · 2:24 PM CST',
+      transactionReference: 'pi_test_abc123',
       bookingDetailsUrl: 'https://nearkart.example/dashboard/bookings/NK-2027-900001',
     }),
     buildPremiumPaymentSuccessEmail({
@@ -56,11 +61,24 @@ describe('NearKart Minimal Email Template System (NK-21 UX Refactor)', () => {
       bookingNumber: 'NK-2027-900001',
       amountAttemptedFormatted: '$55.00 USD',
     }),
+    buildPremiumRefundProcessedEmail({
+      recipientName: 'Alex',
+      bookingNumber: 'NK-2027-900001',
+      businessName: 'Studio Oak',
+      serviceName: 'Classic Gel Manicure',
+      appointmentDateTime: 'Mon, Feb 1, 2027 · 10:00 AM CST',
+      refundAmountFormatted: '$55.00 USD',
+      currency: 'USD',
+      refundStatusLabel: 'Refunded',
+      refundReference: 're_test_12345',
+      reasonLabel: 'Customer cancellation',
+      bookingDetailsUrl: 'https://nearkart.example/dashboard/bookings/NK-2027-900001',
+    }),
   ];
 
-  it('renders all 7 templates cleanly with NearKart tokens, single tagline, table layout, and plain text', () => {
+  it('renders all 8 templates cleanly with NearKart tokens, single tagline, table layout, and plain text', () => {
     const rendered = allTemplates();
-    expect(rendered).toHaveLength(7);
+    expect(rendered).toHaveLength(8);
 
     for (const email of rendered) {
       expect(email.html).toContain(EMAIL_COLORS.deepEucalyptus);
@@ -156,12 +174,42 @@ describe('NearKart Minimal Email Template System (NK-21 UX Refactor)', () => {
       businessLocation: 'Austin, TX',
       appointmentDateTime: 'Fri 2:00 PM CST',
       totalPaidFormatted: '$80.00 USD',
+      currency: 'USD',
+      paymentStatusLabel: 'Paid',
+      paymentDate: 'Jan 12, 2027 · 2:24 PM CST',
+      transactionReference: 'pi_test_consolidated_1',
       bookingDetailsUrl: 'https://nearkart.example/bookings/NK-2027-9',
     });
+    expect(booking.eventType).toBe('BOOKING_CONFIRMED_CUSTOMER');
     expect(booking.html).toContain('View Booking');
+    expect(booking.html).toContain('USD');
+    expect(booking.html).toContain('Paid');
+    expect(booking.html).toContain('pi_test_consolidated_1');
+    expect(booking.text).toContain('Transaction Ref: pi_test_consolidated_1');
+    expect(booking.text).toContain('Payment Status: Paid');
     const bookingBody = booking.html.slice(booking.html.indexOf('<!-- Body -->'));
     expect(bookingBody.match(/Botanical Facial/g) ?? []).toHaveLength(1);
     expect(bookingBody.match(/Calm Spa/g) ?? []).toHaveLength(1);
+
+    const refund = buildPremiumRefundProcessedEmail({
+      recipientName: '<script>x</script>',
+      bookingNumber: 'NK-2027-9',
+      businessName: '<b>Calm Spa</b>',
+      serviceName: 'Botanical Facial',
+      appointmentDateTime: 'Fri 2:00 PM CST',
+      refundAmountFormatted: '$80.00 USD',
+      currency: 'USD',
+      refundStatusLabel: 'Refunded',
+      refundReference: 're_test_safe_1',
+      reasonLabel: 'Customer cancellation',
+      bookingDetailsUrl: 'https://nearkart.example/bookings/NK-2027-9',
+    });
+    expect(refund.eventType).toBe('REFUND_PROCESSED');
+    expect(refund.html).toContain('Your Refund Has Been Processed');
+    expect(refund.html).toContain('re_test_safe_1');
+    expect(refund.html).not.toContain('<script>x</script>');
+    expect(refund.html).toContain('&lt;b&gt;Calm Spa&lt;/b&gt;');
+    expect(refund.text).toContain('Refund Ref: re_test_safe_1');
 
     const payOk = buildPremiumPaymentSuccessEmail({
       recipientName: 'Alex',

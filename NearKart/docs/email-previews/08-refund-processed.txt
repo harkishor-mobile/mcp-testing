@@ -1,0 +1,25 @@
+Your Refund Has Been Processed
+
+Hi Maya, your refund for booking NK-2027-000148 has been confirmed by our payment processor.
+
+Reference: NK-2027-000148
+Business: Sage & Cedar Spa
+Service: Botanical Glow Facial
+Original Time: Fri, Jan 22, 2027 · 3:30 PM CST
+Refund Amount: $95.00 USD
+Currency: USD
+Refund Status: Refunded
+Refund Ref: re_test_3QxNearKart00991B
+Reason: Customer cancellation
+
+View Booking: https://nearkart.example/dashboard/bookings/NK-2027-000148
+
+Refunds typically appear on your original payment method within 5–10 business days depending on your bank.
+
+Best regards,
+The NearKart Team
+
+---
+NearKart · Shop Closer. Live Better.
+Greater Austin, TX
+Support: support@nearkart.example

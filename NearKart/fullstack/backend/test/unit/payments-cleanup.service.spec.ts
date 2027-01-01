@@ -136,9 +136,23 @@ describe('PaymentsCleanupService', () => {
             id: 'ref-old-1',
             idempotencyKey: 'refund-b1',
             amountCents: 9500,
+            currency: 'USD',
             reason: RefundReason.CUSTOMER_CANCEL,
             createdAt: new Date(Date.now() - 22 * 3_600_000),
-            payment: { bookingId: 'b1', stripePaymentIntentId: 'pi_test_1' },
+            payment: {
+              bookingId: 'b1',
+              amountCents: 9500,
+              stripePaymentIntentId: 'pi_test_1',
+              booking: {
+                id: 'b1',
+                bookingNumber: 'NK-2027-0001',
+                serviceNameSnapshot: 'Glow Facial',
+                startAt: new Date('2027-01-20T16:00:00.000Z'),
+                timezone: 'America/Chicago',
+                customer: { id: 'cust-1', email: 'maya@example.com', firstName: 'Maya' },
+                business: { name: 'Sage Spa' },
+              },
+            },
           },
         ]),
         update: jest.fn().mockResolvedValue({}),
@@ -151,12 +165,15 @@ describe('PaymentsCleanupService', () => {
       createRefund: jest.fn(),
       sanitizeErrorMessage: jest.fn().mockReturnValue('err'),
     };
+    const notifications = {
+      sendRefundProcessed: jest.fn().mockResolvedValue({ outcome: 'sent' }),
+    };
 
     const service = new PaymentsCleanupService(
       prisma as unknown as PrismaService,
       stripe as unknown as StripeService,
       pricing,
-      {} as NotificationsService,
+      notifications as unknown as NotificationsService,
     );
 
     const res = await service.retryPendingRefunds();
@@ -167,6 +184,17 @@ describe('PaymentsCleanupService', () => {
         data: expect.objectContaining({
           stripeRefundId: 're_existing',
           status: RefundStatus.SUCCEEDED,
+        }),
+      }),
+    );
+    expect(notifications.sendRefundProcessed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceEventId: 'refund:ref-old-1:succeeded',
+        email: 'maya@example.com',
+        context: expect.objectContaining({
+          currency: 'USD',
+          refundStatusLabel: 'Refunded',
+          refundReference: 're_existing',
         }),
       }),
     );

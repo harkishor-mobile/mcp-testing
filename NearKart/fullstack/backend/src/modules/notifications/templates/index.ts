@@ -9,3 +9,4 @@ export { buildPremiumWelcomeEmail } from './welcome.template';
 export { buildPremiumBookingConfirmationEmail } from './booking-confirmation.template';
 export { buildPremiumPaymentSuccessEmail } from './payment-success.template';
 export { buildPremiumPaymentFailedEmail } from './payment-failed.template';
+export { buildPremiumRefundProcessedEmail } from './refund-processed.template';

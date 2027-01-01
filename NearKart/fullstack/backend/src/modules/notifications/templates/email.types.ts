@@ -10,7 +10,8 @@ export type EmailTemplateId =
   | 'WELCOME'
   | 'BOOKING_CONFIRMED_CUSTOMER'
   | 'PAYMENT_SUCCESS'
-  | 'PAYMENT_FAILED';
+  | 'PAYMENT_FAILED'
+  | 'REFUND_PROCESSED';
 
 export interface EmailSocialLink {
   /** Accessible label (e.g. "Instagram", "Facebook", "X"). */
@@ -83,9 +84,27 @@ export interface BookingConfirmationData {
   appointmentDateTime: string;
   durationLabel?: string;
   totalPaidFormatted?: string;
+  currency?: string;
+  paymentStatusLabel?: string;
+  transactionReference?: string;
+  paymentDate?: string;
   bookingDetailsUrl: string;
   serviceImageUrl?: string;
   serviceImageAlt?: string;
+}
+
+export interface RefundProcessedData {
+  recipientName: string;
+  bookingNumber: string;
+  businessName: string;
+  serviceName: string;
+  appointmentDateTime: string;
+  refundAmountFormatted: string;
+  currency: string;
+  refundStatusLabel: string;
+  refundReference: string;
+  bookingDetailsUrl: string;
+  reasonLabel?: string;
 }
 
 export interface PaymentSuccessData {

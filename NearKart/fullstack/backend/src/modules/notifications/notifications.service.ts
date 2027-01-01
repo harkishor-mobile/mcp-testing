@@ -15,6 +15,7 @@ import {
   buildPasswordRecoveryOtpEmail,
   buildPasswordResetSuccessEmail,
   buildPaymentFailedEmail,
+  buildRefundProcessedEmail,
   buildWelcomeEmail,
   type BookingEmailContext,
   type RenderedEmailTemplate,
@@ -40,6 +41,55 @@ export interface SendTemplateParams {
 }
 
 const EMAIL_ADDRESS_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export const RETRYABLE_EMAIL_EVENT_TYPES = [
+  'BOOKING_CONFIRMED_CUSTOMER',
+  'BOOKING_CONFIRMED_OWNER',
+  'BOOKING_CANCELLED_CUSTOMER',
+  'BOOKING_CANCELLED_OWNER',
+  'PAYMENT_FAILED',
+  'BOOKING_EXPIRED',
+  'LATE_PAYMENT_REFUND',
+  'REFUND_PROCESSED',
+] as const;
+
+export const MAX_NOTIFICATION_RETRY_ATTEMPTS = 5;
+export const NOTIFICATION_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const RETRY_BACKOFF_MS = [
+  5 * 60_000,
+  15 * 60_000,
+  45 * 60_000,
+  2 * 60 * 60_000,
+] as const;
+
+const RETRYABLE_EMAIL_EVENT_TYPE_SET = new Set<string>(RETRYABLE_EMAIL_EVENT_TYPES);
+
+/**
+ * Computes the next retry timestamp for a failed eligible payment/booking/refund email.
+ * Returns null once MAX_NOTIFICATION_RETRY_ATTEMPTS (5) or the 24-hour window is exceeded.
+ */
+export function computeNextNotificationRetryAt(params: {
+  eventType: string;
+  attemptCount: number;
+  createdAt: Date;
+  now?: Date;
+}): Date | null {
+  if (!RETRYABLE_EMAIL_EVENT_TYPE_SET.has(params.eventType)) {
+    return null;
+  }
+  if (params.attemptCount >= MAX_NOTIFICATION_RETRY_ATTEMPTS) {
+    return null;
+  }
+  const nowMs = (params.now ?? new Date()).getTime();
+  const delayMs =
+    RETRY_BACKOFF_MS[Math.min(Math.max(params.attemptCount - 1, 0), RETRY_BACKOFF_MS.length - 1)];
+  const candidateMs = nowMs + delayMs;
+  const deadlineMs = params.createdAt.getTime() + NOTIFICATION_RETRY_WINDOW_MS;
+  if (candidateMs > deadlineMs) {
+    return null;
+  }
+  return new Date(candidateMs);
+}
 
 /**
  * Validates that a normalized recipient address is non-empty, syntactically valid,
@@ -193,11 +243,16 @@ export class NotificationsService implements OnModuleInit {
     }
   }
 
-  private getBrandOptions(): EmailBrandOptions {
+  getBrandOptions(): EmailBrandOptions {
     return {
       appUrl: this.frontendUrl,
       supportEmail: this.fromEmail ?? undefined,
     };
+  }
+
+  buildBookingDetailsUrl(bookingId: string): string {
+    const base = this.frontendUrl.replace(/\/+$/, '');
+    return `${base}/dashboard/bookings/${encodeURIComponent(bookingId)}`;
   }
 
   async sendWelcomeEmail(params: {
@@ -284,12 +339,17 @@ export class NotificationsService implements OnModuleInit {
     ownerContext: BookingEmailContext;
   }): Promise<void> {
     const brand = this.getBrandOptions();
+    const bookingDetailsUrl =
+      params.customerContext.bookingDetailsUrl ?? this.buildBookingDetailsUrl(params.bookingId);
     await this.sendTemplate({
       userId: params.customerUserId,
       bookingId: params.bookingId,
       recipient: params.customerEmail,
       sourceEventId: params.sourceEventId,
-      template: buildBookingConfirmedCustomerEmail(params.customerContext, brand),
+      template: buildBookingConfirmedCustomerEmail(
+        { ...params.customerContext, bookingDetailsUrl },
+        brand,
+      ),
     });
     await this.sendTemplate({
       userId: params.ownerUserId,
@@ -339,7 +399,13 @@ export class NotificationsService implements OnModuleInit {
       bookingId: params.bookingId,
       recipient: params.email,
       sourceEventId: params.sourceEventId,
-      template: buildPaymentFailedEmail(params.context, this.getBrandOptions()),
+      template: buildPaymentFailedEmail(
+        {
+          ...params.context,
+          retryUrl: params.context.retryUrl ?? this.buildBookingDetailsUrl(params.bookingId),
+        },
+        this.getBrandOptions(),
+      ),
     });
   }
 
@@ -375,6 +441,29 @@ export class NotificationsService implements OnModuleInit {
     });
   }
 
+  async sendRefundProcessed(params: {
+    bookingId: string;
+    userId?: string;
+    email: string;
+    sourceEventId: string;
+    context: BookingEmailContext;
+  }): Promise<SendEmailResult> {
+    return this.sendTemplate({
+      userId: params.userId,
+      bookingId: params.bookingId,
+      recipient: params.email,
+      sourceEventId: params.sourceEventId,
+      template: buildRefundProcessedEmail(
+        {
+          ...params.context,
+          bookingDetailsUrl:
+            params.context.bookingDetailsUrl ?? this.buildBookingDetailsUrl(params.bookingId),
+        },
+        this.getBrandOptions(),
+      ),
+    });
+  }
+
   async sendTemplate(params: SendTemplateParams): Promise<SendEmailResult> {
     const rawRecipient = typeof params.recipient === 'string' ? params.recipient : '';
     const recipient = rawRecipient.trim().toLowerCase();
@@ -405,9 +494,16 @@ export class NotificationsService implements OnModuleInit {
       return { outcome: 'deferred' };
     }
 
-    // Deduplicate already-SENT notifications for the exact (eventType, recipient, sourceEventId).
+    // Deduplicate already-SENT (SMTP-accepted) notifications for (eventType, recipient, sourceEventId).
+    // Note: Gmail SMTP confirms synchronous server acceptance (250 OK + messageId), not inbox delivery.
+    let existingLog: {
+      status: NotificationStatus;
+      providerMessageId: string | null;
+      attemptCount: number;
+      createdAt: Date;
+    } | null = null;
     try {
-      const existing = await this.prisma.notificationLog.findUnique({
+      existingLog = await this.prisma.notificationLog.findUnique({
         where: {
           eventType_recipient_sourceEventId: {
             eventType,
@@ -415,13 +511,18 @@ export class NotificationsService implements OnModuleInit {
             sourceEventId: params.sourceEventId,
           },
         },
-        select: { status: true, providerMessageId: true },
+        select: {
+          status: true,
+          providerMessageId: true,
+          attemptCount: true,
+          createdAt: true,
+        },
       });
 
-      if (existing?.status === NotificationStatus.SENT) {
+      if (existingLog?.status === NotificationStatus.SENT) {
         return {
           outcome: 'skipped_duplicate',
-          providerMessageId: existing.providerMessageId ?? undefined,
+          providerMessageId: existingLog.providerMessageId ?? undefined,
         };
       }
     } catch {
@@ -433,6 +534,16 @@ export class NotificationsService implements OnModuleInit {
         }),
       );
     }
+
+    const now = new Date();
+    const nextAttemptCount = (existingLog?.attemptCount ?? 0) + 1;
+    const logCreatedAt = existingLog?.createdAt ?? now;
+    const failedNextRetryAt = computeNextNotificationRetryAt({
+      eventType,
+      attemptCount: nextAttemptCount,
+      createdAt: logCreatedAt,
+      now,
+    });
 
     if (!this.transporter || !this.fromEmail) {
       if (this.nodeEnv === 'production') {
@@ -459,6 +570,8 @@ export class NotificationsService implements OnModuleInit {
         eventType,
         sourceEventId: params.sourceEventId,
         status: NotificationStatus.FAILED,
+        attemptCount: nextAttemptCount,
+        nextRetryAt: failedNextRetryAt,
         errorMessage: 'SMTP email provider is not configured.',
       });
       return { outcome: 'failed' };
@@ -490,6 +603,8 @@ export class NotificationsService implements OnModuleInit {
           eventType,
           sourceEventId: params.sourceEventId,
           status: NotificationStatus.FAILED,
+          attemptCount: nextAttemptCount,
+          nextRetryAt: failedNextRetryAt,
           errorMessage: reason,
         });
         return { outcome: 'failed' };
@@ -506,8 +621,10 @@ export class NotificationsService implements OnModuleInit {
         eventType,
         sourceEventId: params.sourceEventId,
         status: NotificationStatus.SENT,
+        attemptCount: nextAttemptCount,
+        nextRetryAt: null,
         providerMessageId,
-        sentAt: new Date(),
+        sentAt: now,
       });
       return { outcome: 'sent', providerMessageId };
     } catch (error) {
@@ -527,6 +644,8 @@ export class NotificationsService implements OnModuleInit {
         eventType,
         sourceEventId: params.sourceEventId,
         status: NotificationStatus.FAILED,
+        attemptCount: nextAttemptCount,
+        nextRetryAt: failedNextRetryAt,
         errorMessage: reason,
       });
       return { outcome: 'failed' };
@@ -540,6 +659,8 @@ export class NotificationsService implements OnModuleInit {
     eventType: string;
     sourceEventId: string;
     status: NotificationStatus;
+    attemptCount: number;
+    nextRetryAt: Date | null;
     providerMessageId?: string;
     errorMessage?: string;
     sentAt?: Date;
@@ -561,12 +682,16 @@ export class NotificationsService implements OnModuleInit {
           sourceEventId: params.sourceEventId,
           recipient: params.recipient,
           status: params.status,
+          attemptCount: params.attemptCount,
+          nextRetryAt: params.nextRetryAt,
           providerMessageId: params.providerMessageId ?? null,
           errorMessage: params.errorMessage ?? null,
           sentAt: params.sentAt ?? null,
         },
         update: {
           status: params.status,
+          attemptCount: params.attemptCount,
+          nextRetryAt: params.nextRetryAt,
           providerMessageId: params.providerMessageId ?? null,
           errorMessage: params.errorMessage ?? null,
           sentAt: params.sentAt ?? null,

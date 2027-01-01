@@ -5,6 +5,7 @@ import {
   buildPremiumPasswordRecoveryOtpEmail,
   buildPremiumPasswordResetSuccessEmail,
   buildPremiumPaymentFailedEmail,
+  buildPremiumRefundProcessedEmail,
   buildPremiumWelcomeEmail,
   EMAIL_COLORS,
   renderDetailsTable,
@@ -33,11 +34,19 @@ export interface BookingEmailContext {
   appointmentLocalTime: string;
   totalFormatted: string;
   businessLocation?: string;
+  durationLabel?: string;
+  currency?: string;
+  paymentStatusLabel?: string;
+  transactionReference?: string;
+  paymentDate?: string;
   bookingDetailsUrl?: string;
   serviceImageUrl?: string;
   retryUrl?: string;
   supportEmail?: string;
   refundFormatted?: string;
+  refundReference?: string;
+  refundStatusLabel?: string;
+  refundQueuedForRetry?: boolean;
   reason?: string;
 }
 
@@ -183,7 +192,12 @@ export function buildBookingConfirmedCustomerEmail(
       businessName: ctx.businessName,
       businessLocation: ctx.businessLocation ?? 'Greater Austin, TX',
       appointmentDateTime: ctx.appointmentLocalTime,
+      durationLabel: ctx.durationLabel,
       totalPaidFormatted: ctx.totalFormatted,
+      currency: ctx.currency ?? 'USD',
+      paymentStatusLabel: ctx.paymentStatusLabel ?? 'Paid',
+      transactionReference: ctx.transactionReference,
+      paymentDate: ctx.paymentDate,
       bookingDetailsUrl:
         ctx.bookingDetailsUrl ?? brand?.appUrl ?? 'https://nearkart.app/dashboard',
       serviceImageUrl: ctx.serviceImageUrl,
@@ -328,6 +342,28 @@ export function buildLatePaymentRefundEmail(
   brand?: EmailBrandOptions,
 ): RenderedEmailTemplate {
   const refundAmount = ctx.refundFormatted ?? ctx.totalFormatted;
+  if (ctx.refundQueuedForRetry) {
+    return buildCompactBookingNotice({
+      eventType: 'LATE_PAYMENT_REFUND',
+      subject: `Refund queued for retry (${ctx.bookingNumber})`,
+      preheader: `We received your late payment and queued a full refund of ${refundAmount} for automatic retry.`,
+      tone: 'warm',
+      statusLabel: 'Refund Pending',
+      heading: 'Full Refund Queued',
+      recipientName: ctx.recipientName,
+      intro: `your payment arrived after booking ${ctx.bookingNumber} had already expired or been cancelled. We queued a full refund for automatic retry and will email you once our payment processor confirms it.`,
+      rows: [
+        { label: 'Reference', value: ctx.bookingNumber },
+        { label: 'Business', value: ctx.businessName },
+        { label: 'Refund Amount', value: refundAmount, emphasize: true },
+        { label: 'Currency', value: ctx.currency ?? 'USD' },
+        { label: 'Status', value: 'Queued for retry' },
+      ],
+      note: 'No action is needed from you. You will receive a confirmation email once Stripe finishes processing the refund.',
+      brand,
+    });
+  }
+
   return buildCompactBookingNotice({
     eventType: 'LATE_PAYMENT_REFUND',
     subject: `Automatic full refund initiated (${ctx.bookingNumber})`,
@@ -341,8 +377,39 @@ export function buildLatePaymentRefundEmail(
       { label: 'Reference', value: ctx.bookingNumber },
       { label: 'Business', value: ctx.businessName },
       { label: 'Refund Amount', value: refundAmount, emphasize: true },
+      { label: 'Currency', value: ctx.currency ?? 'USD' },
+      { label: 'Status', value: 'Initiated' },
     ],
-    note: 'Refunds typically appear on your original payment method within 5–10 business days.',
+    note: 'We will send a confirmation once Stripe finishes processing the refund. Refunds typically appear within 5–10 business days.',
     brand,
   });
+}
+
+export function buildRefundProcessedEmail(
+  ctx: BookingEmailContext,
+  brand?: EmailBrandOptions,
+): RenderedEmailTemplate {
+  const rendered = buildPremiumRefundProcessedEmail(
+    {
+      recipientName: ctx.recipientName,
+      bookingNumber: ctx.bookingNumber,
+      businessName: ctx.businessName,
+      serviceName: ctx.serviceName,
+      appointmentDateTime: ctx.appointmentLocalTime,
+      refundAmountFormatted: ctx.refundFormatted ?? ctx.totalFormatted,
+      currency: ctx.currency ?? 'USD',
+      refundStatusLabel: ctx.refundStatusLabel ?? 'Refunded',
+      refundReference: ctx.refundReference ?? ctx.bookingNumber,
+      bookingDetailsUrl:
+        ctx.bookingDetailsUrl ?? brand?.appUrl ?? 'https://nearkart.app/dashboard',
+      reasonLabel: ctx.reason,
+    },
+    brand,
+  );
+  return {
+    eventType: rendered.eventType,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+  };
 }

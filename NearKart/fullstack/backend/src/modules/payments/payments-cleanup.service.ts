@@ -4,6 +4,10 @@ import { BookingStatus, PaymentStatus, RefundStatus } from '@prisma/client';
 import { formatLocalDisplayTime } from '../../common/utils/timezone.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import {
+  buildRefundProcessedSourceEventId,
+  mapRefundReasonLabel,
+} from './payment-email-context.util';
 import { PricingService } from './pricing.service';
 import { StripeService } from './stripe.service';
 
@@ -184,7 +188,18 @@ export class PaymentsCleanupService {
         attemptCount: { lt: REFUND_MAX_ATTEMPTS },
         updatedAt: { lt: minUpdatedAt },
       },
-      include: { payment: true },
+      include: {
+        payment: {
+          include: {
+            booking: {
+              include: {
+                customer: { select: { id: true, email: true, firstName: true } },
+                business: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
       take: 25,
       orderBy: { createdAt: 'asc' },
     });
@@ -213,6 +228,32 @@ export class PaymentsCleanupService {
                   : {}),
               },
             });
+            if (match.status === 'succeeded' && refund.payment.booking) {
+              const booking = refund.payment.booking;
+              const refundFormatted = this.pricingService.formatUsdCents(refund.amountCents);
+              await this.notificationsService.sendRefundProcessed({
+                bookingId: booking.id,
+                userId: booking.customer.id,
+                email: booking.customer.email,
+                sourceEventId: buildRefundProcessedSourceEventId(refund.id),
+                context: {
+                  recipientName: booking.customer.firstName,
+                  businessName: booking.business.name,
+                  serviceName: booking.serviceNameSnapshot,
+                  bookingNumber: booking.bookingNumber,
+                  appointmentLocalTime: formatLocalDisplayTime(booking.startAt, booking.timezone),
+                  totalFormatted: refundFormatted,
+                  refundFormatted,
+                  currency: refund.currency,
+                  refundStatusLabel:
+                    refund.amountCents >= refund.payment.amountCents
+                      ? 'Refunded'
+                      : 'Partially Refunded',
+                  refundReference: match.id,
+                  reason: mapRefundReasonLabel(refund.reason),
+                },
+              });
+            }
             reconciledCount += 1;
             continue;
           }
