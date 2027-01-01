@@ -1,0 +1,24 @@
+Payment Successful!
+
+Hi Maya,
+
+Your payment of $95.00 USD has been processed successfully.
+
+Amount Paid: $95.00 USD
+Transaction ID: ch_test_3QxNearKart00192A
+Payment Date: Jan 12, 2027 · 2:24 PM CST
+Payment Method: Visa ending in 4242
+Booking Reference: NK-2027-000148
+Service: Botanical Glow Facial
+Studio: Sage & Cedar Spa
+
+View Order Details: https://nearkart.example/dashboard/bookings/NK-2027-000148
+
+Best regards,
+The NearKart Team
+Shop Closer. Live Better.
+
+---
+NearKart · Shop • Book • Discover
+Greater Austin, TX
+Support: support@nearkart.example

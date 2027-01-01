@@ -1,0 +1,497 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import {
+  buildPremiumBookingConfirmationEmail,
+  buildPremiumEmailVerificationOtpEmail,
+  buildPremiumPasswordRecoveryOtpEmail,
+  buildPremiumPasswordResetSuccessEmail,
+  buildPremiumPaymentFailedEmail,
+  buildPremiumPaymentSuccessEmail,
+  buildPremiumWelcomeEmail,
+  type RenderedPremiumEmail,
+} from '../src/modules/notifications/templates';
+
+interface PreviewEntry {
+  slug: string;
+  code: string;
+  label: string;
+  group: 'Authentication' | 'Booking & Payment';
+  note?: string;
+  rendered: RenderedPremiumEmail;
+}
+
+const PREVIEW_BRAND = {
+  supportEmail: 'support@nearkart.example',
+  appUrl: 'https://nearkart.example',
+  copyrightYear: 2027,
+};
+
+// Realistic Greater Austin sample data used ONLY for design preview generation.
+// Production templates receive all dynamic data as typed parameters.
+const previews: PreviewEntry[] = [
+  {
+    slug: '01-email-verification-otp',
+    code: 'A',
+    label: 'Email Verification OTP',
+    group: 'Authentication',
+    note: 'Leading-zero OTP sample (004291) · Selectable plain digits · Zero JS clipboard',
+    rendered: buildPremiumEmailVerificationOtpEmail(
+      {
+        recipientName: 'Maya',
+        otp: '004291',
+        expiryMinutes: 15,
+      },
+      PREVIEW_BRAND,
+    ),
+  },
+  {
+    slug: '02-password-recovery-otp',
+    code: 'B',
+    label: 'Password Recovery OTP',
+    group: 'Authentication',
+    note: 'Template-only preview · NO reset link or token · Live backend reset-link flow unchanged',
+    rendered: buildPremiumPasswordRecoveryOtpEmail(
+      {
+        recipientName: 'Maya',
+        otp: '083417',
+        expiryMinutes: 15,
+      },
+      PREVIEW_BRAND,
+    ),
+  },
+  {
+    slug: '03-password-reset-success',
+    code: 'C',
+    label: 'Password Reset Successful',
+    group: 'Authentication',
+    rendered: buildPremiumPasswordResetSuccessEmail(
+      {
+        recipientName: 'Maya',
+        loginUrl: 'https://nearkart.example/login',
+        completedAtLabel: 'Jan 12, 2027 · 2:18 PM CST',
+        supportEmail: 'support@nearkart.example',
+      },
+      PREVIEW_BRAND,
+    ),
+  },
+  {
+    slug: '04-welcome',
+    code: 'D',
+    label: 'Welcome Email',
+    group: 'Authentication',
+    rendered: buildPremiumWelcomeEmail(
+      {
+        recipientName: 'Maya',
+        exploreUrl: 'https://nearkart.example/search',
+      },
+      PREVIEW_BRAND,
+    ),
+  },
+  {
+    slug: '05-booking-confirmation',
+    code: 'E',
+    label: 'Booking Confirmation',
+    group: 'Booking & Payment',
+    note: 'Reusable future template · NK-18 triggers NOT activated',
+    rendered: buildPremiumBookingConfirmationEmail(
+      {
+        recipientName: 'Maya',
+        bookingNumber: 'NK-2027-000148',
+        serviceName: 'Botanical Glow Facial',
+        businessName: 'Sage & Cedar Spa',
+        businessLocation: '1420 S Congress Ave, Austin, TX 78704',
+        appointmentDateTime: 'Fri, Jan 22, 2027 · 3:30 PM CST',
+        durationLabel: '60 minutes',
+        totalPaidFormatted: '$95.00 USD',
+        bookingDetailsUrl: 'https://nearkart.example/dashboard/bookings/NK-2027-000148',
+        serviceImageAlt: 'Botanical Glow Facial suite at Sage & Cedar Spa',
+      },
+      PREVIEW_BRAND,
+    ),
+  },
+  {
+    slug: '06-payment-success',
+    code: 'F',
+    label: 'Payment Successful',
+    group: 'Booking & Payment',
+    note: 'Reusable future template · NK-18 triggers NOT activated',
+    rendered: buildPremiumPaymentSuccessEmail(
+      {
+        recipientName: 'Maya',
+        amountPaidFormatted: '$95.00 USD',
+        transactionId: 'ch_test_3QxNearKart00192A',
+        paymentDate: 'Jan 12, 2027 · 2:24 PM CST',
+        paymentMethodLabel: 'Visa ending in 4242',
+        bookingNumber: 'NK-2027-000148',
+        serviceName: 'Botanical Glow Facial',
+        businessName: 'Sage & Cedar Spa',
+        orderDetailsUrl: 'https://nearkart.example/dashboard/bookings/NK-2027-000148',
+      },
+      PREVIEW_BRAND,
+    ),
+  },
+  {
+    slug: '07-payment-failed',
+    code: 'G',
+    label: 'Payment Failed',
+    group: 'Booking & Payment',
+    note: 'Reusable future template · NK-18 triggers NOT activated',
+    rendered: buildPremiumPaymentFailedEmail(
+      {
+        recipientName: 'Maya',
+        amountAttemptedFormatted: '$95.00 USD',
+        bookingNumber: 'NK-2027-000148',
+        serviceName: 'Botanical Glow Facial',
+        businessName: 'Sage & Cedar Spa',
+        failureSummary: 'Card declined by issuer',
+        retryUrl: 'https://nearkart.example/book/sage-and-cedar-spa',
+        supportEmail: 'support@nearkart.example',
+      },
+      PREVIEW_BRAND,
+    ),
+  },
+];
+
+function escapeAttr(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+const outDir = resolve(__dirname, '../../../docs/email-previews');
+mkdirSync(outDir, { recursive: true });
+
+for (const entry of previews) {
+  writeFileSync(join(outDir, `${entry.slug}.html`), entry.rendered.html, 'utf8');
+  writeFileSync(join(outDir, `${entry.slug}.txt`), entry.rendered.text, 'utf8');
+}
+
+const embeddedData = JSON.stringify(
+  previews.map((entry) => ({
+    slug: entry.slug,
+    code: entry.code,
+    label: entry.label,
+    group: entry.group,
+    note: entry.note ?? '',
+    eventType: entry.rendered.eventType,
+    subject: entry.rendered.subject,
+    preheader: entry.rendered.preheader,
+    htmlFile: `./${entry.slug}.html`,
+    textFile: `./${entry.slug}.txt`,
+    text: entry.rendered.text,
+  })),
+).replaceAll('<', '\\u003c');
+
+const galleryHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NearKart — Email Template Design Preview (7 Templates)</title>
+  <style>
+    :root {
+      --eucalyptus: #1F4E46;
+      --eucalyptus-dark: #163832;
+      --alabaster: #FAF9F7;
+      --terracotta: #C88A5B;
+      --obsidian: #0F1211;
+      --sage: #4DA395;
+      --border: #E4DDD3;
+      --muted: #5E6763;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--alabaster);
+      color: var(--obsidian);
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+    }
+    aside {
+      background: var(--eucalyptus);
+      color: var(--alabaster);
+      padding: 24px 18px;
+      border-right: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-family: Fraunces, Georgia, serif;
+      font-size: 22px;
+      color: var(--alabaster);
+    }
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 11px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #DCA070;
+      font-weight: 600;
+    }
+    .group-title {
+      font-size: 10px;
+      letter-spacing: 1.3px;
+      text-transform: uppercase;
+      color: #B2C5BF;
+      margin: 8px 8px 6px;
+      font-weight: 700;
+    }
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: #E7EFEC;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 4px;
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.07); }
+    .nav-btn.active {
+      background: var(--eucalyptus-dark);
+      border-color: var(--sage);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(200,138,91,0.22);
+      color: #DCA070;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    header.toolbar {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .meta h2 {
+      margin: 0;
+      font-family: Fraunces, Georgia, serif;
+      font-size: 20px;
+      color: var(--eucalyptus);
+    }
+    .meta p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .controls {
+      display: flex;
+      gap: 6px;
+      background: var(--alabaster);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .mode-btn {
+      border: 0;
+      background: transparent;
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--eucalyptus);
+      color: #FFFFFF;
+    }
+    .note {
+      margin: 14px 24px 0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #FBF2EA;
+      border: 1px solid #EACBB2;
+      font-size: 12px;
+      color: #5C4330;
+    }
+    .stage {
+      flex: 1;
+      padding: 20px 24px 32px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow: auto;
+    }
+    iframe#preview-frame {
+      width: 680px;
+      max-width: 100%;
+      height: 920px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--alabaster);
+      box-shadow: 0 10px 30px rgba(15,18,17,0.08);
+      transition: width 180ms ease;
+    }
+    iframe#preview-frame.mobile {
+      width: 390px;
+    }
+    pre#text-view {
+      display: none;
+      width: 680px;
+      max-width: 100%;
+      margin: 0;
+      padding: 24px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      color: var(--obsidian);
+    }
+    .raw-links {
+      font-size: 11px;
+      color: #B2C5BF;
+      border-top: 1px solid rgba(178,197,191,0.22);
+      padding-top: 12px;
+      margin-top: auto;
+    }
+    .raw-links a { color: #DCA070; }
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; }
+      aside { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <h1>NearKart</h1>
+      <p>Shop &bull; Book &bull; Discover</p>
+    </div>
+    <div id="nav-list"></div>
+    <div class="raw-links">
+      <strong>Preview Notice</strong><br />
+      Sample Austin data is preview-only and never hardcoded in production templates.<br /><br />
+      <a id="open-html" href="./01-email-verification-otp.html" target="_blank" rel="noopener">Open raw HTML</a> &middot;
+      <a id="open-txt" href="./01-email-verification-otp.txt" target="_blank" rel="noopener">Open plain text</a>
+    </div>
+  </aside>
+  <main>
+    <header class="toolbar">
+      <div class="meta">
+        <h2 id="tpl-title">Email Verification OTP</h2>
+        <p id="tpl-meta">Subject: ...</p>
+      </div>
+      <div class="controls">
+        <button class="mode-btn active" data-mode="desktop" type="button">Desktop (600px)</button>
+        <button class="mode-btn" data-mode="mobile" type="button">Mobile (390px)</button>
+        <button class="mode-btn" data-mode="text" type="button">Plain Text</button>
+      </div>
+    </header>
+    <div id="tpl-note" class="note" hidden></div>
+    <div class="stage">
+      <iframe id="preview-frame" title="${escapeAttr('NearKart email template preview')}" src="./01-email-verification-otp.html"></iframe>
+      <pre id="text-view"></pre>
+    </div>
+  </main>
+  <script>
+    const TEMPLATES = ${embeddedData};
+    let activeSlug = TEMPLATES[0].slug;
+    let activeMode = 'desktop';
+
+    const navList = document.getElementById('nav-list');
+    const titleEl = document.getElementById('tpl-title');
+    const metaEl = document.getElementById('tpl-meta');
+    const noteEl = document.getElementById('tpl-note');
+    const frame = document.getElementById('preview-frame');
+    const textView = document.getElementById('text-view');
+    const openHtml = document.getElementById('open-html');
+    const openTxt = document.getElementById('open-txt');
+
+    function renderNav() {
+      const groups = ['Authentication', 'Booking & Payment'];
+      navList.innerHTML = groups.map((group) => {
+        const items = TEMPLATES.filter((t) => t.group === group);
+        return '<div class="group-title">' + group + '</div>' +
+          items.map((t) =>
+            '<button type="button" class="nav-btn ' + (t.slug === activeSlug ? 'active' : '') + '" data-slug="' + t.slug + '">' +
+              '<span class="badge">' + t.code + '</span>' +
+              '<span>' + t.label + '</span>' +
+            '</button>'
+          ).join('');
+      }).join('');
+      navList.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeSlug = btn.getAttribute('data-slug');
+          render();
+        });
+      });
+    }
+
+    function render() {
+      const tpl = TEMPLATES.find((t) => t.slug === activeSlug) || TEMPLATES[0];
+      titleEl.textContent = tpl.code + '. ' + tpl.label;
+      metaEl.textContent = 'Event: ' + tpl.eventType + '  ·  Subject: ' + tpl.subject;
+      if (tpl.note) {
+        noteEl.textContent = tpl.note;
+        noteEl.hidden = false;
+      } else {
+        noteEl.hidden = true;
+      }
+      openHtml.href = tpl.htmlFile;
+      openTxt.href = tpl.textFile;
+      if (activeMode === 'text') {
+        frame.style.display = 'none';
+        textView.style.display = 'block';
+        textView.textContent = tpl.text;
+      } else {
+        textView.style.display = 'none';
+        frame.style.display = 'block';
+        frame.src = tpl.htmlFile;
+        frame.classList.toggle('mobile', activeMode === 'mobile');
+      }
+      renderNav();
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-mode') === activeMode);
+      });
+    }
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeMode = btn.getAttribute('data-mode');
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>`;
+
+writeFileSync(join(outDir, 'index.html'), galleryHtml, 'utf8');
+process.stdout.write(`Generated ${previews.length} email template previews in ${outDir}\n`);

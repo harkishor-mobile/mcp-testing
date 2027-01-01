@@ -1,0 +1,24 @@
+Payment Failed
+
+Hi Maya,
+
+We weren't able to process your payment attempt. Please double-check your card details or try another payment method.
+
+Booking Reference: NK-2027-000148
+Service: Botanical Glow Facial
+Studio: Sage & Cedar Spa
+Attempted Amount: $95.00 USD
+Status: Card declined by issuer
+
+Try Again: https://nearkart.example/book/sage-and-cedar-spa
+
+Need help? Contact Support at support@nearkart.example.
+
+Best regards,
+The NearKart Team
+Shop Closer. Live Better.
+
+---
+NearKart · Shop • Book • Discover
+Greater Austin, TX
+Support: support@nearkart.example

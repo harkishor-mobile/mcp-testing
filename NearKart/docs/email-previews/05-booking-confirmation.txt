@@ -1,0 +1,26 @@
+Booking Confirmed!
+
+Hi Maya,
+
+Your appointment at Sage & Cedar Spa is confirmed.
+
+Booking Reference: NK-2027-000148
+Service: Botanical Glow Facial
+Date & Time: Fri, Jan 22, 2027 · 3:30 PM CST
+Business: Sage & Cedar Spa
+Location: 1420 S Congress Ave, Austin, TX 78704
+Duration: 60 minutes
+Total Paid: $95.00 USD
+
+View Booking Details: https://nearkart.example/dashboard/bookings/NK-2027-000148
+
+Please arrive 5-10 minutes early. All times are listed in America/Chicago.
+
+Best regards,
+The NearKart Team
+Shop Closer. Live Better.
+
+---
+NearKart · Shop • Book • Discover
+Greater Austin, TX
+Support: support@nearkart.example
