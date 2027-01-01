@@ -1,11 +1,16 @@
-import { ArrowRight, MapPin, ShieldCheck, Sparkles, Star } from 'lucide-react';
-import { DesignSystemPreview } from '@/components/home/design-system-preview';
-import { AppLink } from '@/components/layout/app-link';
+import { ArrowRight, CalendarCheck, MapPin, Search, ShieldCheck, Sparkles, Star } from 'lucide-react';
+import Link from 'next/link';
+import { CategoriesBrowser } from '@/components/discovery/categories-browser';
+import { HomeOwnerCta, HomeSearchBar } from '@/components/home/home-discovery';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
+import { fetchServerCategories } from '@/lib/api/discovery';
 import { routes } from '@/lib/routes';
+
+export const revalidate = 300;
 
 const highlights = [
   {
@@ -25,11 +30,19 @@ const highlights = [
   },
 ] as const;
 
-export default function HomePage() {
+const steps = [
+  { icon: Search, title: strings.discovery.step1Title, text: strings.discovery.step1Text },
+  { icon: CalendarCheck, title: strings.discovery.step2Title, text: strings.discovery.step2Text },
+  { icon: ShieldCheck, title: strings.discovery.step3Title, text: strings.discovery.step3Text },
+] as const;
+
+export default async function HomePage() {
+  const initialCategories = await fetchServerCategories();
+
   return (
     <>
       <section className="nk-hero-backdrop relative overflow-hidden border-b border-border/70">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
           <div className="nk-animate-fade-up max-w-3xl">
             <Badge variant="accent" className="mb-5 px-3 py-1">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -40,19 +53,10 @@ export default function HomePage() {
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-secondary sm:text-lg">
               {strings.home.introBeforeTimezone}{' '}
-              <span className="font-medium text-foreground">{siteConfig.timezone}</span> {strings.home.introAfterTimezone}
+              <span className="font-medium text-foreground">{siteConfig.timezone}</span>{' '}
+              {strings.home.introAfterTimezone}
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button size="lg" asChild>
-                <AppLink href={routes.search}>
-                  {strings.home.exploreStudios}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </AppLink>
-              </Button>
-              <Button size="lg" variant="outline" asChild>
-                <AppLink href={routes.auth.registerBusiness}>{strings.home.listStudio}</AppLink>
-              </Button>
-            </div>
+            <HomeSearchBar />
           </div>
 
           <div className="mt-14 grid gap-4 sm:grid-cols-3">
@@ -72,7 +76,55 @@ export default function HomePage() {
         </div>
       </section>
 
-      <DesignSystemPreview />
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+              {strings.discovery.browseCategoriesTitle}
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-secondary sm:text-base">
+              {strings.discovery.browseCategoriesSubtitle}
+            </p>
+          </div>
+          <Button variant="outline" asChild>
+            <Link href={routes.categories}>
+              {strings.discovery.viewAllCategories}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+
+        <CategoriesBrowser initialCategories={initialCategories} limit={6} />
+      </section>
+
+      <section className="border-y border-border/70 bg-surface-muted/40 py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <h2 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+              {strings.discovery.stepsTitle}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-secondary sm:text-base">
+              {strings.discovery.stepsSubtitle}
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {steps.map(({ icon: Icon, title, text }) => (
+              <Card key={title} className="p-6">
+                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <h3 className="font-display text-lg font-semibold text-foreground">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-secondary">{text}</p>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className="pt-16 sm:pt-20">
+        <HomeOwnerCta />
+      </div>
     </>
   );
 }

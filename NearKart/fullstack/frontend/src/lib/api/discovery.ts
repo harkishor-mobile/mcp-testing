@@ -1,9 +1,13 @@
 import { api } from '@/lib/api-client';
-import type { PaginatedData } from '@/types/api';
+import type { ApiSuccessResponse, PaginatedData } from '@/types/api';
 import type {
   CategoryItem,
+  ListReviewsParams,
   NormalizedAddress,
+  OwnerBusinessIdentity,
   PublicBusinessCard,
+  PublicBusinessProfile,
+  PublicReview,
   SearchBusinessesParams,
 } from '@/types/discovery';
 
@@ -18,8 +22,17 @@ function toQueryString(params: Record<string, string | number | undefined>): str
   return built ? `?${built}` : '';
 }
 
+function resolveServerApiBaseUrl(): string {
+  const publicBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (publicBase && /^https?:\/\//i.test(publicBase)) {
+    return publicBase.replace(/\/+$/, '');
+  }
+  const origin = (process.env.API_ORIGIN ?? 'http://localhost:4000').replace(/\/+$/, '');
+  return `${origin}/api/v1`;
+}
+
 /**
- * Typed discovery API helpers prepared for NK-12.
+ * Typed discovery API helpers (NK-12).
  * All location autocomplete requests go through the NearKart backend proxy —
  * GEOAPIFY_API_KEY is never exposed to the browser.
  */
@@ -55,6 +68,31 @@ export const discoveryApi = {
     });
   },
 
+  getBusinessBySlug(slug: string, signal?: AbortSignal): Promise<PublicBusinessProfile> {
+    return api.get<PublicBusinessProfile>(`/businesses/${encodeURIComponent(slug)}`, {
+      skipAuth: true,
+      signal,
+    });
+  },
+
+  listBusinessReviews(
+    slug: string,
+    params: ListReviewsParams = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedData<PublicReview>> {
+    const query = toQueryString({
+      page: params.page,
+      limit: params.limit,
+      search: params.search,
+      minRating: params.minRating,
+      sort: params.sort,
+    });
+    return api.get<PaginatedData<PublicReview>>(
+      `/businesses/${encodeURIComponent(slug)}/reviews${query}`,
+      { skipAuth: true, signal },
+    );
+  },
+
   autocompleteAddress(
     q: string,
     limit = 5,
@@ -66,4 +104,47 @@ export const discoveryApi = {
       signal,
     });
   },
+
+  /** Authenticated check so a signed-in BUSINESS_OWNER sees their Book CTA disabled on their own profile. */
+  getMyBusinessIdentity(signal?: AbortSignal): Promise<OwnerBusinessIdentity> {
+    return api.get<OwnerBusinessIdentity>('/owner/business', { signal });
+  },
 };
+
+/**
+ * Best-effort server-side fetch for SSR metadata and JSON-LD (never throws on unreachable API).
+ */
+export async function fetchServerBusinessBySlug(
+  slug: string,
+): Promise<PublicBusinessProfile | null> {
+  try {
+    const response = await fetch(
+      `${resolveServerApiBaseUrl()}/businesses/${encodeURIComponent(slug)}`,
+      {
+        headers: { Accept: 'application/json' },
+        next: { revalidate: 60 },
+      },
+    );
+    if (!response.ok) return null;
+    const envelope = (await response.json()) as Partial<ApiSuccessResponse<PublicBusinessProfile>>;
+    if (envelope.success !== true || !envelope.data) return null;
+    return envelope.data;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchServerCategories(): Promise<CategoryItem[]> {
+  try {
+    const response = await fetch(`${resolveServerApiBaseUrl()}/categories`, {
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 300 },
+    });
+    if (!response.ok) return [];
+    const envelope = (await response.json()) as Partial<ApiSuccessResponse<CategoryItem[]>>;
+    if (envelope.success !== true || !Array.isArray(envelope.data)) return [];
+    return envelope.data;
+  } catch {
+    return [];
+  }
+}

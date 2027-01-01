@@ -31,6 +31,13 @@ export const strings = {
     resetPassword: 'Choose a New Password',
     verifyEmail: 'Verify Email',
     accountSecurity: 'Account Security',
+    search: 'Explore Studios in Greater Austin',
+    categories: 'Beauty & Wellness Categories',
+    howItWorks: 'How NearKart Works',
+    cancellationPolicy: 'Cancellation & Refund Policy',
+    privacyPolicy: 'Privacy Policy',
+    termsOfService: 'Terms of Service',
+    businessNotFound: 'Studio Not Found',
   },
 
   nav: {
@@ -210,5 +217,282 @@ export const strings = {
     network: 'Unable to reach the NearKart server. Please check your connection and try again.',
     sessionExpired: 'Your session has expired. Please sign in again.',
     authProviderMissing: 'useAuth must be used inside an AuthProvider.',
+  },
+
+  discovery: {
+    // Landing page sections
+    quickSearchPlaceholder: 'Hair, facial, massage, nails...',
+    quickLocationPlaceholder: 'Austin neighborhood or address',
+    quickSearchAction: 'Search',
+    browseCategoriesTitle: 'Explore by category',
+    browseCategoriesSubtitle:
+      'From balayage to deep-tissue recovery, compare trusted Greater Austin studios.',
+    viewAllCategories: 'View all categories',
+    categoriesLoadError: 'Could not load categories right now.',
+    categoriesEmptyTitle: 'No categories available yet',
+    categoriesEmptyText: 'Categories will appear here once published.',
+    stepsTitle: 'Booking made effortless',
+    stepsSubtitle: 'Three simple steps from discovery to confirmed appointment.',
+    step1Title: 'Discover & compare',
+    step1Text: 'Filter verified Austin studios by service, rating, price, and distance in miles.',
+    step2Title: 'Pick your exact slot',
+    step2Text: 'Review real-time availability in America/Chicago time and upfront cancellation rules.',
+    step3Title: 'Book with confidence',
+    step3Text: 'Pay securely through Stripe checkout with server-calculated USD pricing and no surprise fees.',
+    ownerCtaBadge: 'For Austin Studios',
+    ownerCtaTitle: 'Grow your beauty or wellness business on NearKart',
+    ownerCtaText:
+      'Showcase your services, set your own scheduling and cancellation rules, and accept prepaid bookings.',
+    ownerCtaAction: 'List Your Studio',
+
+    // Categories page
+    categoriesHeroTitle: 'Beauty & wellness categories',
+    categoriesHeroText:
+      'Browse curated service specialties across the Greater Austin metro area.',
+    exploreCategory: (name: string) => `Explore ${name}`,
+
+    // Search page
+    searchTitle: 'Explore studios in Greater Austin',
+    searchSubtitle: 'Compare services, ratings, distance in miles, and upfront USD pricing.',
+    keywordLabel: 'Search services or studios',
+    keywordPlaceholder: 'Search by studio name, service, or neighborhood...',
+    locationLabel: 'Location',
+    locationPlaceholder: 'Enter an Austin area or address (3+ chars)',
+    locationHint: 'Type at least 3 characters to see Greater Austin suggestions.',
+    locationLoading: 'Searching Austin addresses...',
+    locationNoResults: 'No matching Greater Austin addresses found.',
+    locationClear: 'Clear location',
+    filtersTitle: 'Filters',
+    filtersButton: (count: number) => (count > 0 ? `Filters (${count})` : 'Filters'),
+    filterCategory: 'Category',
+    allCategories: 'All categories',
+    filterRadius: 'Distance radius',
+    radiusOption: (miles: number) => `Within ${miles} mi`,
+    radiusNeedsLocation: 'Select a location above to filter by distance in miles.',
+    filterPriceRange: 'Price range (USD)',
+    minPriceLabel: 'Min price ($)',
+    maxPriceLabel: 'Max price ($)',
+    minPricePlaceholder: '0',
+    maxPricePlaceholder: '300',
+    filterMinRating: 'Minimum rating',
+    anyRating: 'Any rating',
+    ratingOption: (rating: number) => `${rating}+ stars`,
+    sortLabel: 'Sort by',
+    sortRelevance: 'Best match',
+    sortDistance: 'Closest first',
+    sortRating: 'Highest rated',
+    sortPrice: 'Lowest price',
+    sortName: 'Name (A–Z)',
+    sortNewest: 'Newest',
+    applyFilters: 'Apply Filters',
+    clearFilters: 'Clear all filters',
+    removeFilter: (label: string) => `Remove filter: ${label}`,
+    chipQuery: (q: string) => `Search: "${q}"`,
+    chipLocation: (label: string) => `Near: ${label}`,
+    chipRadius: (miles: number) => `Within ${miles} mi`,
+    chipMinPrice: (amount: string) => `Min $${amount}`,
+    chipMaxPrice: (amount: string) => `Max $${amount}`,
+    chipMinRating: (rating: number) => `${rating}+ stars`,
+    resultsCount: (total: number) =>
+      total === 1 ? '1 studio found' : `${total} studios found`,
+    resultsUpdating: 'Updating results...',
+    emptySearchTitle: 'No matching studios found',
+    emptySearchText:
+      'Try widening your distance radius, clearing a filter, or searching another service across Greater Austin.',
+    errorSearchTitle: 'Unable to load studios',
+    errorSearchText:
+      'We could not reach the discovery service right now. Please try again.',
+    verified: 'Verified',
+    noRatingYet: 'New',
+    reviewCount: (count: number) => (count === 1 ? '1 review' : `${count} reviews`),
+    startingFrom: (price: string) => `From ${price}`,
+    viewProfile: 'View Studio',
+    previousPage: 'Previous',
+    nextPage: 'Next',
+    pageIndicator: (page: number, totalPages: number) => `Page ${page} of ${totalPages}`,
+  },
+
+  business: {
+    backToSearch: 'Back to results',
+    loadingProfile: 'Loading studio profile...',
+    notFoundTitle: 'Studio not found',
+    notFoundText:
+      'This studio may be paused, awaiting review, or no longer available on NearKart.',
+    errorTitle: 'Unable to load studio',
+    errorText: 'We hit an issue loading this studio profile. Please try again.',
+    verifiedBadge: 'Verified Studio',
+    servicesHeading: 'Services',
+    servicesEmpty: 'No active services are currently listed for this studio.',
+    bookCta: 'Book',
+    bookOwnListingDisabled: 'Your studio',
+    ownListingNote: 'You cannot book your own business (owner accounts may book other studios).',
+    hoursHeading: 'Opening hours',
+    hoursTimezoneNote: (tz: string) => `All times shown in ${tz}`,
+    closed: 'Closed',
+    todayBadge: 'Today',
+    dayNames: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as readonly string[],
+    contactHeading: 'Location & contact',
+    cancellationHeading: 'Cancellation policy',
+    cancellationSummary: (hours: number) =>
+      `Free full refund if cancelled at least ${hours} hours before your appointment start time.`,
+    cancellationLateRule: (hours: number) =>
+      `Cancellations within ${hours} hours of start time are non-refundable. No customer cancellations after the appointment begins.`,
+    cancellationOwnerRule:
+      'If the studio cancels before completion, you always receive a 100% refund.',
+    cancellationLink: 'Read full policy',
+    schedulingHeading: 'Booking details',
+    schedulingLead: (minutes: number) =>
+      minutes === 0 ? 'No minimum lead time' : `Book at least ${minutes} min ahead`,
+    schedulingWindow: (days: number) => `Up to ${days} days in advance`,
+    galleryHeading: 'Photos',
+    openPhoto: (index: number, total: number) => `Open photo ${index} of ${total}`,
+    photoCounter: (index: number, total: number) => `Photo ${index} of ${total}`,
+    prevPhoto: 'Previous photo',
+    nextPhoto: 'Next photo',
+    noPhotos: 'Studio photos coming soon.',
+    reviewsHeading: 'Customer reviews',
+    reviewsEmptyTitle: 'No reviews yet',
+    reviewsEmptyText: 'Verified reviews appear here after customers complete a booking.',
+    reviewsErrorTitle: 'Could not load reviews',
+    reviewsSearchPlaceholder: 'Search review comments...',
+    reviewsSortLabel: 'Sort reviews',
+    reviewsSortNewest: 'Newest',
+    reviewsSortHighest: 'Highest rated',
+    reviewsSortLowest: 'Lowest rated',
+    reviewsAllRatings: 'All ratings',
+    reviewsMinRating: (stars: number) => `${stars}+ stars`,
+    reviewAuthor: (firstName: string, lastInitial: string) =>
+      lastInitial ? `${firstName} ${lastInitial}.` : firstName,
+    reviewRatingAria: (rating: number) => `Rated ${rating} out of 5 stars`,
+    startingAtLabel: 'Services from',
+    selectServiceCta: 'Choose a service',
+  },
+
+  howItWorks: {
+    badge: 'How NearKart Works',
+    title: 'Beauty & wellness booking, made transparent',
+    subtitle:
+      'NearKart connects Greater Austin customers with verified local studios — with upfront USD pricing, clear cancellation rules, and protected checkout.',
+    customerHeading: 'For customers',
+    customerSteps: [
+      {
+        title: '1. Search & compare local studios',
+        text: 'Filter by beauty or wellness specialty, rating, price range, and distance in miles around Greater Austin.',
+      },
+      {
+        title: '2. Review services, hours & policy',
+        text: 'Every studio profile shows exact durations, USD prices, America/Chicago hours, and its 12, 24, or 48-hour cancellation window.',
+      },
+      {
+        title: '3. Reserve & pay securely',
+        text: 'Choose a real-time open slot and complete prepaid checkout via Stripe (TEST mode during development). Totals are calculated exclusively on our server.',
+      },
+      {
+        title: '4. Attend & leave a verified review',
+        text: 'Only customers with a completed booking can submit a review, keeping ratings authentic and trustworthy.',
+      },
+    ],
+    ownerHeading: 'For studio owners',
+    ownerSteps: [
+      {
+        title: '1. Create your studio profile',
+        text: 'One dedicated listing per owner account with geocoded Greater Austin address, photo gallery, and service catalog.',
+      },
+      {
+        title: '2. Set your own rules',
+        text: 'Configure weekly hours, blocked dates, 15/30/60-minute slot intervals, lead time, buffer time, advance window, and 12/24/48-hour cancellation policy.',
+      },
+      {
+        title: '3. Manual review & launch',
+        text: 'Once your readiness checklist is complete, submit for NearKart review before your studio goes live to Austin customers.',
+      },
+      {
+        title: '4. Manage bookings — or book other studios',
+        text: 'Track appointments from your Owner Portal, and use the same account to book other studios across NearKart.',
+      },
+    ],
+    ctaExplore: 'Explore Studios',
+    ctaListStudio: 'List Your Studio',
+  },
+
+  policies: {
+    lastUpdated: 'Last updated: December 31, 2026',
+    cancellation: {
+      title: 'Cancellation & Refund Policy',
+      intro:
+        'Each NearKart studio selects a transparent cancellation preset (12, 24, or 48 hours, defaulting to 24 hours). The active preset is snapshotted onto your booking when reserved.',
+      sections: [
+        {
+          heading: 'Customer cancellations',
+          body: 'You may cancel a confirmed booking before its scheduled start time. Cancelling at or before the studio’s cutoff window (12, 24, or 48 hours before startAt) qualifies for a 100% refund. Cancelling inside the cutoff window is non-refundable. Customer cancellations are not permitted once the appointment start time has passed.',
+        },
+        {
+          heading: 'Studio cancellations',
+          body: 'If a studio cancels your booking before completion for any reason, you automatically receive a 100% refund regardless of how close the appointment time is.',
+        },
+        {
+          heading: 'Late payments after expiry or cancellation',
+          body: 'If a payment completes after a temporary hold has already expired or a booking was cancelled, NearKart does not confirm the expired slot. An automatic full refund is initiated via Stripe and you are notified.',
+        },
+        {
+          heading: 'No-shows & completion timing',
+          body: 'Studios may mark a booking as a no-show starting 15 minutes after the scheduled start time, or completed at or after the scheduled end time. Unresolved bookings auto-complete 48 hours after end time.',
+        },
+        {
+          heading: 'Important pre-production notice',
+          body: 'Payments currently operate in Stripe TEST mode only. Final consumer-facing terms and Texas/Austin tax disclosures require professional legal and accounting review before live payments are enabled.',
+        },
+      ],
+    },
+    privacy: {
+      title: 'Privacy Policy',
+      intro:
+        'NearKart respects your privacy and minimizes data exposure across every layer of our Greater Austin marketplace.',
+      sections: [
+        {
+          heading: 'Account & booking data',
+          body: 'We collect the name, email address, optional phone number, and booking details needed to operate your account and coordinate appointments with studios.',
+        },
+        {
+          heading: 'Public review privacy',
+          body: 'Public studio reviews display only your first name and last initial (for example, “Maya A.”). Your email address, phone number, and booking reference are never exposed publicly.',
+        },
+        {
+          heading: 'Authentication token handling',
+          body: 'NearKart Web uses short-lived Bearer access tokens and rotating refresh tokens held strictly in JavaScript memory — never stored in localStorage, sessionStorage, IndexedDB, or browser cookies. Refreshing or closing the page signs you out.',
+        },
+        {
+          heading: 'Payments & third-party services',
+          body: 'Payments are processed via Stripe Checkout; NearKart never stores card numbers. Address search is proxied through our backend using Geoapify so API keys remain server-side. Images are optimized via Cloudinary, and transactional notifications use Resend.',
+        },
+        {
+          heading: 'Webhook & operational retention',
+          body: 'Payment webhook payloads undergo scheduled PII redaction according to configured retention policy while preserving essential audit event IDs and processing metadata.',
+        },
+      ],
+    },
+    terms: {
+      title: 'Terms of Service',
+      intro:
+        'By accessing NearKart, you agree to these MVP terms covering marketplace discovery, bookings, and studio participation in Greater Austin, Texas.',
+      sections: [
+        {
+          heading: 'Marketplace role & payments',
+          body: 'NearKart helps customers discover, compare, and book local beauty and wellness services. All totals are calculated server-side in integer USD cents. Tipping is not supported in MVP. Live payments remain disabled until required legal and accounting validation is complete.',
+        },
+        {
+          heading: 'Booking rules & dual-role accounts',
+          body: 'Business owners may create one studio listing per owner account and may book or review other active studios as customers, but may not book or review their own business.',
+        },
+        {
+          heading: 'Studio approval & listing integrity',
+          body: 'New studios remain in draft until manually reviewed and approved. Deactivating a studio’s last active service automatically pauses public visibility while honoring existing confirmed bookings.',
+        },
+        {
+          heading: 'Acceptable use & security',
+          body: 'Do not attempt unauthorized access, automated scraping, privilege escalation, or abuse of rate-limited endpoints. Accounts violating platform rules may be suspended.',
+        },
+      ],
+    },
   },
 } as const;

@@ -54,14 +54,15 @@
 | 8 | `NK-8` | B8 – Scheduled Jobs & Swagger Documentation | `NK-5`, `NK-6`, `NK-7` | **`Done`** |
 | 9 | `NK-9` | F1 – Next.js Scaffold & Tooling | `NK-1` | **`Done`** *(pushed `f682547`; minor follow-ups: favicon & `loading.tsx`)* |
 | 10 | `NK-10` | F2 – API Client, Authentication & Layout | `NK-9`, `NK-3` | **`Done`** *(pushed `d397296` + `f443f49`; minor follow-ups: request timeout & refresh network error)* |
-| 11 | `NK-11` | F3 – Authentication Lifecycle Pages | `NK-10`, `NK-3` | `Backlog` *(implemented & Chrome-verified, pushed `f443f49`; email delivery blocked on verified Resend domain)* |
-| 12 | `NK-12` | F4 – Public Discovery & Business Profiles | `NK-10`, `NK-4`, `NK-5`, `NK-6` | `Todo` |
+| 11 | `NK-11` | F3 – Authentication Lifecycle Pages | `NK-10`, `NK-3` | `Backlog` *(revised AC notes deferred email delivery; live auth email tracked in `NK-19`)* |
+| 12 | `NK-12` | F4 – Public Discovery & Business Profiles | `NK-10`, `NK-4`, `NK-5`, `NK-6` | `Backlog` *(implemented, 26/26 unit, build, HTTP & live API smoke passed; browser QA pending)* |
 | 13 | `NK-13` | F5 – Booking & Checkout UI | `NK-10`, `NK-12`, `NK-6`, `NK-7` | `Todo` |
 | 14 | `NK-14` | F6 – Customer & Owner Dashboards | `NK-10`, `NK-11`, `NK-13`, `NK-5`, `NK-6`, `NK-7`, `NK-8` | `Todo` |
 | 15 | `NK-15` | ARCH – Unified API Response & JSON Token Auth (`ADR-17`/`ADR-18`) | `NK-3` | **`Done`** |
 | 16 | `NK-16` | B3b – Backend v1.3 Refactor (`ADR-17` & `ADR-18`) | `NK-15` | **`Done`** *(pushed `92555a4`; live API, Swagger Chrome & 135 unit / 23 E2E verified)* |
 | 17 | `NK-17` | F1 – Firebase Push Notifications (Web + Future Mobile) *(additional feature)* | `NK-1`–`NK-8` | `Backlog` *(High priority; planning only)* |
 | 18 | `NK-18` | F2 – Payment Email Notifications via Resend *(additional feature)* | `NK-4`, `NK-7` | `Backlog` *(High priority; planning only)* |
+| 19 | `NK-19` | INFRA – Verify Resend Sender Domain & Live Auth Email Delivery | `NK-4` | `Backlog` *(High priority; external dependency split from `NK-11`, separate from `NK-18`)* |
 
 ---
 
@@ -137,9 +138,9 @@ Latest full backend run: typecheck, lint, build and Prisma validate pass; 135/13
 - [x] **Next.js setup (`NK-9` / F1)** (Next.js `16.5.3` App Router, React `19.3.1`, strict TS, Tailwind CSS v4, Radix UI primitives, TanStack Query `5.109.0`, `next-themes`, `sonner`, optional `/api/v1/*` proxy rewrite, `ADR-17`/`ADR-18` in-memory `api-client.ts`, `formatters.ts`, `routes.ts`, `robots.ts`, `sitemap.ts`, `example.env`; `typecheck`/`lint`/`build`/HTTP smoke/security scan/**browser check passed**; minor follow-ups: favicon & `loading.tsx`) — *Status: Completed (`Done` in Plane)*
 - [x] **Design system (`NK-9` / F1)** (Light & Dark luxury wellness tokens, `Fraunces` + `Plus Jakarta Sans`, WCAG-minded contrast, CSS keyframes honoring `prefers-reduced-motion`, 15 reusable accessible UI primitives + interactive preview on `/`) — *Status: Completed*
 - [ ] **Authentication** (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, single-flight refresh interceptor, unverified-email banner, dual-role nav) — **pages, change password and central `strings.ts` implemented & pushed (`f443f49`); tests, build and Chrome flow pass; real email delivery blocked on verified Resend sender domain** — *Status: Returned to Backlog (email delivery blocked)*
-- [ ] **Customer pages** (landing `/`, `/categories`, `/how-it-works`, policies, SEO metadata, JSON-LD) — *Status: Pending*
-- [ ] **Business discovery** (`/search`, Geoapify autocomplete debounced, filters, distance in miles, sorting, pagination — no `nextAvailableSlot`) — *Status: Pending*
-- [ ] **Business profiles** (`/businesses/[slug]`, gallery, hours `America/Chicago`, cancellation preset, reviews showing `firstName` + last initial) — *Status: Pending*
+- [ ] **Customer pages (`NK-12` / F4)** (editorial landing `/` replacing design demo, `/categories`, `/how-it-works`, `/policies/cancellation`, `/policies/privacy`, `/policies/terms`, SEO metadata, sitemap synced; `typecheck`/`lint`/`npm test` **26/26**/`build`/HTTP `200` passed — **browser QA pending**) — *Status: Returned to Backlog (pending browser QA)*
+- [ ] **Business discovery (`NK-12` / F4)** (`/search`, URL-synced filters, debounced Geoapify proxy autocomplete, radius in miles, price USD, min rating, sort, active chips, mobile filter `Sheet`, pagination, skeletons/empty/error retry — **no `nextAvailableSlot`**, `ADR-13`; live API smoke: 10 categories, empty search, 4 Geoapify results — **browser QA pending**) — *Status: Returned to Backlog (pending browser QA)*
+- [ ] **Business profiles (`NK-12` / F4)** (`/businesses/[slug]`, gallery + Radix lightbox, `America/Chicago` hours + Today badge, `12/24/48h` cancellation card, grouped active services with **Book** CTA disabled on owner's own listing via `AppLink`, paginated reviews `firstName` + last initial only, `LocalBusiness` JSON-LD escaping `<`, mobile sticky bar — **browser QA pending**) — *Status: Returned to Backlog (pending browser QA)*
 - [ ] **Services** (grouped service catalog + owner `/owner/services` CRUD, reorder, image upload, soft disable) — *Status: Pending*
 - [ ] **Owner onboarding & availability** (readiness checklist, `Submit for Review`, `Pause/Resume`, `12/24/48h` preset, scheduling params `15/30/60` step / lead / buffer / advance window, hours, blocked times + conflict warnings) — *Status: Pending*
 - [ ] **Booking UI** (`/book/[businessSlug]`, date picker respecting `maxAdvanceDays`, slot grid, notes, self-booking block, `Idempotency-Key`, no tipping) — *Status: Pending*

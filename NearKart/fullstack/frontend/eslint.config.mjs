@@ -25,8 +25,6 @@ const eslintConfig = [
   {
     // User-facing text belongs in src/config/strings.ts.
     files: ['src/**/*.tsx'],
-    // Temporary design demo, replaced by the NK-12 landing page.
-    ignores: ['src/components/home/design-system-preview.tsx'],
     rules: {
       'react/jsx-no-literals': ['error', { allowedStrings: ['.', '·'] }],
     },

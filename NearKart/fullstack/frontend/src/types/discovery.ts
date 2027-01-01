@@ -30,6 +30,12 @@ export interface BusinessImage {
   isCover: boolean;
 }
 
+export interface BusinessCategorySummary {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 export interface PublicBusinessCard {
   id: string;
   name: string;
@@ -44,7 +50,79 @@ export interface PublicBusinessCard {
   startingPriceCents: number | null;
   distanceMiles: number | null;
   coverImage: BusinessImage | null;
-  categories: Array<{ id: string; name: string; slug: string }>;
+  categories: BusinessCategorySummary[];
+}
+
+export interface BusinessHoursItem {
+  dayOfWeek: number;
+  openTime: string | null;
+  closeTime: string | null;
+  isClosed: boolean;
+}
+
+export interface PublicBusinessService {
+  id: string;
+  name: string;
+  description: string | null;
+  durationMinutes: number;
+  priceCents: number;
+  currency: string;
+  imageUrl: string | null;
+  displayOrder: number;
+  category: BusinessCategorySummary;
+}
+
+export interface PublicBusinessProfile {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  phone: string;
+  email: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  isVerified: boolean;
+  cancellationHours: number;
+  slotIntervalMinutes: number;
+  minLeadTimeMinutes: number;
+  bufferMinutes: number;
+  maxAdvanceDays: number;
+  averageRating: number;
+  reviewCount: number;
+  categories: BusinessCategorySummary[];
+  images: BusinessImage[];
+  hours: BusinessHoursItem[];
+  services: PublicBusinessService[];
+}
+
+export interface PublicReviewAuthor {
+  firstName: string;
+  lastInitial: string;
+}
+
+export interface PublicReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  author: PublicReviewAuthor;
+}
+
+export type ReviewSortOption = 'newest' | 'highest' | 'lowest';
+
+export interface ListReviewsParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  minRating?: number;
+  sort?: ReviewSortOption;
 }
 
 export type BusinessSearchSort =
@@ -71,4 +149,9 @@ export interface SearchBusinessesParams {
   sortOrder?: 'asc' | 'desc';
   page?: number;
   limit?: number;
+}
+
+export interface OwnerBusinessIdentity {
+  id: string;
+  slug: string;
 }

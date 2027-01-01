@@ -8,6 +8,13 @@
  */
 export const implementedRoutes: readonly string[] = [
   '/',
+  '/search',
+  '/categories',
+  '/how-it-works',
+  '/businesses/[slug]',
+  '/policies/cancellation',
+  '/policies/privacy',
+  '/policies/terms',
   '/login',
   '/register',
   '/forgot-password',
