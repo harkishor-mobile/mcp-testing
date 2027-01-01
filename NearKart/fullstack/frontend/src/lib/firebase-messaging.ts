@@ -13,6 +13,8 @@ import { getFirebaseWebConfig } from '@/lib/firebase-config';
 
 const FIREBASE_CLIENT_APP_NAME = 'nearkart-web';
 const SERVICE_WORKER_PATH = '/firebase-messaging-sw.js';
+/** The first subscription in a new browser profile can take half a minute. */
+const TOKEN_TIMEOUT_MS = 60_000;
 
 export type BrowserPermissionState = NotificationPermission | 'unsupported';
 
@@ -158,16 +160,18 @@ export async function obtainWebFcmToken(options: {
   }
 
   try {
-    const registration = await navigator.serviceWorker.register(SERVICE_WORKER_PATH, {
-      scope: '/',
-    });
-    const tokenPromise = getToken(instance.messaging, {
-      vapidKey: instance.vapidKey,
-      serviceWorkerRegistration: registration,
-    });
+    await navigator.serviceWorker.register(SERVICE_WORKER_PATH, { scope: '/' });
+    // On a first visit the worker is still installing, and the browser refuses to subscribe until
+    // it is active.
+    const tokenPromise = navigator.serviceWorker.ready.then((registration) =>
+      getToken(instance.messaging, {
+        vapidKey: instance.vapidKey,
+        serviceWorkerRegistration: registration,
+      }),
+    );
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<string | null>((resolve) => {
-      timeoutId = setTimeout(() => resolve(null), 10_000);
+      timeoutId = setTimeout(() => resolve(null), TOKEN_TIMEOUT_MS);
     });
     const token = await Promise.race([tokenPromise, timeoutPromise]).finally(() => {
       clearTimeout(timeoutId);
@@ -177,7 +181,8 @@ export async function obtainWebFcmToken(options: {
     }
     activeWebToken = token;
     return token;
-  } catch {
+  } catch (error) {
+    console.warn('[push] No notification token:', error instanceof Error ? error.message : 'unknown');
     return null;
   }
 }

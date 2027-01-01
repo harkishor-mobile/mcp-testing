@@ -6,6 +6,7 @@ import * as React from 'react';
 import { Toaster } from 'sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { PushNotificationManager } from '@/components/notifications/push-notification-manager';
+import { PushPermissionPrompt } from '@/components/notifications/push-permission-prompt';
 import { AuthProvider } from '@/contexts/auth-context';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
@@ -30,6 +31,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <PushNotificationManager />
+          <PushPermissionPrompt />
           <TooltipProvider delayDuration={200}>
             {children}
             <Toaster

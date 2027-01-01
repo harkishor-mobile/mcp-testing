@@ -266,6 +266,12 @@ export const strings = {
     enabling: 'Enabling…',
     turnOff: 'Pause push notifications',
     turnOn: 'Resume push notifications',
+    promptTitle: 'Turn on notifications?',
+    promptText:
+      'Get booking confirmations, cancellations, reminders, and refund updates in this browser. You can change this anytime in your profile.',
+    promptAllow: 'Allow',
+    promptLater: 'Not now',
+    saveFailedToast: 'Notifications could not be turned on. You can try again in your profile.',
     enabledToast: 'Push notifications enabled for this browser.',
     deniedToast: 'Browser notification permission was denied. You can allow it anytime in your browser settings.',
     unsupportedText: 'This browser does not support web push notifications.',

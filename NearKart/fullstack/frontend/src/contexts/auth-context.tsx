@@ -12,8 +12,8 @@ import { notificationsApi } from '@/lib/api/notifications';
 import {
   clearActiveWebFcmToken,
   getActiveWebFcmToken,
-  syncWebFcmTokenForUser,
 } from '@/lib/firebase-messaging';
+import { registerBrowserForPush } from '@/lib/push-registration';
 import { routes } from '@/lib/routes';
 import { onSessionChange, pendingSignOut } from '@/lib/session-sync';
 import { tokenManager } from '@/lib/token-manager';
@@ -38,15 +38,9 @@ export const AuthContext = React.createContext<AuthContextValue | null>(null);
 
 const SESSION_RESTORE_RETRY_MS = 5_000;
 
-/** Registers this browser for push only when permission was already granted; never prompts. */
+/** Saves the token when permission was already granted; PushPermissionPrompt asks for it otherwise. */
 function syncPushToken(userId: string): void {
-  void syncWebFcmTokenForUser({
-    userId,
-    requestPermission: false,
-    registerFn: async (token, deviceName) => {
-      await notificationsApi.registerDeviceToken({ token, platform: 'WEB', deviceName });
-    },
-  });
+  void registerBrowserForPush(userId, false);
 }
 
 /**
