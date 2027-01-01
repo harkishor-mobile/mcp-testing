@@ -2,10 +2,10 @@ import {
   renderCtaButton,
   renderDetailsTable,
   renderHeading,
-  renderHeroIllustration,
-  renderInfoPanel,
+  renderMutedNote,
   renderParagraph,
   renderSignOff,
+  renderStatusLabel,
   type DetailRow,
 } from './email.components';
 import { buildPlainTextFooter, renderEmailLayout } from './email.layout';
@@ -17,61 +17,50 @@ import type {
 } from './email.types';
 
 /**
- * Template G — Payment Failed (reusable template; does NOT activate NK-18 triggers).
+ * Template G — Payment Failed (reusable future template; NK-18 remains inactive).
+ * Never exposes sensitive payment details or internal error messages.
+ * Renders "Try Again" ONLY when a valid retryUrl is supplied.
  */
 export function buildPremiumPaymentFailedEmail(
   data: PaymentFailedData,
   brand?: EmailBrandOptions,
 ): RenderedPremiumEmail {
   const subject = data.bookingNumber
-    ? `Payment Failed for Booking ${data.bookingNumber}`
-    : 'Action Needed: Payment Failed — NearKart';
-  const preheader = "We couldn't complete your payment. No charge was finalized — please try again.";
+    ? `Payment could not be completed (${data.bookingNumber})`
+    : 'Payment could not be completed';
+  const preheader = 'Please check your payment details and try again.';
 
-  const detailRows: DetailRow[] = [];
+  const rows: DetailRow[] = [];
   if (data.bookingNumber) {
-    detailRows.push({ label: 'Booking Reference', value: data.bookingNumber });
-  }
-  if (data.serviceName) {
-    detailRows.push({ label: 'Service', value: data.serviceName });
+    rows.push({ label: 'Booking Ref', value: data.bookingNumber });
   }
   if (data.businessName) {
-    detailRows.push({ label: 'Studio', value: data.businessName });
+    rows.push({ label: 'Business', value: data.businessName });
+  }
+  if (data.serviceName) {
+    rows.push({ label: 'Service', value: data.serviceName });
   }
   if (data.amountAttemptedFormatted) {
-    detailRows.push({
-      label: 'Attempted Amount',
-      value: data.amountAttemptedFormatted,
-      emphasize: true,
-    });
-  }
-  if (data.failureSummary) {
-    detailRows.push({ label: 'Status', value: data.failureSummary });
+    rows.push({ label: 'Amount', value: data.amountAttemptedFormatted, emphasize: true });
   }
 
+  const nextStep = data.retryUrl
+    ? 'Please check your payment method or try a different card to finish your booking.'
+    : 'Please contact support if you still need help completing this booking.';
+
   const contentHtml = [
-    renderHeroIllustration({
-      tone: 'error',
-      symbol: '!',
-      eyebrow: 'Payment Attention Needed',
-      alt: 'Payment failed alert emblem',
-      imageUrl: data.heroImageUrl,
-    }),
-    renderHeading(
-      'Payment Failed',
-      "We weren't able to process your payment just now — no worries, it happens.",
-    ),
-    renderParagraph(`Hi ${data.recipientName},`),
+    renderStatusLabel('Payment Issue', 'error'),
+    renderHeading('Payment could not be completed.'),
     renderParagraph(
-      'Your card issuer or bank declined this payment attempt, so your order was not completed. Please double-check your payment details or try a different card to finish up.',
+      `Hi ${data.recipientName}, we were unable to process your payment. No charge was finalized. ${nextStep}`,
+      6,
     ),
-    renderDetailsTable(detailRows, 'Attempt Summary'),
+    renderDetailsTable(rows),
     renderCtaButton('Try Again', data.retryUrl),
-    renderInfoPanel({
-      tone: 'warm',
-      title: 'Need a hand?',
-      body: `If the issue keeps happening, contact our support team at ${data.supportEmail} and we will help you right away. Include your booking reference if available.`,
-    }),
+    renderMutedNote(
+      `Need help? Contact us at ${data.supportEmail}${data.bookingNumber ? ` and mention ${data.bookingNumber}` : ''}.`,
+      18,
+    ),
     renderSignOff(),
   ].join('\n');
 
@@ -84,32 +73,29 @@ export function buildPremiumPaymentFailedEmail(
   });
 
   const textLines = [
-    'Payment Failed',
+    'Payment could not be completed.',
     '',
-    `Hi ${data.recipientName},`,
-    '',
-    "We weren't able to process your payment attempt. Please double-check your card details or try another payment method.",
+    `Hi ${data.recipientName}, we were unable to process your payment. No charge was finalized.`,
+    nextStep,
   ];
   if (data.bookingNumber) {
-    textLines.push('', `Booking Reference: ${data.bookingNumber}`);
+    textLines.push('', `Booking Ref: ${data.bookingNumber}`);
+  }
+  if (data.businessName) {
+    textLines.push(`Business: ${data.businessName}`);
   }
   if (data.serviceName) {
     textLines.push(`Service: ${data.serviceName}`);
   }
-  if (data.businessName) {
-    textLines.push(`Studio: ${data.businessName}`);
-  }
   if (data.amountAttemptedFormatted) {
-    textLines.push(`Attempted Amount: ${data.amountAttemptedFormatted}`);
+    textLines.push(`Amount: ${data.amountAttemptedFormatted}`);
   }
-  if (data.failureSummary) {
-    textLines.push(`Status: ${data.failureSummary}`);
+  if (data.retryUrl) {
+    textLines.push('', `Try Again: ${data.retryUrl}`);
   }
   textLines.push(
     '',
-    `Try Again: ${data.retryUrl}`,
-    '',
-    `Need help? Contact Support at ${data.supportEmail}.`,
+    `Need help? Contact ${data.supportEmail}${data.bookingNumber ? ` and mention ${data.bookingNumber}` : ''}.`,
     buildPlainTextFooter({ ...brand, supportEmail: data.supportEmail }),
   );
 

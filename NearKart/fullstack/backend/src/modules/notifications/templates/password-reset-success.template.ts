@@ -1,9 +1,7 @@
 import {
   renderCtaButton,
-  renderDetailsTable,
   renderHeading,
-  renderHeroIllustration,
-  renderInfoPanel,
+  renderMutedNote,
   renderParagraph,
   renderSignOff,
 } from './email.components';
@@ -22,41 +20,24 @@ export function buildPremiumPasswordResetSuccessEmail(
   data: PasswordResetSuccessData,
   brand?: EmailBrandOptions,
 ): RenderedPremiumEmail {
-  const subject = 'Password Reset Successful — NearKart';
-  const preheader = 'Your NearKart password has been updated. You can now sign in with your new password.';
+  const subject = 'Your NearKart password has been updated';
+  const preheader = 'Your password change is complete. You can sign in now.';
   const supportEmail = data.supportEmail ?? brand?.supportEmail;
 
-  const summaryRows = data.completedAtLabel
-    ? [{ label: 'Updated On', value: data.completedAtLabel }]
-    : [];
+  const confirmMessage = data.completedAtLabel
+    ? `Your NearKart password was updated on ${data.completedAtLabel}, and other active sessions were signed out.`
+    : 'Your NearKart password has been updated, and other active sessions were signed out.';
 
-  const securityBody = supportEmail
-    ? `If you did not perform this password reset, please contact our team immediately at ${supportEmail} and secure your email account.`
-    : 'If you did not perform this password reset, please contact NearKart Support immediately and secure your email account.';
+  const securityNote = supportEmail
+    ? `Didn't make this change? Contact ${supportEmail} right away and secure your email account.`
+    : "Didn't make this change? Contact NearKart Support right away and secure your email account.";
 
   const contentHtml = [
-    renderHeroIllustration({
-      tone: 'sage',
-      symbol: '✓',
-      eyebrow: 'Security Confirmed',
-      alt: 'Password reset completed emblem',
-      imageUrl: data.heroImageUrl,
-    }),
-    renderHeading(
-      'Password Reset Successful!',
-      'Your NearKart account password has been changed securely.',
-    ),
+    renderHeading('Your password has been updated.'),
     renderParagraph(`Hi ${data.recipientName},`),
-    renderParagraph(
-      'Your password has been updated and previous active sessions have been signed out for your protection. Use your new password to sign back in whenever you are ready.',
-    ),
-    renderDetailsTable(summaryRows, 'Security Update'),
+    renderParagraph(confirmMessage, 0),
     renderCtaButton('Go to Login', data.loginUrl),
-    renderInfoPanel({
-      tone: 'error',
-      title: "Didn't make this change?",
-      body: securityBody,
-    }),
+    renderMutedNote(securityNote, 20),
     renderSignOff(),
   ].join('\n');
 
@@ -68,29 +49,24 @@ export function buildPremiumPasswordResetSuccessEmail(
     headerAccentColor: EMAIL_COLORS.luminousSage,
   });
 
-  const textLines = [
-    'Password Reset Successful!',
+  const text = [
+    'Your password has been updated.',
     '',
     `Hi ${data.recipientName},`,
     '',
-    'Your NearKart password has been updated and previous active sessions have been signed out for your protection.',
-  ];
-  if (data.completedAtLabel) {
-    textLines.push('', `Updated On: ${data.completedAtLabel}`);
-  }
-  textLines.push(
+    confirmMessage,
     '',
     `Go to Login: ${data.loginUrl}`,
     '',
-    `Didn't make this change? ${securityBody}`,
+    securityNote,
     buildPlainTextFooter(brand),
-  );
+  ].join('\n');
 
   return {
     eventType: 'PASSWORD_RESET_SUCCESS',
     subject,
     preheader,
     html,
-    text: textLines.join('\n'),
+    text,
   };
 }

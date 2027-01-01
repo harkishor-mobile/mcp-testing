@@ -48,14 +48,18 @@ export function OtpInput({
   const hintId = `${groupId}-hint`;
   const inputRefs = React.useRef<Array<HTMLInputElement | null>>([]);
   const [copied, setCopied] = React.useState(false);
+  const [copyError, setCopyError] = React.useState(false);
   const digits = splitOtpDigits(value, OTP_LENGTH);
   const complete = sanitizeOtpDigits(value, OTP_LENGTH).length === OTP_LENGTH;
 
   React.useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1800);
+    if (!copied && !copyError) return;
+    const timer = setTimeout(() => {
+      setCopied(false);
+      setCopyError(false);
+    }, 2500);
     return () => clearTimeout(timer);
-  }, [copied]);
+  }, [copied, copyError]);
 
   const focusIndex = (index: number) => {
     const clamped = Math.max(0, Math.min(OTP_LENGTH - 1, index));
@@ -125,15 +129,37 @@ export function OtpInput({
 
   const handleCopy = async () => {
     const clean = sanitizeOtpDigits(value, OTP_LENGTH);
-    if (!clean || typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+    if (!clean || typeof document === 'undefined') {
       return;
     }
+    setCopyError(false);
     try {
-      await navigator.clipboard.writeText(clean);
-      setCopied(true);
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(clean);
+        setCopied(true);
+        return;
+      }
     } catch {
-      // Clipboard access denied by browser; fail silently without logging OTP.
+      // Fall through to legacy textarea selection copy fallback.
     }
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = clean;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const succeeded = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      if (succeeded) {
+        setCopied(true);
+        return;
+      }
+    } catch {
+      // Fall through to honest visible error state without logging OTP.
+    }
+    setCopyError(true);
   };
 
   const describedBy = error ? errorId : hint ? hintId : undefined;
@@ -206,6 +232,10 @@ export function OtpInput({
       {error ? (
         <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
           {error}
+        </p>
+      ) : copyError ? (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          {strings.auth.otpCopyFailed}
         </p>
       ) : hint ? (
         <p id={hintId} className="text-xs text-muted-foreground">

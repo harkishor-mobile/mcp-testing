@@ -34,7 +34,7 @@ const previews: PreviewEntry[] = [
     code: 'A',
     label: 'Email Verification OTP',
     group: 'Authentication',
-    note: 'Leading-zero OTP sample (004291) · Selectable plain digits · Zero JS clipboard',
+    note: 'Single OTP display (004291) · No duplicate text · No fake copy instructions',
     rendered: buildPremiumEmailVerificationOtpEmail(
       {
         recipientName: 'Maya',
@@ -135,7 +135,7 @@ const previews: PreviewEntry[] = [
     code: 'G',
     label: 'Payment Failed',
     group: 'Booking & Payment',
-    note: 'Reusable future template · NK-18 triggers NOT activated',
+    note: 'Reusable future template · NK-18 triggers NOT activated · No internal error details',
     rendered: buildPremiumPaymentFailedEmail(
       {
         recipientName: 'Maya',
@@ -143,7 +143,6 @@ const previews: PreviewEntry[] = [
         bookingNumber: 'NK-2027-000148',
         serviceName: 'Botanical Glow Facial',
         businessName: 'Sage & Cedar Spa',
-        failureSummary: 'Card declined by issuer',
         retryUrl: 'https://nearkart.example/book/sage-and-cedar-spa',
         supportEmail: 'support@nearkart.example',
       },

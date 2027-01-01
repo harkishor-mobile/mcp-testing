@@ -1,21 +1,17 @@
 Verify Your Email Address
 
-Hi Maya,
+Hi Maya, enter this 6-digit code to confirm your NearKart email address:
 
-Thank you for joining NearKart. Enter the 6-digit verification code below to confirm your email address:
+004291
 
-    004291
+Expires in 15 minutes · Single-use code
 
-This code expires in 15 minutes and can only be used once.
-Do not share this code with anyone.
-
-Didn't request this code? You can safely ignore this email.
+Didn't request this code? You can safely ignore this email. Never share this code with anyone.
 
 Best regards,
 The NearKart Team
-Shop Closer. Live Better.
 
 ---
-NearKart · Shop • Book • Discover
+NearKart · Shop Closer. Live Better.
 Greater Austin, TX
 Support: support@nearkart.example

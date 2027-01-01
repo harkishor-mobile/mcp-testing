@@ -10,10 +10,10 @@ import {
   renderDetailsTable,
   renderEmailLayout,
   renderHeading,
-  renderHeroIllustration,
-  renderInfoPanel,
+  renderMutedNote,
   renderParagraph,
   renderSignOff,
+  renderStatusLabel,
   type DetailRow,
   type EmailBrandOptions,
 } from './templates';
@@ -41,33 +41,25 @@ export interface BookingEmailContext {
   reason?: string;
 }
 
-function buildEditorialBookingNotice(params: {
+function buildCompactBookingNotice(params: {
   eventType: string;
   subject: string;
   preheader: string;
   tone: 'sage' | 'warm' | 'error';
-  symbol: string;
-  eyebrow: string;
+  statusLabel: string;
   heading: string;
-  subtitle: string;
   recipientName: string;
   intro: string;
   rows: DetailRow[];
-  panel?: { tone: 'sage' | 'warm' | 'error'; title: string; body: string };
+  note?: string;
   brand?: EmailBrandOptions;
 }): RenderedEmailTemplate {
   const contentHtml = [
-    renderHeroIllustration({
-      tone: params.tone,
-      symbol: params.symbol,
-      eyebrow: params.eyebrow,
-      alt: params.heading,
-    }),
-    renderHeading(params.heading, params.subtitle),
-    renderParagraph(`Hi ${params.recipientName},`),
-    renderParagraph(params.intro),
-    renderDetailsTable(params.rows, 'Booking Details'),
-    params.panel ? renderInfoPanel(params.panel) : '',
+    renderStatusLabel(params.statusLabel, params.tone),
+    renderHeading(params.heading),
+    renderParagraph(`Hi ${params.recipientName}, ${params.intro}`, 6),
+    renderDetailsTable(params.rows),
+    params.note ? renderMutedNote(params.note) : '',
     renderSignOff(),
   ].join('\n');
 
@@ -87,12 +79,10 @@ function buildEditorialBookingNotice(params: {
   const text = [
     params.heading,
     '',
-    `Hi ${params.recipientName},`,
-    '',
-    params.intro,
+    `Hi ${params.recipientName}, ${params.intro}`,
     '',
     ...params.rows.filter((r) => r.value.trim().length > 0).map((r) => `${r.label}: ${r.value}`),
-    ...(params.panel ? ['', `${params.panel.title}: ${params.panel.body}`] : []),
+    ...(params.note ? ['', params.note] : []),
     buildPlainTextFooter(params.brand),
   ].join('\n');
 
@@ -212,21 +202,19 @@ export function buildBookingConfirmedOwnerEmail(
   ctx: BookingEmailContext,
   brand?: EmailBrandOptions,
 ): RenderedEmailTemplate {
-  return buildEditorialBookingNotice({
+  return buildCompactBookingNotice({
     eventType: 'BOOKING_CONFIRMED_OWNER',
     subject: `New booking (${ctx.bookingNumber}) — ${ctx.serviceName}`,
-    preheader: `New confirmed booking for ${ctx.serviceName} on ${ctx.appointmentLocalTime}.`,
+    preheader: `${ctx.serviceName} booked for ${ctx.appointmentLocalTime}.`,
     tone: 'sage',
-    symbol: '✓',
-    eyebrow: 'Studio Notification',
+    statusLabel: 'New Booking',
     heading: 'New Confirmed Booking',
-    subtitle: `A customer reserved ${ctx.serviceName} at ${ctx.businessName}.`,
     recipientName: ctx.recipientName,
-    intro: `A new booking has been confirmed for ${ctx.businessName}. Review the appointment summary below.`,
+    intro: `a new appointment has been confirmed for ${ctx.businessName}.`,
     rows: [
       { label: 'Reference', value: ctx.bookingNumber },
       { label: 'Service', value: ctx.serviceName },
-      { label: 'When', value: ctx.appointmentLocalTime },
+      { label: 'Date & Time', value: ctx.appointmentLocalTime },
       { label: 'Amount', value: ctx.totalFormatted, emphasize: true },
     ],
     brand,
@@ -248,17 +236,15 @@ export function buildBookingCancelledCustomerEmail(
   if (ctx.reason) {
     rows.push({ label: 'Reason', value: ctx.reason });
   }
-  return buildEditorialBookingNotice({
+  return buildCompactBookingNotice({
     eventType: 'BOOKING_CANCELLED_CUSTOMER',
     subject: `Booking cancelled (${ctx.bookingNumber})`,
     preheader: `Your appointment at ${ctx.businessName} has been cancelled.`,
     tone: 'warm',
-    symbol: '×',
-    eyebrow: 'Booking Cancelled',
+    statusLabel: 'Cancelled',
     heading: 'Booking Cancelled',
-    subtitle: `Your appointment at ${ctx.businessName} has been cancelled.`,
     recipientName: ctx.recipientName,
-    intro: `This confirms the cancellation of your ${ctx.serviceName} appointment.`,
+    intro: `your ${ctx.serviceName} appointment at ${ctx.businessName} has been cancelled.`,
     rows,
     brand,
   });
@@ -276,17 +262,15 @@ export function buildBookingCancelledOwnerEmail(
   if (ctx.reason) {
     rows.push({ label: 'Reason', value: ctx.reason });
   }
-  return buildEditorialBookingNotice({
+  return buildCompactBookingNotice({
     eventType: 'BOOKING_CANCELLED_OWNER',
     subject: `Booking cancelled (${ctx.bookingNumber}) — ${ctx.serviceName}`,
     preheader: `Booking ${ctx.bookingNumber} was cancelled.`,
     tone: 'warm',
-    symbol: '×',
-    eyebrow: 'Studio Notification',
+    statusLabel: 'Cancelled',
     heading: 'A Booking Was Cancelled',
-    subtitle: `Booking ${ctx.bookingNumber} has been released from your calendar.`,
     recipientName: ctx.recipientName,
-    intro: `Booking ${ctx.bookingNumber} for ${ctx.serviceName} (${ctx.appointmentLocalTime}) has been cancelled.`,
+    intro: `booking ${ctx.bookingNumber} has been cancelled and released from your calendar.`,
     rows,
     brand,
   });
@@ -299,13 +283,12 @@ export function buildPaymentFailedEmail(
   const rendered = buildPremiumPaymentFailedEmail(
     {
       recipientName: ctx.recipientName,
-      retryUrl: ctx.retryUrl ?? brand?.appUrl ?? 'https://nearkart.app',
+      retryUrl: ctx.retryUrl,
       supportEmail: ctx.supportEmail ?? brand?.supportEmail ?? 'support@nearkart.app',
       amountAttemptedFormatted: ctx.totalFormatted,
       bookingNumber: ctx.bookingNumber,
       serviceName: ctx.serviceName,
       businessName: ctx.businessName,
-      failureSummary: ctx.reason,
     },
     brand,
   );
@@ -321,21 +304,19 @@ export function buildBookingExpiredEmail(
   ctx: BookingEmailContext,
   brand?: EmailBrandOptions,
 ): RenderedEmailTemplate {
-  return buildEditorialBookingNotice({
+  return buildCompactBookingNotice({
     eventType: 'BOOKING_EXPIRED',
     subject: `Booking hold expired (${ctx.bookingNumber})`,
     preheader: `Your unpaid hold for ${ctx.serviceName} expired before payment completed.`,
     tone: 'warm',
-    symbol: '!',
-    eyebrow: 'Hold Expired',
-    heading: 'Your Booking Hold Expired',
-    subtitle: 'No charge was made for this appointment.',
+    statusLabel: 'Expired',
+    heading: 'Booking Hold Expired',
     recipientName: ctx.recipientName,
-    intro: `Your unpaid hold for ${ctx.serviceName} at ${ctx.businessName} (${ctx.appointmentLocalTime}) expired before payment was completed. No charge was made.`,
+    intro: 'your unpaid hold expired before payment completed. No charge was made.',
     rows: [
       { label: 'Reference', value: ctx.bookingNumber },
+      { label: 'Business', value: ctx.businessName },
       { label: 'Service', value: ctx.serviceName },
-      { label: 'Studio', value: ctx.businessName },
       { label: 'Slot Time', value: ctx.appointmentLocalTime },
     ],
     brand,
@@ -347,27 +328,21 @@ export function buildLatePaymentRefundEmail(
   brand?: EmailBrandOptions,
 ): RenderedEmailTemplate {
   const refundAmount = ctx.refundFormatted ?? ctx.totalFormatted;
-  return buildEditorialBookingNotice({
+  return buildCompactBookingNotice({
     eventType: 'LATE_PAYMENT_REFUND',
     subject: `Automatic full refund initiated (${ctx.bookingNumber})`,
-    preheader: `We initiated an automatic full refund of ${refundAmount}.`,
+    preheader: `A full refund of ${refundAmount} has been initiated.`,
     tone: 'sage',
-    symbol: '↺',
-    eyebrow: 'Automatic Refund',
-    heading: 'Automatic Full Refund Initiated',
-    subtitle: 'Your late payment is being refunded automatically.',
+    statusLabel: 'Refund Initiated',
+    heading: 'Full Refund Initiated',
     recipientName: ctx.recipientName,
-    intro: `Your payment arrived after booking ${ctx.bookingNumber} at ${ctx.businessName} had already expired or been cancelled. We have automatically initiated a full refund of ${refundAmount}.`,
+    intro: `your payment arrived after booking ${ctx.bookingNumber} had already expired or been cancelled. We initiated a full refund.`,
     rows: [
       { label: 'Reference', value: ctx.bookingNumber },
-      { label: 'Studio', value: ctx.businessName },
+      { label: 'Business', value: ctx.businessName },
       { label: 'Refund Amount', value: refundAmount, emphasize: true },
     ],
-    panel: {
-      tone: 'sage',
-      title: 'Refund Timing',
-      body: 'Refunds typically appear on your original payment method within 5–10 business days depending on your card issuer.',
-    },
+    note: 'Refunds typically appear on your original payment method within 5–10 business days.',
     brand,
   });
 }

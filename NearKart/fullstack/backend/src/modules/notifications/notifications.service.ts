@@ -39,6 +39,19 @@ export interface SendTemplateParams {
   template: RenderedEmailTemplate;
 }
 
+const EMAIL_ADDRESS_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/**
+ * Validates that a normalized recipient address is non-empty, syntactically valid,
+ * and free of CR/LF header-injection characters. Never falls back to SMTP_USER.
+ */
+export function isValidEmailAddress(email: string): boolean {
+  if (!email || email.length > 255 || /[\r\n]/.test(email)) {
+    return false;
+  }
+  return EMAIL_ADDRESS_PATTERN.test(email);
+}
+
 /**
  * Maps a Nodemailer / SMTP error to a safe, actionable reason for logs and NotificationLog.
  * Never logs or returns raw SMTP responses, passwords, emails, OTPs, or tokens.
@@ -363,8 +376,22 @@ export class NotificationsService implements OnModuleInit {
   }
 
   async sendTemplate(params: SendTemplateParams): Promise<SendEmailResult> {
-    const recipient = params.recipient.trim().toLowerCase();
+    const rawRecipient = typeof params.recipient === 'string' ? params.recipient : '';
+    const recipient = rawRecipient.trim().toLowerCase();
     const { eventType, subject, html, text } = params.template;
+
+    // Fail closed on blank, malformed, or header-injected recipient addresses.
+    // Never fall back to SMTP_USER or SMTP_FROM_EMAIL as a recipient.
+    if (!isValidEmailAddress(recipient)) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'email_recipient_invalid',
+          eventType,
+          sourceEventId: params.sourceEventId,
+        }),
+      );
+      return { outcome: 'failed' };
+    }
 
     // Outbound email delivery disabled gate: zero network calls, zero fake SENT logs.
     if (!this.emailDeliveryEnabled) {

@@ -66,5 +66,8 @@ describe('form errors and validation', () => {
     assert.ok(strings.auth.forgotText.includes('6-digit recovery code'));
     assert.ok(!strings.auth.forgotSubmit.toLowerCase().includes('link'));
     assert.equal(strings.auth.resetDoneTitle, 'Password Reset Successful!');
+    assert.equal(strings.auth.otpCopy, 'Copy Code');
+    assert.equal(strings.auth.otpCopied, 'Copied!');
+    assert.ok(strings.auth.otpCopyFailed.length > 10);
   });
 });

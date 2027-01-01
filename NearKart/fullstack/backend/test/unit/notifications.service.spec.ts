@@ -4,6 +4,7 @@ import { NotificationStatus } from '@prisma/client';
 import type { ValidatedEnv } from '../../src/config/env.validation';
 import {
   describeSmtpError,
+  isValidEmailAddress,
   NotificationsService,
 } from '../../src/modules/notifications/notifications.service';
 import {
@@ -166,8 +167,8 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
     expect(sendMail).toHaveBeenCalledTimes(2);
     const firstMail = sendMail.mock.calls[0][0] as { html: string; text: string };
     expect(firstMail.html).toContain('#1F4E46');
-    expect(firstMail.html).toContain('Payment Failed');
-    expect(firstMail.text).toContain('Payment Failed');
+    expect(firstMail.html).toContain('Payment could not be completed.');
+    expect(firstMail.text).toContain('Payment could not be completed.');
     expect(firstMail.text).toContain('Greater Austin, TX');
     expect(rows).toHaveLength(2);
   });
@@ -281,10 +282,11 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
       tokenId: 'tok-rec-1',
     });
     const recMail = sendMail.mock.calls[0][0] as { subject: string; html: string; text: string };
-    expect(recMail.html).toContain('007412');
+    expect(recMail.html).not.toContain('nk-otp-cell');
+    expect(recMail.html.match(/007412/g) ?? []).toHaveLength(1);
     expect(recMail.html).not.toMatch(/<a\s+href="https?:/i);
     expect(recMail.html).not.toMatch(/reset-password|token=/i);
-    expect(recMail.text).toContain('007412');
+    expect(recMail.text.match(/007412/g) ?? []).toHaveLength(1);
     expect(recMail.text).not.toMatch(/https?:\/\//i);
 
     await service.sendPasswordResetSuccess({
@@ -295,9 +297,88 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
       completedAtLabel: 'Jan 1, 2027, 11:30 AM CST',
     });
     const okMail = sendMail.mock.calls[1][0] as { subject: string; html: string; text: string };
-    expect(okMail.html).toContain('Password Reset Successful!');
+    expect(okMail.html).toContain('Your password has been updated.');
     expect(okMail.html).toContain('Go to Login');
-    expect(okMail.text).toContain('Password Reset Successful!');
+    expect(okMail.text).toContain('Your password has been updated.');
     expect(okMail.text).toContain('/login');
+  });
+
+  it('uses SMTP_USER strictly for auth, SMTP_FROM_EMAIL strictly for from, sends only to intended recipients with zero CC/BCC, and rejects invalid recipients', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const rows: LogRow[] = [];
+    const service = new NotificationsService(
+      makeConfig({
+        SMTP_USER: 'smtp-auth@gmail.com',
+        SMTP_FROM_EMAIL: 'noreply@nearkart.example',
+      }),
+      makePrisma(rows),
+    );
+    const sendMail = jest.fn().mockImplementation(async (opts: { to: string }) => ({
+      messageId: `<id-${opts.to}>`,
+      accepted: [opts.to],
+      rejected: [],
+    }));
+    (service as unknown as { transporter: { sendMail: typeof sendMail; verify: jest.Mock } }).transporter = {
+      sendMail,
+      verify: jest.fn().mockResolvedValue(true),
+    };
+
+    // Auth email goes strictly to customer email
+    await service.sendEmailVerificationOtp({
+      userId: 'u-cust',
+      email: 'Customer@OtherDomain.Example',
+      firstName: 'Maya',
+      otp: '004291',
+      tokenId: 'tok-sep-1',
+    });
+    const authMail = sendMail.mock.calls[0][0] as Record<string, unknown>;
+    expect(authMail.from).toBe('noreply@nearkart.example');
+    expect(authMail.to).toBe('customer@otherdomain.example');
+    expect(authMail.cc).toBeUndefined();
+    expect(authMail.bcc).toBeUndefined();
+    expect(rows[0].recipient).toBe('customer@otherdomain.example');
+
+    // Booking notification sends separately to customer and owner — never copies SMTP_USER
+    const baseCtx = {
+      recipientName: 'User',
+      businessName: 'Calm Spa',
+      serviceName: 'Facial',
+      bookingNumber: 'NK-2027-777',
+      appointmentLocalTime: 'Fri 2:00 PM CST',
+      totalFormatted: '$95.00',
+    };
+    await service.sendBookingConfirmed({
+      bookingId: 'bkg-777',
+      sourceEventId: 'evt-777',
+      customerEmail: 'customer@otherdomain.example',
+      customerContext: baseCtx,
+      ownerEmail: 'owner@studio.example',
+      ownerContext: baseCtx,
+    });
+    expect(sendMail).toHaveBeenCalledTimes(3);
+    expect((sendMail.mock.calls[1][0] as Record<string, unknown>).to).toBe(
+      'customer@otherdomain.example',
+    );
+    expect((sendMail.mock.calls[2][0] as Record<string, unknown>).to).toBe('owner@studio.example');
+    for (const [call] of sendMail.mock.calls as Array<[Record<string, unknown>]>) {
+      expect(call.cc).toBeUndefined();
+      expect(call.bcc).toBeUndefined();
+      expect(call.to).not.toBe('smtp-auth@gmail.com');
+    }
+
+    // Blank, malformed, and CRLF-injected recipients fail closed — never fallback to SMTP_USER
+    for (const badRecipient of ['', '   ', 'not-an-email', 'a@b', 'bad@example.com\r\nBcc:evil@x.com']) {
+      expect(isValidEmailAddress(badRecipient.trim())).toBe(false);
+      const result = await service.sendWelcomeEmail({
+        userId: 'u-bad',
+        email: badRecipient,
+        firstName: 'Bad',
+      });
+      expect(result).toEqual({ outcome: 'failed' });
+    }
+    expect(sendMail).toHaveBeenCalledTimes(3);
+    expect(warnSpy).toHaveBeenCalled();
+    expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('evil@x.com');
+    expect(JSON.stringify(rows)).not.toContain('smtp-auth@gmail.com');
   });
 });

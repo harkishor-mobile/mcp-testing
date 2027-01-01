@@ -103,12 +103,12 @@ export interface PaymentSuccessData {
 
 export interface PaymentFailedData {
   recipientName: string;
-  retryUrl: string;
+  /** Optional retry URL — "Try Again" CTA renders ONLY when a valid retry action is available. */
+  retryUrl?: string;
   supportEmail: string;
   amountAttemptedFormatted?: string;
   bookingNumber?: string;
   serviceName?: string;
   businessName?: string;
-  failureSummary?: string;
   heroImageUrl?: string;
 }

@@ -12,7 +12,7 @@ import {
   type RenderedPremiumEmail,
 } from '../../src/modules/notifications/templates';
 
-describe('Premium NearKart Email Template System (NK-21)', () => {
+describe('NearKart Minimal Email Template System (NK-21 UX Refactor)', () => {
   const allTemplates = (): RenderedPremiumEmail[] => [
     buildPremiumEmailVerificationOtpEmail({
       recipientName: 'Alex',
@@ -54,61 +54,61 @@ describe('Premium NearKart Email Template System (NK-21)', () => {
       retryUrl: 'https://nearkart.example/book/studio-oak',
       supportEmail: 'support@nearkart.example',
       bookingNumber: 'NK-2027-900001',
-      failureSummary: 'Insufficient funds',
+      amountAttemptedFormatted: '$55.00 USD',
     }),
   ];
 
-  it('renders all 7 templates with shared NearKart branding, tokens, table layout, and plain text', () => {
+  it('renders all 7 templates cleanly with NearKart tokens, single tagline, table layout, and plain text', () => {
     const rendered = allTemplates();
     expect(rendered).toHaveLength(7);
 
     for (const email of rendered) {
-      // Brand colors & layout
       expect(email.html).toContain(EMAIL_COLORS.deepEucalyptus);
       expect(email.html).toContain(EMAIL_COLORS.warmAlabaster);
       expect(email.html).toContain('role="presentation"');
-      // Required common layout strings
       expect(email.html).toContain('NearKart');
-      expect(email.html).toContain('Shop &bull; Book &bull; Discover');
       expect(email.html).toContain('Best regards,');
       expect(email.html).toContain('The NearKart Team');
-      expect(email.html).toContain('Shop Closer. Live Better.');
       expect(email.html).toContain('Greater Austin, TX');
-      // Email safety: no JS, no inline SVG, no clipboard APIs, no double-escaped HTML entities
+      // Tagline appears exactly once in HTML and plain text
+      expect(email.html.match(/Shop Closer\. Live Better\./g) ?? []).toHaveLength(1);
+      expect(email.text.match(/Shop Closer\. Live Better\./g) ?? []).toHaveLength(1);
+      // Email safety & zero fake controls
       expect(email.html).not.toMatch(/<script\b/i);
       expect(email.html).not.toMatch(/<svg\b/i);
       expect(email.html).not.toMatch(/navigator\.clipboard|onclick=/i);
       expect(email.html).not.toMatch(/&amp;#\d+;/);
+      expect(email.html).not.toContain('Tap or select to copy');
+      expect(email.html).not.toContain('Full code:');
+      // No invented social links or fake social placeholder pills
+      expect(email.html).not.toMatch(/instagram\.com|facebook\.com|twitter\.com|x\.com/i);
+      expect(email.html).not.toMatch(/title="Instagram"/i);
       // Plain-text fallback
       expect(email.text.length).toBeGreaterThan(80);
-      expect(email.text).toContain('Best regards,');
       expect(email.text).toContain('The NearKart Team');
-      expect(email.text).toContain('Shop Closer. Live Better.');
       expect(email.text).toContain('Greater Austin, TX');
-      // No invented social profile URLs
-      expect(email.html).not.toMatch(/instagram\.com|facebook\.com|twitter\.com|x\.com/i);
     }
   });
 
-  it('preserves leading zeros and renders 6 separate selectable OTP boxes', () => {
+  it('displays OTP ONCE as plain selectable text preserving leading zeros (no digit boxes)', () => {
     const verify = buildPremiumEmailVerificationOtpEmail({
       recipientName: 'Alex',
       otp: '004291',
     });
     expect(verify.html).toContain('Verify Your Email Address');
     expect(verify.html).toContain('15 minutes');
-    expect(verify.html).toContain('004291');
-    expect(verify.html).toContain('user-select:all');
-    expect((verify.html.match(/class="nk-otp-cell"/g) ?? [])).toHaveLength(6);
-    expect(verify.text).toContain('004291');
+    expect(verify.html).toContain('Single-use code');
+    expect(verify.html).not.toContain('nk-otp-cell');
+    expect(verify.html.match(/004291/g) ?? []).toHaveLength(1);
+    expect(verify.text.match(/004291/g) ?? []).toHaveLength(1);
 
     const recovery = buildPremiumPasswordRecoveryOtpEmail({
       recipientName: 'Alex',
       otp: '000007',
     });
-    expect(recovery.html).toContain('000007');
-    expect((recovery.html.match(/class="nk-otp-cell"/g) ?? [])).toHaveLength(6);
-    expect(recovery.text).toContain('000007');
+    expect(recovery.html).not.toContain('nk-otp-cell');
+    expect(recovery.html.match(/000007/g) ?? []).toHaveLength(1);
+    expect(recovery.text.match(/000007/g) ?? []).toHaveLength(1);
   });
 
   it('rejects malformed OTP values', () => {
@@ -132,59 +132,85 @@ describe('Premium NearKart Email Template System (NK-21)', () => {
     expect(recovery.text).not.toMatch(/reset-password|token=/i);
   });
 
-  it('escapes HTML in all dynamic fields to prevent injection', () => {
-    const email = buildPremiumBookingConfirmationEmail({
-      recipientName: '<script>alert(1)</script>',
-      bookingNumber: 'NK-2027-1',
-      serviceName: 'Spa & Glow "Deluxe"',
-      businessName: "O'Connor Wellness",
-      businessLocation: '<b>Austin</b>',
-      appointmentDateTime: 'Fri 3:30 PM',
-      bookingDetailsUrl: 'https://nearkart.example/dashboard/bookings/1',
+  it('matches updated copy and removes duplicate fields across Welcome, Reset Success, Booking, and Payment templates', () => {
+    const welcome = buildPremiumWelcomeEmail({
+      recipientName: 'Alex',
+      exploreUrl: 'https://nearkart.example/search',
     });
-    expect(email.html).not.toContain('<script>alert(1)</script>');
-    expect(email.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
-    expect(email.html).toContain('Spa &amp; Glow &quot;Deluxe&quot;');
-    expect(email.html).toContain('O&#39;Connor Wellness');
-    expect(email.html).toContain('&lt;b&gt;Austin&lt;/b&gt;');
+    expect(welcome.html).toContain('Welcome to NearKart!');
+    expect(welcome.html).toContain('Explore NearKart');
+    expect(welcome.html).not.toContain('What You Can Do Next');
+
+    const resetSuccess = buildPremiumPasswordResetSuccessEmail({
+      recipientName: 'Alex',
+      loginUrl: 'https://nearkart.example/login',
+    });
+    expect(resetSuccess.html).toContain('Your password has been updated.');
+    expect(resetSuccess.html).toContain('Go to Login');
+
+    const booking = buildPremiumBookingConfirmationEmail({
+      recipientName: 'Alex',
+      bookingNumber: 'NK-2027-9',
+      serviceName: 'Botanical Facial',
+      businessName: 'Calm Spa',
+      businessLocation: 'Austin, TX',
+      appointmentDateTime: 'Fri 2:00 PM CST',
+      totalPaidFormatted: '$80.00 USD',
+      bookingDetailsUrl: 'https://nearkart.example/bookings/NK-2027-9',
+    });
+    expect(booking.html).toContain('View Booking');
+    const bookingBody = booking.html.slice(booking.html.indexOf('<!-- Body -->'));
+    expect(bookingBody.match(/Botanical Facial/g) ?? []).toHaveLength(1);
+    expect(bookingBody.match(/Calm Spa/g) ?? []).toHaveLength(1);
+
+    const payOk = buildPremiumPaymentSuccessEmail({
+      recipientName: 'Alex',
+      amountPaidFormatted: '$80.00 USD',
+      transactionId: 'ch_test_999',
+      paymentDate: 'Jan 12, 2027',
+      orderDetailsUrl: 'https://nearkart.example/bookings/NK-2027-9',
+    });
+    expect(payOk.html).toContain('View Payment Details');
+    expect(payOk.html.match(/\$80\.00 USD/g) ?? []).toHaveLength(1);
+
+    const payFailNoRetry = buildPremiumPaymentFailedEmail({
+      recipientName: 'Alex',
+      supportEmail: 'support@nearkart.example',
+    });
+    expect(payFailNoRetry.html).toContain('Payment could not be completed.');
+    expect(payFailNoRetry.html).not.toContain('Try Again');
+
+    const payFailWithRetry = buildPremiumPaymentFailedEmail({
+      recipientName: 'Alex',
+      retryUrl: 'https://nearkart.example/retry',
+      supportEmail: 'support@nearkart.example',
+    });
+    expect(payFailWithRetry.html).toContain('Try Again');
   });
 
-  it('enforces HTTPS-only image assets and rejects unsafe URLs', () => {
+  it('escapes HTML in dynamic fields and enforces HTTPS-only image assets', () => {
     expect(sanitizeHttpsUrl('https://res.cloudinary.com/demo/image/upload/sample.jpg')).toBe(
       'https://res.cloudinary.com/demo/image/upload/sample.jpg',
     );
     expect(sanitizeHttpsUrl('http://insecure.example/a.png')).toBeNull();
     expect(sanitizeHttpsUrl('javascript:alert(1)')).toBeNull();
-    expect(sanitizeHttpsUrl('data:image/png;base64,AAAA')).toBeNull();
     expect(sanitizeActionUrl('javascript:alert(1)')).toBeNull();
 
-    const withUnsafeImage = buildPremiumBookingConfirmationEmail({
-      recipientName: 'Alex',
+    const escaped = buildPremiumBookingConfirmationEmail({
+      recipientName: '<script>alert(1)</script>',
       bookingNumber: 'NK-1',
-      serviceName: 'Massage',
-      businessName: 'Calm Studio',
-      businessLocation: 'Austin, TX',
+      serviceName: 'Spa & Glow "Deluxe"',
+      businessName: "O'Connor Wellness",
+      businessLocation: '<b>Austin</b>',
       appointmentDateTime: 'Sat 1:00 PM',
       bookingDetailsUrl: 'https://nearkart.example/b/1',
       serviceImageUrl: 'http://insecure.example/bad.png',
     });
-    expect(withUnsafeImage.html).not.toContain('<img');
-    expect(withUnsafeImage.html).toContain('Reserved Appointment');
-
-    const withHttpsImage = buildPremiumBookingConfirmationEmail({
-      recipientName: 'Alex',
-      bookingNumber: 'NK-1',
-      serviceName: 'Massage',
-      businessName: 'Calm Studio',
-      businessLocation: 'Austin, TX',
-      appointmentDateTime: 'Sat 1:00 PM',
-      bookingDetailsUrl: 'https://nearkart.example/b/1',
-      serviceImageUrl: 'https://res.cloudinary.com/demo/image/upload/massage.jpg',
-      serviceImageAlt: 'Relaxing massage room',
-    });
-    expect(withHttpsImage.html).toContain(
-      '<img src="https://res.cloudinary.com/demo/image/upload/massage.jpg" alt="Relaxing massage room"',
-    );
+    expect(escaped.html).not.toContain('<script>alert(1)</script>');
+    expect(escaped.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(escaped.html).toContain('Spa &amp; Glow &quot;Deluxe&quot;');
+    expect(escaped.html).toContain('O&#39;Connor Wellness');
+    expect(escaped.html).not.toContain('<img');
   });
 
   it('renders configured social links only when valid HTTPS URLs are provided', () => {

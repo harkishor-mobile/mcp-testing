@@ -1,24 +1,21 @@
-Payment Failed
+Payment could not be completed.
 
-Hi Maya,
+Hi Maya, we were unable to process your payment. No charge was finalized.
+Please check your payment method or try a different card to finish your booking.
 
-We weren't able to process your payment attempt. Please double-check your card details or try another payment method.
-
-Booking Reference: NK-2027-000148
+Booking Ref: NK-2027-000148
+Business: Sage & Cedar Spa
 Service: Botanical Glow Facial
-Studio: Sage & Cedar Spa
-Attempted Amount: $95.00 USD
-Status: Card declined by issuer
+Amount: $95.00 USD
 
 Try Again: https://nearkart.example/book/sage-and-cedar-spa
 
-Need help? Contact Support at support@nearkart.example.
+Need help? Contact support@nearkart.example and mention NK-2027-000148.
 
 Best regards,
 The NearKart Team
-Shop Closer. Live Better.
 
 ---
-NearKart · Shop • Book • Discover
+NearKart · Shop Closer. Live Better.
 Greater Austin, TX
 Support: support@nearkart.example

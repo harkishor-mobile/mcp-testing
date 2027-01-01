@@ -12,24 +12,27 @@ export interface EmailLayoutOptions {
   preheader: string;
   contentHtml: string;
   brand?: EmailBrandOptions;
-  /** Decorative accent stripe beneath the header for subtle editorial warmth. */
+  /** Optional thin accent stripe below header (defaults to Terracotta). */
   headerAccentColor?: string;
 }
 
 function renderBrandLogo(logoUrl: string | null): string {
   if (logoUrl) {
-    return `<img src="${escapeHtml(logoUrl)}" alt="${EMAIL_BRAND.name}" width="36" height="36" style="display:block;width:36px;height:36px;border-radius:10px;border:1px solid rgba(250,249,247,0.28);object-fit:cover;" />`;
+    return `<img src="${escapeHtml(logoUrl)}" alt="${EMAIL_BRAND.name}" width="32" height="32" style="display:block;width:32px;height:32px;border-radius:8px;border:1px solid rgba(250,249,247,0.24);" />`;
   }
-  // Email-safe monogram tile (renders cleanly in Gmail, Outlook & Apple Mail even with images blocked)
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:0;">
     <tr>
-      <td align="center" valign="middle" width="38" height="38" style="width:38px;height:38px;background-color:${EMAIL_COLORS.deepEucalyptusDark};border:1px solid ${EMAIL_COLORS.luminousSage};border-radius:11px;font-family:${EMAIL_FONTS.heading};font-size:19px;font-weight:700;line-height:38px;color:${EMAIL_COLORS.bronze};text-align:center;">
+      <td align="center" valign="middle" width="32" height="32" style="width:32px;height:32px;background-color:${EMAIL_COLORS.deepEucalyptusDark};border:1px solid ${EMAIL_COLORS.luminousSage};border-radius:8px;font-family:${EMAIL_FONTS.heading};font-size:17px;font-weight:700;line-height:30px;color:${EMAIL_COLORS.bronze};text-align:center;">
         N
       </td>
     </tr>
   </table>`;
 }
 
+/**
+ * Renders configured HTTPS social links only. Never renders fake placeholder buttons
+ * or invents unconfigured social media URLs.
+ */
 function renderSocialLinks(socialLinks?: EmailSocialLink[]): string {
   const safeLinks = (socialLinks ?? [])
     .map((item) => {
@@ -39,31 +42,15 @@ function renderSocialLinks(socialLinks?: EmailSocialLink[]): string {
     .filter((item): item is EmailSocialLink => item !== null);
 
   if (safeLinks.length === 0) {
-    // Non-invented placeholder indicators so footer stays balanced until real social URLs exist.
-    const placeholders = [
-      { label: 'Instagram', monogram: 'IG' },
-      { label: 'Facebook', monogram: 'FB' },
-      { label: 'X', monogram: 'X' },
-    ];
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;border-collapse:collapse;">
-      <tr>
-        ${placeholders
-          .map(
-            (item, idx) => `<td style="padding:0 ${idx === placeholders.length - 1 ? '0' : '8px'} 0 0;">
-              <span title="${escapeHtml(item.label)}" aria-label="${escapeHtml(item.label)}" style="display:inline-block;width:30px;height:30px;line-height:30px;border-radius:999px;border:1px solid rgba(178,197,191,0.38);font-family:${EMAIL_FONTS.body};font-size:10px;font-weight:700;letter-spacing:0.6px;color:${EMAIL_COLORS.footerMuted};text-align:center;">${escapeHtml(item.monogram)}</span>
-            </td>`,
-          )
-          .join('')}
-      </tr>
-    </table>`;
+    return '';
   }
 
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;border-collapse:collapse;">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 14px;border-collapse:collapse;">
     <tr>
       ${safeLinks
         .map(
           (item, idx) => `<td style="padding:0 ${idx === safeLinks.length - 1 ? '0' : '8px'} 0 0;">
-            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(item.label)}" style="display:inline-block;width:30px;height:30px;line-height:30px;border-radius:999px;border:1px solid ${EMAIL_COLORS.luminousSage};background-color:${EMAIL_COLORS.deepEucalyptusDark};font-family:${EMAIL_FONTS.body};font-size:10px;font-weight:700;letter-spacing:0.6px;color:${EMAIL_COLORS.warmAlabaster};text-align:center;text-decoration:none;">${escapeHtml(item.monogram)}</a>
+            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(item.label)}" style="display:inline-block;padding:5px 10px;border-radius:999px;border:1px solid ${EMAIL_COLORS.luminousSage};background-color:${EMAIL_COLORS.deepEucalyptusDark};font-family:${EMAIL_FONTS.body};font-size:11px;font-weight:600;line-height:14px;color:${EMAIL_COLORS.warmAlabaster};text-decoration:none;">${escapeHtml(item.label)}</a>
           </td>`,
         )
         .join('')}
@@ -72,9 +59,8 @@ function renderSocialLinks(socialLinks?: EmailSocialLink[]): string {
 }
 
 /**
- * Shared responsive, table-based email shell compatible with Gmail, Outlook (MSO),
- * and Apple Mail. Uses inline CSS, zero JavaScript, hidden preheader text,
- * Deep Eucalyptus header/footer, Warm Alabaster canvas, and rounded content card.
+ * Minimal, responsive, table-based email shell for Gmail, Outlook (MSO), and Apple Mail.
+ * Inline CSS, zero JavaScript, hidden preheader, consistent NearKart header & footer.
  */
 export function renderEmailLayout(options: EmailLayoutOptions): string {
   const brand = options.brand ?? {};
@@ -83,9 +69,10 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
   const accentColor = options.headerAccentColor ?? EMAIL_COLORS.terracotta;
   const safePreheader = escapeHtml(options.preheader);
   const safeSubject = escapeHtml(options.subject);
+  const socialHtml = renderSocialLinks(brand.socialLinks);
 
   const supportLine = brand.supportEmail
-    ? `<p style="margin:10px 0 0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${EMAIL_COLORS.footerMuted};">Need help? <a href="mailto:${escapeHtml(brand.supportEmail)}" style="color:${EMAIL_COLORS.bronze};text-decoration:underline;">${escapeHtml(brand.supportEmail)}</a></p>`
+    ? `<p style="margin:8px 0 0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${EMAIL_COLORS.footerMuted};">Need help? <a href="mailto:${escapeHtml(brand.supportEmail)}" style="color:${EMAIL_COLORS.bronze};text-decoration:underline;">${escapeHtml(brand.supportEmail)}</a></p>`
     : '';
 
   return `<!DOCTYPE html>
@@ -113,54 +100,44 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
     img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: ${EMAIL_COLORS.warmAlabaster}; }
     @media screen and (max-width: 600px) {
-      .nk-container { width: 100% !important; max-width: 100% !important; }
-      .nk-outer-pad { padding: 12px 8px !important; }
-      .nk-card-pad { padding: 24px 16px !important; }
-      .nk-header-pad { padding: 18px 16px !important; }
-      .nk-footer-pad { padding: 22px 16px !important; }
-      .nk-header-pill { display: none !important; }
+      .nk-container { width: 100% !important; max-width: 100% !important; border-radius: 14px !important; }
+      .nk-outer-pad { padding: 12px 10px !important; }
+      .nk-header-pad { padding: 18px 20px !important; border-radius: 14px 14px 0 0 !important; }
+      .nk-card-pad { padding: 28px 20px !important; }
+      .nk-footer-pad { padding: 22px 20px !important; border-radius: 0 0 14px 14px !important; }
       .nk-h1 { font-size: 24px !important; line-height: 30px !important; }
-      .nk-otp-cell { width: 38px !important; height: 46px !important; font-size: 22px !important; line-height: 44px !important; border-radius: 10px !important; }
-      .nk-otp-gap { width: 5px !important; }
-      .nk-cta-btn { display: block !important; width: auto !important; padding: 13px 26px !important; }
+      .nk-otp-code { font-size: 28px !important; line-height: 34px !important; letter-spacing: 5px !important; }
+      .nk-cta-table { width: 100% !important; }
+      .nk-cta-btn { display: block !important; width: 100% !important; box-sizing: border-box !important; padding: 14px 20px !important; }
     }
   </style>
 </head>
 <body style="margin:0;padding:0;background-color:${EMAIL_COLORS.warmAlabaster};font-family:${EMAIL_FONTS.body};color:${EMAIL_COLORS.textPrimary};">
-  <!-- Hidden preview preheader text -->
   <div style="display:none;font-size:1px;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;mso-hide:all;">
-    ${safePreheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+    ${safePreheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
   </div>
 
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:${EMAIL_COLORS.warmAlabaster};border-collapse:collapse;">
     <tr>
       <td align="center" class="nk-outer-pad" style="padding:32px 16px;">
         <!--[if (gte mso 9)|(IE)]>
-        <table role="presentation" align="center" border="0" cellspacing="0" cellpadding="0" width="600">
+        <table role="presentation" align="center" border="0" cellspacing="0" cellpadding="0" width="560">
         <tr>
-        <td align="center" valign="top" width="600">
+        <td align="center" valign="top" width="560">
         <![endif]-->
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="nk-container" style="max-width:600px;width:100%;margin:0 auto;border-collapse:separate;border-spacing:0;background-color:${EMAIL_COLORS.cardBackground};border-radius:18px;border:1px solid ${EMAIL_COLORS.divider};overflow:hidden;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="nk-container" style="max-width:560px;width:100%;margin:0 auto;border-collapse:separate;border-spacing:0;background-color:${EMAIL_COLORS.cardBackground};border-radius:16px;border:1px solid ${EMAIL_COLORS.divider};overflow:hidden;">
 
-          <!-- Deep Eucalyptus Branded Header -->
+          <!-- Header -->
           <tr>
-            <td class="nk-header-pad" style="background-color:${EMAIL_COLORS.deepEucalyptus};padding:26px 36px;border-radius:18px 18px 0 0;">
+            <td class="nk-header-pad" style="background-color:${EMAIL_COLORS.deepEucalyptus};padding:22px 36px;border-radius:16px 16px 0 0;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;">
                 <tr>
-                  <td align="left" valign="middle" width="48" style="width:48px;padding:0;">
+                  <td align="left" valign="middle" width="42" style="width:42px;padding:0;">
                     ${renderBrandLogo(logoUrl)}
                   </td>
-                  <td align="left" valign="middle" style="padding:0 0 0 4px;">
-                    <div style="font-family:${EMAIL_FONTS.heading};font-size:21px;font-weight:700;line-height:24px;letter-spacing:-0.2px;color:${EMAIL_COLORS.warmAlabaster};">
+                  <td align="left" valign="middle" style="padding:0;">
+                    <span style="font-family:${EMAIL_FONTS.heading};font-size:20px;font-weight:700;line-height:24px;color:${EMAIL_COLORS.warmAlabaster};">
                       ${EMAIL_BRAND.name}
-                    </div>
-                    <div style="margin:2px 0 0;font-family:${EMAIL_FONTS.body};font-size:10px;font-weight:600;line-height:14px;letter-spacing:1.4px;text-transform:uppercase;color:${EMAIL_COLORS.bronze};">
-                      ${EMAIL_BRAND.headerTagline}
-                    </div>
-                  </td>
-                  <td align="right" valign="middle" class="nk-header-pill" style="padding:0;">
-                    <span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:${EMAIL_COLORS.deepEucalyptusDark};border:1px solid rgba(220,160,112,0.35);font-family:${EMAIL_FONTS.body};font-size:10px;font-weight:600;letter-spacing:0.6px;color:${EMAIL_COLORS.footerText};white-space:nowrap;">
-                      Austin, TX
                     </span>
                   </td>
                 </tr>
@@ -168,49 +145,32 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
             </td>
           </tr>
 
-          <!-- Subtle Editorial Abstract Accent Band -->
+          <!-- Accent bar -->
           <tr>
-            <td style="padding:0;background-color:${accentColor};height:4px;font-size:0;line-height:0;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;">
-                <tr>
-                  <td width="64%" style="width:64%;height:4px;background-color:${accentColor};font-size:0;line-height:0;">&nbsp;</td>
-                  <td width="22%" style="width:22%;height:4px;background-color:${EMAIL_COLORS.bronze};font-size:0;line-height:0;">&nbsp;</td>
-                  <td width="14%" style="width:14%;height:4px;background-color:${EMAIL_COLORS.luminousSage};font-size:0;line-height:0;">&nbsp;</td>
-                </tr>
-              </table>
-            </td>
+            <td style="padding:0;background-color:${accentColor};height:3px;font-size:0;line-height:0;">&nbsp;</td>
           </tr>
 
-          <!-- Main Content Area -->
+          <!-- Body -->
           <tr>
-            <td class="nk-card-pad" style="padding:36px 40px 34px;background-color:${EMAIL_COLORS.cardBackground};">
+            <td class="nk-card-pad" style="padding:36px 36px 32px;background-color:${EMAIL_COLORS.cardBackground};">
               ${options.contentHtml}
             </td>
           </tr>
 
-          <!-- Deep Eucalyptus Branded Footer -->
+          <!-- Footer -->
           <tr>
-            <td class="nk-footer-pad" style="background-color:${EMAIL_COLORS.deepEucalyptus};padding:28px 36px;border-radius:0 0 18px 18px;text-align:center;">
-              <div style="font-family:${EMAIL_FONTS.heading};font-size:16px;font-weight:700;line-height:22px;color:${EMAIL_COLORS.warmAlabaster};">
-                ${EMAIL_BRAND.name}
-              </div>
-              <div style="margin:3px 0 16px;font-family:${EMAIL_FONTS.body};font-size:11px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:${EMAIL_COLORS.bronze};">
+            <td class="nk-footer-pad" style="background-color:${EMAIL_COLORS.deepEucalyptus};padding:24px 36px;border-radius:0 0 16px 16px;text-align:center;">
+              ${socialHtml}
+              <div style="font-family:${EMAIL_FONTS.heading};font-size:14px;font-weight:700;line-height:20px;color:${EMAIL_COLORS.bronze};">
                 ${EMAIL_BRAND.footerTagline}
               </div>
-              ${renderSocialLinks(brand.socialLinks)}
+              <p style="margin:6px 0 0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${EMAIL_COLORS.footerText};">
+                ${EMAIL_BRAND.name} &middot; ${EMAIL_BRAND.location}
+              </p>
               ${supportLine}
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:18px 0 0;border-collapse:collapse;">
-                <tr>
-                  <td style="border-top:1px solid rgba(178,197,191,0.22);padding:14px 0 0;text-align:center;">
-                    <p style="margin:0;font-family:${EMAIL_FONTS.body};font-size:11px;line-height:17px;color:${EMAIL_COLORS.footerMuted};">
-                      ${EMAIL_BRAND.location} &nbsp;&bull;&nbsp; ${EMAIL_BRAND.headerTagline}
-                    </p>
-                    <p style="margin:4px 0 0;font-family:${EMAIL_FONTS.body};font-size:11px;line-height:16px;color:${EMAIL_COLORS.footerMuted};">
-                      &copy; ${copyrightYear} ${EMAIL_BRAND.name}. All rights reserved.
-                    </p>
-                  </td>
-                </tr>
-              </table>
+              <p style="margin:12px 0 0;font-family:${EMAIL_FONTS.body};font-size:11px;line-height:16px;color:${EMAIL_COLORS.footerMuted};">
+                &copy; ${copyrightYear} ${EMAIL_BRAND.name}. All rights reserved.
+              </p>
             </td>
           </tr>
 
@@ -228,17 +188,16 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
 }
 
 /**
- * Shared plain-text footer matching the visual email footer for clients that render text/plain.
+ * Clean plain-text footer — tagline and location appear once.
  */
 export function buildPlainTextFooter(brand?: EmailBrandOptions): string {
   const lines = [
     '',
-    `${EMAIL_BRAND.signOffGreeting}`,
-    `${EMAIL_BRAND.signOffTeam}`,
-    `${EMAIL_BRAND.footerTagline}`,
+    EMAIL_BRAND.signOffGreeting,
+    EMAIL_BRAND.signOffTeam,
     '',
     '---',
-    `${EMAIL_BRAND.name} · ${EMAIL_BRAND.headerTaglineText}`,
+    `${EMAIL_BRAND.name} · ${EMAIL_BRAND.footerTagline}`,
     EMAIL_BRAND.location,
   ];
   if (brand?.supportEmail) {

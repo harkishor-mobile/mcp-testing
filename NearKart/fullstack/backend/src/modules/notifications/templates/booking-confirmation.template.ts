@@ -2,11 +2,11 @@ import {
   renderCtaButton,
   renderDetailsTable,
   renderHeading,
-  renderHeroIllustration,
-  renderInfoPanel,
+  renderMutedNote,
+  renderOptionalImage,
   renderParagraph,
-  renderServiceShowcaseCard,
   renderSignOff,
+  renderStatusLabel,
   type DetailRow,
 } from './email.components';
 import { buildPlainTextFooter, renderEmailLayout } from './email.layout';
@@ -18,58 +18,44 @@ import type {
 } from './email.types';
 
 /**
- * Template E — Booking Confirmation (reusable template; does NOT activate NK-18 triggers).
+ * Template E — Booking Confirmation (reusable future template; NK-18 remains inactive).
+ * Displays each booking detail once in a scannable summary table.
  */
 export function buildPremiumBookingConfirmationEmail(
   data: BookingConfirmationData,
   brand?: EmailBrandOptions,
 ): RenderedPremiumEmail {
-  const subject = `Booking Confirmed! (${data.bookingNumber}) — ${data.businessName}`;
-  const preheader = `Your ${data.serviceName} appointment at ${data.businessName} is confirmed for ${data.appointmentDateTime}.`;
+  const subject = `Booking Confirmed — ${data.businessName}`;
+  const preheader = `${data.serviceName} on ${data.appointmentDateTime} (${data.bookingNumber}).`;
 
-  const detailRows: DetailRow[] = [
-    { label: 'Booking Reference', value: data.bookingNumber },
+  const rows: DetailRow[] = [
+    { label: 'Business', value: data.businessName },
     { label: 'Service', value: data.serviceName },
     { label: 'Date & Time', value: data.appointmentDateTime },
-    { label: 'Business', value: data.businessName },
     { label: 'Location', value: data.businessLocation },
+    { label: 'Reference', value: data.bookingNumber },
   ];
   if (data.durationLabel) {
-    detailRows.push({ label: 'Duration', value: data.durationLabel });
+    rows.push({ label: 'Duration', value: data.durationLabel });
   }
   if (data.totalPaidFormatted) {
-    detailRows.push({ label: 'Total Paid', value: data.totalPaidFormatted, emphasize: true });
+    rows.push({ label: 'Total', value: data.totalPaidFormatted, emphasize: true });
   }
 
   const contentHtml = [
-    renderHeroIllustration({
-      tone: 'sage',
-      symbol: '✓',
-      eyebrow: 'Reservation Confirmed',
-      alt: 'Booking confirmed checkmark emblem',
-    }),
-    renderHeading(
-      'Booking Confirmed!',
-      `We're looking forward to seeing you at ${data.businessName}.`,
-    ),
-    renderParagraph(`Hi ${data.recipientName},`),
+    renderStatusLabel('Booking Confirmed', 'sage'),
+    renderHeading('Booking Confirmed!'),
     renderParagraph(
-      'Your appointment is officially reserved. Keep this confirmation handy — all of your visit details are listed below.',
+      `Hi ${data.recipientName}, your appointment is reserved. Here are your visit details:`,
+      6,
     ),
-    renderServiceShowcaseCard({
-      imageUrl: data.serviceImageUrl,
-      imageAlt: data.serviceImageAlt ?? `${data.serviceName} at ${data.businessName}`,
-      businessName: data.businessName,
-      serviceName: data.serviceName,
-      location: data.businessLocation,
-    }),
-    renderDetailsTable(detailRows, 'Appointment Summary'),
-    renderCtaButton('View Booking Details', data.bookingDetailsUrl),
-    renderInfoPanel({
-      tone: 'warm',
-      title: 'Need to reschedule or cancel?',
-      body: 'Please arrive 5–10 minutes early. Cancellation eligibility follows the studio policy displayed on your booking details page (America/Chicago time).',
-    }),
+    renderOptionalImage(
+      data.serviceImageUrl,
+      data.serviceImageAlt ?? `${data.serviceName} at ${data.businessName}`,
+    ),
+    renderDetailsTable(rows),
+    renderCtaButton('View Booking', data.bookingDetailsUrl),
+    renderMutedNote('Please arrive a few minutes early. Times are in America/Chicago.'),
     renderSignOff(),
   ].join('\n');
 
@@ -84,27 +70,25 @@ export function buildPremiumBookingConfirmationEmail(
   const textLines = [
     'Booking Confirmed!',
     '',
-    `Hi ${data.recipientName},`,
+    `Hi ${data.recipientName}, your appointment is reserved.`,
     '',
-    `Your appointment at ${data.businessName} is confirmed.`,
-    '',
-    `Booking Reference: ${data.bookingNumber}`,
+    `Business: ${data.businessName}`,
     `Service: ${data.serviceName}`,
     `Date & Time: ${data.appointmentDateTime}`,
-    `Business: ${data.businessName}`,
     `Location: ${data.businessLocation}`,
+    `Reference: ${data.bookingNumber}`,
   ];
   if (data.durationLabel) {
     textLines.push(`Duration: ${data.durationLabel}`);
   }
   if (data.totalPaidFormatted) {
-    textLines.push(`Total Paid: ${data.totalPaidFormatted}`);
+    textLines.push(`Total: ${data.totalPaidFormatted}`);
   }
   textLines.push(
     '',
-    `View Booking Details: ${data.bookingDetailsUrl}`,
+    `View Booking: ${data.bookingDetailsUrl}`,
     '',
-    'Please arrive 5-10 minutes early. All times are listed in America/Chicago.',
+    'Please arrive a few minutes early. Times are in America/Chicago.',
     buildPlainTextFooter(brand),
   );
 

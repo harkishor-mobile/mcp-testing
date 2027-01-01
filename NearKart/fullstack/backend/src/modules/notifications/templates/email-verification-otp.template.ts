@@ -1,8 +1,8 @@
 import {
   renderHeading,
-  renderHeroIllustration,
-  renderInfoPanel,
-  renderOtpBoxes,
+  renderMutedNote,
+  renderOtpCode,
+  renderOtpExpiryLine,
   renderParagraph,
   renderSignOff,
 } from './email.components';
@@ -16,7 +16,8 @@ import type {
 
 /**
  * Template A — Email Verification OTP.
- * Displays a prominent 6-digit numeric OTP in selectable individual boxes (no JS clipboard).
+ * Minimal, clean layout: OTP displayed once as plain selectable text, zero duplicate text,
+ * zero JS clipboard or misleading copy prompts.
  */
 export function buildPremiumEmailVerificationOtpEmail(
   data: EmailVerificationOtpData,
@@ -25,35 +26,19 @@ export function buildPremiumEmailVerificationOtpEmail(
   const safeOtp = assertSixDigitOtp(data.otp);
   const expiryMinutes = data.expiryMinutes ?? EMAIL_BRAND.otpExpiryMinutes;
   const subject = 'Verify Your NearKart Email Address';
-  const preheader = `Enter your 6-digit verification code to confirm your NearKart account. Expires in ${expiryMinutes} minutes.`;
+  const preheader = `Your verification code expires in ${expiryMinutes} minutes.`;
 
   const contentHtml = [
-    renderHeroIllustration({
-      tone: 'sage',
-      symbol: '✓',
-      eyebrow: 'Email Verification',
-      alt: 'NearKart email verification emblem',
-      imageUrl: data.heroImageUrl,
-    }),
-    renderHeading(
-      'Verify Your Email Address',
-      'Welcome to NearKart — confirm your email to start booking local beauty and wellness experiences.',
-    ),
-    renderParagraph(`Hi ${data.recipientName},`),
+    renderHeading('Verify Your Email Address'),
     renderParagraph(
-      'Thank you for joining NearKart. Please enter the 6-digit verification code below to confirm your email address and complete your account setup.',
+      `Hi ${data.recipientName}, enter this 6-digit code to confirm your NearKart email address.`,
+      0,
     ),
-    renderOtpBoxes(safeOtp, 'Verification Code'),
-    renderInfoPanel({
-      tone: 'sage',
-      title: `Valid for ${expiryMinutes} minutes · Single Use`,
-      body: `This code expires in ${expiryMinutes} minutes and can only be used once. Do not share this code with anyone — NearKart will never ask for it by phone or message.`,
-    }),
-    renderInfoPanel({
-      tone: 'warm',
-      title: "Didn't request this code?",
-      body: 'If you did not create a NearKart account, you can safely ignore this email. No account changes will be made without verifying this address.',
-    }),
+    renderOtpCode(safeOtp),
+    renderOtpExpiryLine(expiryMinutes),
+    renderMutedNote(
+      "Didn't request this code? You can safely ignore this email. Never share this code with anyone.",
+    ),
     renderSignOff(),
   ].join('\n');
 
@@ -68,16 +53,13 @@ export function buildPremiumEmailVerificationOtpEmail(
   const text = [
     'Verify Your Email Address',
     '',
-    `Hi ${data.recipientName},`,
+    `Hi ${data.recipientName}, enter this 6-digit code to confirm your NearKart email address:`,
     '',
-    'Thank you for joining NearKart. Enter the 6-digit verification code below to confirm your email address:',
+    safeOtp,
     '',
-    `    ${safeOtp}`,
+    `Expires in ${expiryMinutes} minutes · Single-use code`,
     '',
-    `This code expires in ${expiryMinutes} minutes and can only be used once.`,
-    'Do not share this code with anyone.',
-    '',
-    "Didn't request this code? You can safely ignore this email.",
+    "Didn't request this code? You can safely ignore this email. Never share this code with anyone.",
     buildPlainTextFooter(brand),
   ].join('\n');
 

@@ -1,8 +1,8 @@
 import {
   renderHeading,
-  renderHeroIllustration,
-  renderInfoPanel,
-  renderOtpBoxes,
+  renderMutedNote,
+  renderOtpCode,
+  renderOtpExpiryLine,
   renderParagraph,
   renderSignOff,
 } from './email.components';
@@ -15,8 +15,8 @@ import type {
 } from './email.types';
 
 /**
- * Template B — Password Recovery OTP (template-only for design preview & future adoption).
- * Security requirement: NEVER includes a reset-password link, reset URL, or token in email.
+ * Template B — Password Recovery OTP.
+ * Security rule: NEVER includes a reset-password link, URL, or token.
  */
 export function buildPremiumPasswordRecoveryOtpEmail(
   data: PasswordRecoveryOtpData,
@@ -25,35 +25,19 @@ export function buildPremiumPasswordRecoveryOtpEmail(
   const safeOtp = assertSixDigitOtp(data.otp);
   const expiryMinutes = data.expiryMinutes ?? EMAIL_BRAND.otpExpiryMinutes;
   const subject = 'Your NearKart Password Recovery Code';
-  const preheader = `Use your 6-digit one-time code to reset your NearKart password. Expires in ${expiryMinutes} minutes.`;
+  const preheader = `Your password recovery code expires in ${expiryMinutes} minutes.`;
 
   const contentHtml = [
-    renderHeroIllustration({
-      tone: 'warm',
-      symbol: '🔒',
-      eyebrow: 'Account Security',
-      alt: 'NearKart password security lock emblem',
-      imageUrl: data.heroImageUrl,
-    }),
-    renderHeading(
-      'Reset Your Password',
-      'We received a password recovery request for your NearKart account.',
-    ),
-    renderParagraph(`Hi ${data.recipientName},`),
+    renderHeading('Reset Your Password'),
     renderParagraph(
-      'Enter the 6-digit one-time recovery code below inside the NearKart app to continue resetting your password. For your protection, we never send password-reset links by email.',
+      `Hi ${data.recipientName}, enter this 6-digit code in NearKart to reset your password.`,
+      0,
     ),
-    renderOtpBoxes(safeOtp, 'Password Recovery Code'),
-    renderInfoPanel({
-      tone: 'sage',
-      title: `Valid for ${expiryMinutes} minutes · Single Use`,
-      body: `This recovery code expires in ${expiryMinutes} minutes and can only be used once. Requesting a new code automatically invalidates this one.`,
-    }),
-    renderInfoPanel({
-      tone: 'error',
-      title: "Didn't initiate this request?",
-      body: 'If you did not ask to reset your password, ignore this email and keep your code private. Your current password remains unchanged unless this code is entered.',
-    }),
+    renderOtpCode(safeOtp),
+    renderOtpExpiryLine(expiryMinutes),
+    renderMutedNote(
+      "Didn't request a password reset? Ignore this email — your password will stay unchanged. Never share this code.",
+    ),
     renderSignOff(),
   ].join('\n');
 
@@ -68,17 +52,13 @@ export function buildPremiumPasswordRecoveryOtpEmail(
   const text = [
     'Reset Your Password',
     '',
-    `Hi ${data.recipientName},`,
+    `Hi ${data.recipientName}, enter this 6-digit code in NearKart to reset your password:`,
     '',
-    'We received a password recovery request for your NearKart account.',
-    'Enter this 6-digit one-time code inside the NearKart app to continue:',
+    safeOtp,
     '',
-    `    ${safeOtp}`,
+    `Expires in ${expiryMinutes} minutes · Single-use code`,
     '',
-    `This code expires in ${expiryMinutes} minutes and can only be used once.`,
-    'For your security, no password-reset link or token is included in this email.',
-    '',
-    "Didn't initiate this request? You can safely ignore this email — your password will remain unchanged.",
+    "Didn't request a password reset? Ignore this email — your password will stay unchanged. Never share this code.",
     buildPlainTextFooter(brand),
   ].join('\n');
 

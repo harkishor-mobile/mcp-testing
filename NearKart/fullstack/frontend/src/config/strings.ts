@@ -157,8 +157,9 @@ export const strings = {
     forgotPasswordStepText: 'Your recovery code is verified. Set a strong new password below.',
 
     otpDigitAria: (index: number, total: number) => `Digit ${index} of ${total}`,
-    otpCopy: 'Copy code',
-    otpCopied: 'Copied',
+    otpCopy: 'Copy Code',
+    otpCopied: 'Copied!',
+    otpCopyFailed: 'Could not copy — please select and copy the digits manually.',
     otpPasteHint: 'Paste or type the 6-digit code. Leading zeros are preserved.',
 
     resetTitle: 'Choose a new password',

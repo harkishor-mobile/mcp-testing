@@ -9,200 +9,135 @@ import {
   sanitizeHttpsUrl,
 } from './email.tokens';
 
-export type IllustrationTone = 'sage' | 'warm' | 'error';
+export type StatusTone = 'sage' | 'warm' | 'error';
 
-export interface HeroIllustrationOptions {
-  tone: IllustrationTone;
-  /** Short typographic emblem rendered in email-safe HTML when no HTTPS image is configured. */
-  symbol: string;
-  /** Small eyebrow label below the medallion. */
-  eyebrow: string;
-  /** Accessible alt text for optional HTTPS asset. */
-  alt: string;
-  /** Optional absolute HTTPS illustration URL (production Cloudinary asset). */
-  imageUrl?: string;
-}
-
-const TONE_PALETTES: Record<
-  IllustrationTone,
-  { surface: string; border: string; ring: string; ink: string; accent: string }
-> = {
+const TONE_STYLES: Record<StatusTone, { bg: string; border: string; ink: string }> = {
   sage: {
-    surface: EMAIL_COLORS.softSageSurface,
+    bg: EMAIL_COLORS.softSageSurface,
     border: EMAIL_COLORS.softSageBorder,
-    ring: EMAIL_COLORS.deepEucalyptus,
     ink: EMAIL_COLORS.deepEucalyptus,
-    accent: EMAIL_COLORS.luminousSage,
   },
   warm: {
-    surface: EMAIL_COLORS.softWarmSurface,
+    bg: EMAIL_COLORS.softWarmSurface,
     border: EMAIL_COLORS.softWarmBorder,
-    ring: EMAIL_COLORS.terracotta,
-    ink: EMAIL_COLORS.deepEucalyptus,
-    accent: EMAIL_COLORS.bronze,
+    ink: EMAIL_COLORS.darkObsidian,
   },
   error: {
-    surface: EMAIL_COLORS.softErrorSurface,
+    bg: EMAIL_COLORS.softErrorSurface,
     border: EMAIL_COLORS.softErrorBorder,
-    ring: EMAIL_COLORS.errorAccent,
     ink: EMAIL_COLORS.errorAccent,
-    accent: EMAIL_COLORS.terracotta,
   },
 };
 
 /**
- * Editorial hero illustration medallion with soft abstract decorative bands.
- * Renders an `<img>` when a validated HTTPS URL is supplied; otherwise renders a crisp
- * email-client-safe table/CSS illustration (zero inline SVG, zero broken images).
+ * Minimal status eyebrow label (replaces bulky decorative hero medallion boxes).
  */
-export function renderHeroIllustration(options: HeroIllustrationOptions): string {
-  const palette = TONE_PALETTES[options.tone];
-  const safeImageUrl = sanitizeHttpsUrl(options.imageUrl);
-
-  const visual = safeImageUrl
-    ? `<img src="${escapeHtml(safeImageUrl)}" alt="${escapeHtml(options.alt)}" width="128" style="display:block;width:128px;max-width:100%;height:auto;margin:0 auto;border-radius:14px;" />`
-    : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;border-collapse:separate;border-spacing:0;">
-        <tr>
-          <td width="20" valign="bottom" style="width:20px;padding:0 8px 6px 0;text-align:right;font-size:12px;line-height:12px;color:${palette.accent};">&#10022;</td>
-          <td align="center" valign="middle" width="76" height="76" style="width:76px;height:76px;border-radius:38px;background-color:${EMAIL_COLORS.cardBackground};border:2px solid ${palette.ring};font-family:${EMAIL_FONTS.heading};font-size:30px;font-weight:700;line-height:72px;color:${palette.ink};text-align:center;">
-            ${escapeHtml(options.symbol)}
-          </td>
-          <td width="20" valign="top" style="width:20px;padding:6px 0 0 8px;text-align:left;font-size:11px;line-height:11px;color:${EMAIL_COLORS.terracotta};">&#9679;</td>
-        </tr>
-      </table>`;
-
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 24px;border-collapse:separate;border-spacing:0;background-color:${palette.surface};border:1px solid ${palette.border};border-radius:14px;overflow:hidden;">
+export function renderStatusLabel(label: string, tone: StatusTone = 'sage'): string {
+  const style = TONE_STYLES[tone];
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;border-collapse:separate;border-spacing:0;">
     <tr>
-      <td align="center" style="padding:22px 20px 18px;text-align:center;border-radius:14px;">
-        ${visual}
-        <div style="margin:12px 0 0;font-family:${EMAIL_FONTS.body};font-size:11px;font-weight:700;line-height:15px;letter-spacing:1.3px;text-transform:uppercase;color:${palette.ink};">
-          ${escapeHtml(options.eyebrow)}
-        </div>
+      <td style="padding:4px 11px;background-color:${style.bg};border:1px solid ${style.border};border-radius:999px;font-family:${EMAIL_FONTS.body};font-size:11px;font-weight:700;line-height:15px;letter-spacing:0.6px;text-transform:uppercase;color:${style.ink};">
+        ${escapeHtml(label)}
       </td>
     </tr>
   </table>`;
 }
 
 /**
- * Editorial Fraunces serif heading with optional centered alignment.
+ * Optional hero photo slot — renders ONLY when a validated absolute HTTPS URL is provided.
+ * Zero empty placeholder cards when no image is supplied.
  */
-export function renderHeading(title: string, subtitle?: string): string {
-  const subtitleHtml = subtitle
-    ? `<p style="margin:10px 0 0;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${EMAIL_COLORS.textSecondary};text-align:center;">${escapeMultilineHtml(subtitle)}</p>`
-    : '';
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 20px;border-collapse:collapse;">
+export function renderOptionalImage(
+  imageUrl: string | undefined,
+  alt: string,
+): string {
+  const safeUrl = sanitizeHttpsUrl(imageUrl);
+  if (!safeUrl) {
+    return '';
+  }
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 20px;border-collapse:separate;border-spacing:0;">
     <tr>
-      <td align="center" style="text-align:center;">
-        <h1 class="nk-h1" style="margin:0;font-family:${EMAIL_FONTS.heading};font-size:29px;font-weight:700;line-height:36px;letter-spacing:-0.3px;color:${EMAIL_COLORS.deepEucalyptus};text-align:center;">
-          ${escapeHtml(title)}
-        </h1>
-        ${subtitleHtml}
+      <td style="padding:0;border-radius:12px;overflow:hidden;border:1px solid ${EMAIL_COLORS.divider};">
+        <img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(alt)}" width="488" style="display:block;width:100%;max-width:488px;height:auto;max-height:220px;object-fit:cover;border-radius:12px;" />
       </td>
     </tr>
   </table>`;
 }
 
+/**
+ * Clean left-aligned editorial Fraunces heading for fast scanning.
+ */
+export function renderHeading(title: string, marginBottom = 14): string {
+  return `<h1 class="nk-h1" style="margin:0 0 ${marginBottom}px;font-family:${EMAIL_FONTS.heading};font-size:26px;font-weight:700;line-height:33px;letter-spacing:-0.25px;color:${EMAIL_COLORS.deepEucalyptus};">
+  ${escapeHtml(title)}
+</h1>`;
+}
+
 export function renderParagraph(text: string, marginBottom = 16): string {
-  return `<p style="margin:0 0 ${marginBottom}px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:25px;color:${EMAIL_COLORS.textPrimary};">
+  return `<p style="margin:0 0 ${marginBottom}px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${EMAIL_COLORS.textPrimary};">
   ${escapeMultilineHtml(text)}
 </p>`;
 }
 
 /**
- * Six-digit OTP rendered in individual rounded boxes.
- * - Preserves leading zeros (e.g. "004291").
- * - Selectable plain digits (`user-select: all`) for easy manual copy.
- * - Zero JavaScript clipboard code (Gmail/Outlook/Apple Mail safe).
+ * Quiet secondary note for expiry, security warnings, or support guidance.
  */
-export function renderOtpBoxes(otp: string, label = 'Your one-time verification code'): string {
+export function renderMutedNote(text: string, marginTop = 16): string {
+  return `<p style="margin:${marginTop}px 0 0;font-family:${EMAIL_FONTS.body};font-size:13px;line-height:20px;color:${EMAIL_COLORS.textMuted};">
+  ${escapeMultilineHtml(text)}
+</p>`;
+}
+
+/**
+ * Plain, selectable 6-digit OTP displayed once as a single string for effortless copying.
+ * - Preserves leading zeros (e.g. "004291").
+ * - No individual digit boxes, no duplicate text, no fake email copy controls.
+ */
+export function renderOtpCode(otp: string): string {
   const safeOtp = assertSixDigitOtp(otp);
-  const digits = safeOtp.split('');
-
-  const digitCells = digits
-    .map((digit, index) => {
-      const gap =
-        index < digits.length - 1
-          ? `<td class="nk-otp-gap" width="10" style="width:10px;font-size:0;line-height:0;">&nbsp;</td>`
-          : '';
-      return `<td class="nk-otp-cell" align="center" valign="middle" width="52" height="60" style="width:52px;height:60px;background-color:${EMAIL_COLORS.cardBackground};border:1.5px solid ${EMAIL_COLORS.deepEucalyptus};border-radius:12px;font-family:${EMAIL_FONTS.mono};font-size:28px;font-weight:700;line-height:60px;color:${EMAIL_COLORS.deepEucalyptus};text-align:center;user-select:all;-webkit-user-select:all;">${escapeHtml(digit)}</td>${gap}`;
-    })
-    .join('');
-
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:6px 0 22px;border-collapse:separate;border-spacing:0;background-color:${EMAIL_COLORS.softWarmSurface};border:1px solid ${EMAIL_COLORS.softWarmBorder};border-radius:14px;overflow:hidden;">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:24px 0 18px;border-collapse:separate;border-spacing:0;background-color:${EMAIL_COLORS.warmAlabaster};border:1px solid ${EMAIL_COLORS.divider};border-radius:12px;">
     <tr>
-      <td align="center" style="padding:20px 12px 18px;text-align:center;border-radius:14px;">
-        <div style="margin:0 0 12px;font-family:${EMAIL_FONTS.body};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${EMAIL_COLORS.textSecondary};">
-          ${escapeHtml(label)}
-        </div>
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;border-collapse:separate;border-spacing:0;">
-          <tr>
-            ${digitCells}
-          </tr>
-        </table>
-        <p style="margin:12px 0 0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${EMAIL_COLORS.textMuted};">
-          Full code: <span style="font-family:${EMAIL_FONTS.mono};font-weight:700;letter-spacing:2px;color:${EMAIL_COLORS.deepEucalyptus};user-select:all;-webkit-user-select:all;">${escapeHtml(safeOtp)}</span> &nbsp;&middot;&nbsp; Tap or select to copy
-        </p>
+      <td align="center" style="padding:20px 24px;text-align:center;">
+        <span class="nk-otp-code" style="display:inline-block;font-family:${EMAIL_FONTS.mono};font-size:32px;font-weight:700;line-height:38px;letter-spacing:6px;color:${EMAIL_COLORS.deepEucalyptus};user-select:all;-webkit-user-select:all;">${escapeHtml(safeOtp)}</span>
       </td>
     </tr>
   </table>`;
 }
 
 /**
- * Bulletproof table-based Terracotta CTA button.
- * Uses Dark Obsidian (#0F1211) text on Terracotta (#C88A5B) for 6.18:1 WCAG AA+ contrast.
+ * Single crisp expiry & usage metadata line directly under the OTP boxes.
  */
-export function renderCtaButton(label: string, rawUrl: string): string {
+export function renderOtpExpiryLine(expiryMinutes: number): string {
+  return `<p style="margin:0 0 20px;font-family:${EMAIL_FONTS.body};font-size:13px;line-height:20px;color:${EMAIL_COLORS.textSecondary};">
+  Expires in <strong style="color:${EMAIL_COLORS.deepEucalyptus};">${expiryMinutes} minutes</strong> &middot; Single-use code
+</p>`;
+}
+
+/**
+ * Bulletproof left-aligned Terracotta CTA button (6.18:1 Dark Obsidian ink on #C88A5B).
+ * Returns empty string if no valid URL is provided so buttons never point nowhere.
+ */
+export function renderCtaButton(label: string, rawUrl?: string): string {
   const safeUrl = sanitizeActionUrl(rawUrl);
   if (!safeUrl) {
     return '';
   }
   const escapedUrl = escapeHtml(safeUrl);
   const escapedLabel = escapeHtml(label);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:22px 0 24px;border-collapse:collapse;">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="nk-cta-table" style="margin:22px 0 8px;border-collapse:separate;border-spacing:0;">
     <tr>
-      <td align="center" style="text-align:center;">
+      <td align="center" bgcolor="${EMAIL_COLORS.terracotta}" style="background-color:${EMAIL_COLORS.terracotta};border:1px solid ${EMAIL_COLORS.terracottaBorder};border-radius:10px;">
         <!--[if mso]>
-        <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapedUrl}" style="height:48px;v-text-anchor:middle;width:240px;" arcsize="22%" stroke="f" fillcolor="${EMAIL_COLORS.terracotta}">
+        <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapedUrl}" style="height:46px;v-text-anchor:middle;width:220px;" arcsize="22%" stroke="f" fillcolor="${EMAIL_COLORS.terracotta}">
           <w:anchorlock/>
-          <center style="color:${EMAIL_COLORS.darkObsidian};font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">${escapedLabel}</center>
+          <center style="color:${EMAIL_COLORS.darkObsidian};font-family:Arial,sans-serif;font-size:14px;font-weight:bold;">${escapedLabel}</center>
         </v:roundrect>
         <![endif]-->
         <!--[if !mso]><!-->
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;border-collapse:separate;border-spacing:0;">
-          <tr>
-            <td align="center" bgcolor="${EMAIL_COLORS.terracotta}" style="background-color:${EMAIL_COLORS.terracotta};border:1px solid ${EMAIL_COLORS.terracottaBorder};border-radius:10px;">
-              <a href="${escapedUrl}" target="_blank" rel="noopener noreferrer" class="nk-cta-btn" style="display:inline-block;padding:14px 34px;font-family:${EMAIL_FONTS.body};font-size:15px;font-weight:700;line-height:20px;color:${EMAIL_COLORS.darkObsidian};text-decoration:none;text-align:center;letter-spacing:0.1px;">
-                ${escapedLabel}
-              </a>
-            </td>
-          </tr>
-        </table>
+        <a href="${escapedUrl}" target="_blank" rel="noopener noreferrer" class="nk-cta-btn" style="display:inline-block;padding:13px 28px;font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:700;line-height:20px;color:${EMAIL_COLORS.darkObsidian};text-decoration:none;text-align:center;">
+          ${escapedLabel}
+        </a>
         <!--<![endif]-->
-      </td>
-    </tr>
-  </table>`;
-}
-
-export interface InfoPanelOptions {
-  tone: 'sage' | 'warm' | 'error';
-  title: string;
-  body: string;
-}
-
-/**
- * Reusable notification / security notice panel with a clean left accent bar.
- */
-export function renderInfoPanel(options: InfoPanelOptions): string {
-  const palette = TONE_PALETTES[options.tone];
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:16px 0;border-collapse:separate;border-spacing:0;background-color:${palette.surface};border:1px solid ${palette.border};border-left:4px solid ${palette.ring};border-radius:12px;overflow:hidden;">
-    <tr>
-      <td style="padding:14px 16px;">
-        <div style="margin:0 0 4px;font-family:${EMAIL_FONTS.body};font-size:12px;font-weight:700;line-height:17px;letter-spacing:0.4px;text-transform:uppercase;color:${palette.ink};">
-          ${escapeHtml(options.title)}
-        </div>
-        <p style="margin:0;font-family:${EMAIL_FONTS.body};font-size:13px;line-height:20px;color:${EMAIL_COLORS.textSecondary};">
-          ${escapeMultilineHtml(options.body)}
-        </p>
       </td>
     </tr>
   </table>`;
@@ -215,21 +150,13 @@ export interface DetailRow {
 }
 
 /**
- * Crisp responsive summary table for booking, order, and payment details.
+ * Simple, scannable key-value details block without redundant outer card headers.
  */
-export function renderDetailsTable(rows: DetailRow[], title?: string): string {
+export function renderDetailsTable(rows: DetailRow[]): string {
   const visibleRows = rows.filter((row) => row.value.trim().length > 0);
   if (visibleRows.length === 0) {
     return '';
   }
-
-  const headerRow = title
-    ? `<tr>
-        <td colspan="2" style="padding:0 0 12px;border-bottom:1px solid ${EMAIL_COLORS.divider};font-family:${EMAIL_FONTS.body};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${EMAIL_COLORS.deepEucalyptus};">
-          ${escapeHtml(title)}
-        </td>
-      </tr>`
-    : '';
 
   const bodyRows = visibleRows
     .map((row, index) => {
@@ -237,23 +164,21 @@ export function renderDetailsTable(rows: DetailRow[], title?: string): string {
         index === visibleRows.length - 1 ? '' : `border-bottom:1px solid ${EMAIL_COLORS.divider};`;
       const valueWeight = row.emphasize ? '700' : '600';
       const valueColor = row.emphasize ? EMAIL_COLORS.deepEucalyptus : EMAIL_COLORS.textPrimary;
-      const valueSize = row.emphasize ? '16px' : '14px';
       return `<tr>
-        <td valign="top" style="padding:11px 12px 11px 0;${borderStyle}font-family:${EMAIL_FONTS.body};font-size:13px;line-height:19px;color:${EMAIL_COLORS.textMuted};width:42%;">
+        <td valign="top" style="padding:10px 12px 10px 0;${borderStyle}font-family:${EMAIL_FONTS.body};font-size:13px;line-height:19px;color:${EMAIL_COLORS.textMuted};width:38%;">
           ${escapeHtml(row.label)}
         </td>
-        <td valign="top" align="right" style="padding:11px 0 11px 12px;${borderStyle}font-family:${EMAIL_FONTS.body};font-size:${valueSize};font-weight:${valueWeight};line-height:19px;color:${valueColor};text-align:right;">
+        <td valign="top" align="right" style="padding:10px 0 10px 12px;${borderStyle}font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:${valueWeight};line-height:19px;color:${valueColor};text-align:right;">
           ${escapeHtml(row.value)}
         </td>
       </tr>`;
     })
     .join('');
 
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:16px 0 20px;border-collapse:separate;border-spacing:0;background-color:${EMAIL_COLORS.warmAlabaster};border:1px solid ${EMAIL_COLORS.divider};border-radius:14px;overflow:hidden;">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:18px 0 8px;border-collapse:separate;border-spacing:0;background-color:${EMAIL_COLORS.warmAlabaster};border:1px solid ${EMAIL_COLORS.divider};border-radius:12px;overflow:hidden;">
     <tr>
-      <td style="padding:18px 20px;">
+      <td style="padding:6px 18px;">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;">
-          ${headerRow}
           ${bodyRows}
         </table>
       </td>
@@ -261,68 +186,16 @@ export function renderDetailsTable(rows: DetailRow[], title?: string): string {
   </table>`;
 }
 
-export interface ServiceShowcaseOptions {
-  imageUrl?: string;
-  imageAlt: string;
-  businessName: string;
-  serviceName: string;
-  location: string;
-}
-
 /**
- * Editorial business/service card for Booking Confirmation emails.
- * Keeps business name, service name, and location fully readable when images are blocked.
- */
-export function renderServiceShowcaseCard(options: ServiceShowcaseOptions): string {
-  const safeImageUrl = sanitizeHttpsUrl(options.imageUrl);
-  const imageBanner = safeImageUrl
-    ? `<tr>
-        <td style="padding:0;background-color:${EMAIL_COLORS.softSageSurface};border-radius:14px 14px 0 0;overflow:hidden;">
-          <img src="${escapeHtml(safeImageUrl)}" alt="${escapeHtml(options.imageAlt)}" width="520" style="display:block;width:100%;max-width:520px;height:auto;max-height:220px;object-fit:cover;border-radius:14px 14px 0 0;" />
-        </td>
-      </tr>`
-    : `<tr>
-        <td align="center" style="padding:26px 20px;background-color:${EMAIL_COLORS.softSageSurface};border-bottom:1px solid ${EMAIL_COLORS.softSageBorder};border-radius:14px 14px 0 0;text-align:center;">
-          <div style="font-family:${EMAIL_FONTS.body};font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${EMAIL_COLORS.deepEucalyptus};">
-            Reserved Appointment
-          </div>
-          <div style="margin:6px 0 0;font-family:${EMAIL_FONTS.heading};font-size:20px;font-weight:700;line-height:26px;color:${EMAIL_COLORS.deepEucalyptus};">
-            ${escapeHtml(options.serviceName)}
-          </div>
-        </td>
-      </tr>`;
-
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:6px 0 18px;border-collapse:separate;border-spacing:0;background-color:${EMAIL_COLORS.cardBackground};border:1px solid ${EMAIL_COLORS.divider};border-radius:14px;overflow:hidden;">
-    ${imageBanner}
-    <tr>
-      <td style="padding:16px 20px;">
-        <div style="font-family:${EMAIL_FONTS.heading};font-size:18px;font-weight:700;line-height:24px;color:${EMAIL_COLORS.deepEucalyptus};">
-          ${escapeHtml(options.serviceName)}
-        </div>
-        <div style="margin:4px 0 0;font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:600;line-height:20px;color:${EMAIL_COLORS.textPrimary};">
-          ${escapeHtml(options.businessName)}
-        </div>
-        <div style="margin:2px 0 0;font-family:${EMAIL_FONTS.body};font-size:13px;line-height:19px;color:${EMAIL_COLORS.textMuted};">
-          ${escapeHtml(options.location)}
-        </div>
-      </td>
-    </tr>
-  </table>`;
-}
-
-/**
- * Shared editorial sign-off section rendered at the end of every template.
+ * Simple editorial sign-off (tagline appears once in footer to avoid repetition).
  */
 export function renderSignOff(): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:26px 0 0;border-collapse:collapse;">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:28px 0 0;border-collapse:collapse;">
     <tr>
-      <td style="border-top:1px solid ${EMAIL_COLORS.divider};padding:20px 0 0;">
+      <td style="border-top:1px solid ${EMAIL_COLORS.divider};padding:18px 0 0;">
         <p style="margin:0;font-family:${EMAIL_FONTS.body};font-size:14px;line-height:22px;color:${EMAIL_COLORS.textSecondary};">
           ${EMAIL_BRAND.signOffGreeting}<br />
           <strong style="color:${EMAIL_COLORS.deepEucalyptus};font-weight:700;">${EMAIL_BRAND.signOffTeam}</strong>
-        </p>
-        <p style="margin:6px 0 0;font-family:${EMAIL_FONTS.heading};font-size:13px;font-style:italic;line-height:20px;color:${EMAIL_COLORS.terracotta};">
-          ${EMAIL_BRAND.footerTagline}
         </p>
       </td>
     </tr>
