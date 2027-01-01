@@ -1,9 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { BookingStatus, PaymentStatus, RefundStatus } from '@prisma/client';
 import { formatLocalDisplayTime } from '../../common/utils/timezone.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 import {
   buildRefundProcessedSourceEventId,
   mapRefundReasonLabel,
@@ -31,6 +32,7 @@ export class PaymentsCleanupService {
     private readonly stripeService: StripeService,
     private readonly pricingService: PricingService,
     private readonly notificationsService: NotificationsService,
+    @Optional() private readonly pushNotifications?: PushNotificationsService,
   ) {}
 
   @Cron('*/5 * * * *', { timeZone: 'America/Chicago' })
@@ -253,6 +255,16 @@ export class PaymentsCleanupService {
                   reason: mapRefundReasonLabel(refund.reason),
                 },
               });
+              await this.pushNotifications?.sendPushToUser({
+                userId: booking.customer.id,
+                bookingId: booking.id,
+                eventType: 'PUSH_REFUND_PROCESSED',
+                sourceEventId: buildRefundProcessedSourceEventId(refund.id),
+                title: 'Refund Processed',
+                body: `Your ${refundFormatted} refund for ${booking.bookingNumber} has been processed.`,
+                path: `/dashboard/bookings/${encodeURIComponent(booking.id)}`,
+                data: { bookingNumber: booking.bookingNumber },
+              });
             }
             reconciledCount += 1;
             continue;
@@ -299,5 +311,66 @@ export class PaymentsCleanupService {
     }
 
     return { retriedCount, reconciledCount };
+  }
+
+  /**
+   * Sends deduplicated upcoming-appointment push reminders ~2 hours prior to startAt (NK-17).
+   */
+  @Cron('*/15 * * * *', { timeZone: 'America/Chicago' })
+  async sendUpcomingBookingReminders(): Promise<{ remindedCount: number }> {
+    if (!this.pushNotifications || this.activeJobs.has('sendUpcomingBookingReminders')) {
+      return { remindedCount: 0 };
+    }
+    this.activeJobs.add('sendUpcomingBookingReminders');
+    try {
+      const nowMs = Date.now();
+      const windowStart = new Date(nowMs + 10 * 60_000);
+      const windowEnd = new Date(nowMs + 2 * 3_600_000);
+
+      const upcoming = await this.prisma.booking.findMany({
+        where: {
+          status: BookingStatus.CONFIRMED,
+          startAt: { gte: windowStart, lte: windowEnd },
+        },
+        include: {
+          customer: { select: { id: true } },
+          business: { select: { name: true, ownerId: true } },
+        },
+        take: 50,
+        orderBy: { startAt: 'asc' },
+      });
+
+      let remindedCount = 0;
+      for (const booking of upcoming) {
+        const appt = formatLocalDisplayTime(booking.startAt, booking.timezone);
+        const sourceEventId = `booking:${booking.id}:reminder:2h`;
+        const custRes = await this.pushNotifications.sendPushToUser({
+          userId: booking.customer.id,
+          bookingId: booking.id,
+          eventType: 'PUSH_BOOKING_REMINDER_CUSTOMER',
+          sourceEventId,
+          title: 'Upcoming Appointment Reminder',
+          body: `${booking.serviceNameSnapshot} at ${booking.business.name} starts ${appt}.`,
+          path: `/dashboard/bookings/${encodeURIComponent(booking.id)}`,
+          data: { bookingNumber: booking.bookingNumber },
+        });
+        await this.pushNotifications.sendPushToUser({
+          userId: booking.business.ownerId,
+          bookingId: booking.id,
+          eventType: 'PUSH_BOOKING_REMINDER_OWNER',
+          sourceEventId,
+          title: 'Upcoming Appointment Soon',
+          body: `${booking.serviceNameSnapshot} (${booking.bookingNumber}) starts ${appt}.`,
+          path: '/owner/bookings',
+          data: { bookingNumber: booking.bookingNumber },
+        });
+        if (custRes.outcome === 'sent') {
+          remindedCount += 1;
+        }
+      }
+      return { remindedCount };
+    } finally {
+      this.activeJobs.delete('sendUpcomingBookingReminders');
+    }
   }
 }

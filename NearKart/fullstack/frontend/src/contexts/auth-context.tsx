@@ -8,6 +8,12 @@ import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { setAuthFailureHandler } from '@/lib/api-client';
 import { authApi } from '@/lib/api/auth';
+import { notificationsApi } from '@/lib/api/notifications';
+import {
+  clearActiveWebFcmToken,
+  getActiveWebFcmToken,
+  syncWebFcmTokenForUser,
+} from '@/lib/firebase-messaging';
 import { routes } from '@/lib/routes';
 import { tokenManager } from '@/lib/token-manager';
 import type { AuthUser, LoginPayload, RegisterPayload } from '@/types/auth';
@@ -118,6 +124,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const session = await authApi.login(payload);
       setUser(session.user);
       setStatus('authenticated');
+      // Only sync silently when permission is already granted; never prompt uninvited.
+      void syncWebFcmTokenForUser({
+        userId: session.user.id,
+        requestPermission: false,
+        registerFn: async (token, deviceName) => {
+          await notificationsApi.registerDeviceToken({
+            token,
+            platform: 'WEB',
+            deviceName,
+          });
+        },
+      });
       return session.user;
     } catch (error) {
       setUser(null);
@@ -133,6 +151,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const session = await authApi.register(payload);
       setUser(session.user);
       setStatus('authenticated');
+      void syncWebFcmTokenForUser({
+        userId: session.user.id,
+        requestPermission: false,
+        registerFn: async (token, deviceName) => {
+          await notificationsApi.registerDeviceToken({
+            token,
+            platform: 'WEB',
+            deviceName,
+          });
+        },
+      });
       return session.user;
     } catch (error) {
       setUser(null);
@@ -141,33 +170,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const deactivateCurrentPushTokenBestEffort = React.useCallback(async (): Promise<void> => {
+    const token = getActiveWebFcmToken();
+    if (!token) {
+      return;
+    }
+    try {
+      await notificationsApi.removeDeviceToken(token);
+    } catch {
+      // Logout must never be blocked by push-token cleanup failures or expired sessions.
+    } finally {
+      clearActiveWebFcmToken();
+    }
+  }, []);
+
   const logout = React.useCallback(async (): Promise<void> => {
     signOutOriginRef.current =
       typeof window !== 'undefined' ? window.location.pathname : null;
     try {
+      await deactivateCurrentPushTokenBestEffort();
       await authApi.logout();
       toast.success(strings.auth.signedOut);
     } catch {
       toast.success(strings.auth.signedOutLocally);
     } finally {
+      clearActiveWebFcmToken();
       setUser(null);
       setStatus('guest');
       router.replace(routes.home);
     }
-  }, [router]);
+  }, [router, deactivateCurrentPushTokenBestEffort]);
 
   const logoutAll = React.useCallback(async (): Promise<void> => {
     signOutOriginRef.current =
       typeof window !== 'undefined' ? window.location.pathname : null;
     try {
+      await deactivateCurrentPushTokenBestEffort();
       await authApi.logoutAll();
       toast.success(strings.auth.signedOutAll);
     } finally {
+      clearActiveWebFcmToken();
       setUser(null);
       setStatus('guest');
       router.replace(routes.auth.login);
     }
-  }, [router]);
+  }, [router, deactivateCurrentPushTokenBestEffort]);
 
   const shouldRedirectGuest = React.useCallback(
     (currentPath: string): boolean => signOutOriginRef.current !== currentPath,

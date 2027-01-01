@@ -255,6 +255,30 @@ export const strings = {
     authProviderMissing: 'useAuth must be used inside an AuthProvider.',
   },
 
+  push: {
+    title: 'Push notifications',
+    subtitle: 'Receive real-time booking confirmations, cancellations, reminders, and refund alerts.',
+    viewAction: 'View',
+    enableButton: 'Enable Push Notifications',
+    enabling: 'Enabling…',
+    turnOff: 'Pause push notifications',
+    turnOn: 'Resume push notifications',
+    enabledToast: 'Push notifications enabled for this browser.',
+    deniedToast: 'Browser notification permission was denied. You can allow it anytime in your browser settings.',
+    unsupportedText: 'This browser does not support web push notifications.',
+    deniedText: 'Notifications are blocked in your browser settings. Allow notifications for NearKart to enable alerts on this device.',
+    unconfiguredText: 'Push notifications are not available in this environment.',
+    prefEnabled: 'Alerts are turned on for your account.',
+    prefDisabled: 'Alerts are paused for your account.',
+    prefUpdated: 'Push notification preference updated.',
+    activeDevicesHeading: 'Registered devices',
+    noDevices: 'No active devices registered yet.',
+    removeDevice: 'Remove',
+    deviceRemoved: 'Device removed from push notifications.',
+    tokenSuffixLabel: (suffix: string) => `Ending in ${suffix}`,
+    deviceFallback: 'Web Browser',
+  },
+
   discovery: {
     // Landing page sections
     quickSearchPlaceholder: 'Hair, facial, massage, nails...',

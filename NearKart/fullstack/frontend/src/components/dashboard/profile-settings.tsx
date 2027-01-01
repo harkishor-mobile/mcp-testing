@@ -5,6 +5,7 @@ import Image from 'next/image';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { ChangePasswordForm } from '@/components/auth/change-password-form';
+import { PushPreferencesCard } from '@/components/notifications/push-preferences-card';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -220,6 +221,8 @@ export function ProfileSettings() {
           </div>
         </form>
       </Card>
+
+      <PushPreferencesCard />
 
       <Card className="p-6">
         <h2 className="font-display text-xl font-semibold text-foreground">

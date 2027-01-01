@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
@@ -16,6 +17,7 @@ import type Stripe from 'stripe';
 import { formatLocalDisplayTime } from '../../common/utils/timezone.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 import {
   buildLateRefundInitiatedSourceEventId,
   buildPaymentFailedSourceEventId,
@@ -156,6 +158,7 @@ export class PaymentsWebhookService {
     private readonly stripeService: StripeService,
     private readonly pricingService: PricingService,
     private readonly notificationsService: NotificationsService,
+    @Optional() private readonly pushNotifications?: PushNotificationsService,
   ) {}
 
   async handleVerifiedEvent(event: Stripe.Event): Promise<WebhookProcessResult> {
@@ -982,6 +985,26 @@ export class PaymentsWebhookService {
             totalFormatted: total,
           },
         });
+        await this.pushNotifications?.sendPushToUser({
+          userId: action.customerId,
+          bookingId: action.bookingId,
+          eventType: 'PUSH_BOOKING_CONFIRMED_CUSTOMER',
+          sourceEventId: action.sourceEventId,
+          title: 'Booking Confirmed',
+          body: `${action.serviceName} at ${action.businessName} (${action.bookingNumber}) is confirmed.`,
+          path: `/dashboard/bookings/${encodeURIComponent(action.bookingId)}`,
+          data: { bookingNumber: action.bookingNumber },
+        });
+        await this.pushNotifications?.sendPushToUser({
+          userId: action.ownerId,
+          bookingId: action.bookingId,
+          eventType: 'PUSH_BOOKING_CONFIRMED_OWNER',
+          sourceEventId: action.sourceEventId,
+          title: 'New Booking Received',
+          body: `${action.serviceName} (${action.bookingNumber}) booked for ${appt}.`,
+          path: '/owner/bookings',
+          data: { bookingNumber: action.bookingNumber },
+        });
       } else if (action.kind === 'BOOKING_EXPIRED') {
         await this.notificationsService.sendBookingExpired({
           bookingId: action.bookingId,
@@ -1012,6 +1035,16 @@ export class PaymentsWebhookService {
             totalFormatted: this.pricingService.formatUsdCents(action.totalCents),
           },
         });
+        await this.pushNotifications?.sendPushToUser({
+          userId: action.customerId,
+          bookingId: action.bookingId,
+          eventType: 'PUSH_PAYMENT_FAILED',
+          sourceEventId: action.sourceEventId,
+          title: 'Payment Unsuccessful',
+          body: `Payment for ${action.serviceName} (${action.bookingNumber}) could not be completed.`,
+          path: `/dashboard/bookings/${encodeURIComponent(action.bookingId)}`,
+          data: { bookingNumber: action.bookingNumber },
+        });
       } else if (action.kind === 'REFUND_PROCESSED') {
         const refundFormatted = this.pricingService.formatUsdCents(action.refundAmountCents);
         await this.notificationsService.sendRefundProcessed({
@@ -1032,6 +1065,16 @@ export class PaymentsWebhookService {
             refundReference: action.refundReference,
             reason: action.reasonLabel,
           },
+        });
+        await this.pushNotifications?.sendPushToUser({
+          userId: action.customerId,
+          bookingId: action.bookingId,
+          eventType: 'PUSH_REFUND_PROCESSED',
+          sourceEventId: action.sourceEventId,
+          title: 'Refund Processed',
+          body: `Your ${refundFormatted} refund for ${action.bookingNumber} has been processed.`,
+          path: `/dashboard/bookings/${encodeURIComponent(action.bookingId)}`,
+          data: { bookingNumber: action.bookingNumber },
         });
       } else if (action.kind === 'LATE_PAYMENT_REFUND') {
         await this.executeLatePaymentRefund(action.payload);

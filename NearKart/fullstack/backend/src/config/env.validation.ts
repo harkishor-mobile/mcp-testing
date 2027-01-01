@@ -33,6 +33,7 @@ export interface ValidatedEnv {
   CLOUDINARY_CLOUD_NAME?: string;
   CLOUDINARY_API_KEY?: string;
   CLOUDINARY_API_SECRET?: string;
+  FIREBASE_SERVICE_ACCOUNT_PATH?: string;
   DEFAULT_TIMEZONE: string;
   DEFAULT_CURRENCY: string;
   BOOKING_HOLD_MINUTES: number;
@@ -134,6 +135,8 @@ const rawEnvSchema = Joi.object<Record<string, unknown>>({
   CLOUDINARY_CLOUD_NAME: Joi.string().trim().allow('').optional(),
   CLOUDINARY_API_KEY: Joi.string().trim().allow('').optional(),
   CLOUDINARY_API_SECRET: Joi.string().trim().allow('').optional(),
+  // Backend-only path to Firebase Admin SDK service-account JSON (never expose to frontend)
+  FIREBASE_SERVICE_ACCOUNT_PATH: Joi.string().trim().allow('').optional(),
 
   // Defaults & operational config
   DEFAULT_TIMEZONE: Joi.string().trim().default('America/Chicago'),
@@ -371,6 +374,8 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
     CLOUDINARY_CLOUD_NAME: (parsed.CLOUDINARY_CLOUD_NAME as string) || undefined,
     CLOUDINARY_API_KEY: (parsed.CLOUDINARY_API_KEY as string) || undefined,
     CLOUDINARY_API_SECRET: (parsed.CLOUDINARY_API_SECRET as string) || undefined,
+    FIREBASE_SERVICE_ACCOUNT_PATH:
+      ((parsed.FIREBASE_SERVICE_ACCOUNT_PATH as string) || '').trim() || undefined,
     DEFAULT_TIMEZONE: parsed.DEFAULT_TIMEZONE as string,
     DEFAULT_CURRENCY: parsed.DEFAULT_CURRENCY as string,
     BOOKING_HOLD_MINUTES: parsed.BOOKING_HOLD_MINUTES as number,

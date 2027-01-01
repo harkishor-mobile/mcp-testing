@@ -640,6 +640,13 @@ stateDiagram-v2
   - `BUSINESS_THUMBNAIL`: derived variant `600 × 450`, `crop: 'fill'`, `gravity: 'auto'` (no re-upload)
   - `SERVICE_IMAGE`: `nearkart/services/<businessId>/<uuid>`, `1200 × 900`, `crop: 'limit'`
   - Safe `replaceImage()` uploads & validates first, persists DB reference, runs compensating cleanup on DB failure, and deletes old asset only after DB commit succeeds. Ownership prefix checks prevent cross-user deletion (`403`). Wired to `POST /api/v1/users/me/avatar` and `DELETE /api/v1/users/me/avatar`.
+- **Firebase Cloud Messaging (`NotificationsModule`, `NK-17` — Web + Future React Native):** Singleton-guarded `FirebaseAdminService` initializes `firebase-admin` once from backend-only `FIREBASE_SERVICE_ACCOUNT_PATH` (absolute path or safe `~/` expansion; never exposed to clients or logged). Multi-device `DeviceToken` persistence supports `WEB`, `ANDROID`, and `IOS` platforms with `User.pushNotificationsEnabled` opt-in/out and `NotificationLog` (`channel = PUSH`) deduplication via `(eventType, userId, sourceEventId)`. Authenticated Bearer-JWT APIs (`ADR-17` envelope, `ADR-18` auth — `userId` derived strictly from JWT; raw FCM tokens never returned):
+  - `POST /api/v1/notifications/devices` — register/refresh `{ token, platform: "WEB" | "ANDROID" | "IOS", deviceName? }` (`200`, returns safe summary with `tokenSuffix` only; possession of a live FCM token reassigns shared-device ownership).
+  - `DELETE /api/v1/notifications/devices` — deactivate `{ token }` owned by caller (`200 { removed: boolean }`; strictly scoped to caller `userId`).
+  - `DELETE /api/v1/notifications/devices/:id` — deactivate one device by UUID owned by caller (`200 { removed: boolean }`).
+  - `GET /api/v1/notifications/status` — returns `{ pushNotificationsEnabled, fcmConfigured, activeDeviceCount, devices }`.
+  - `PATCH /api/v1/notifications/preferences` — toggle `{ pushNotificationsEnabled }`.
+  - **Future React Native (Android/iOS) Contract:** Obtain the native FCM token via `@react-native-firebase/messaging`, call `POST /api/v1/notifications/devices` with `platform: "ANDROID"` or `"IOS"` after login/signup and on `onTokenRefresh`, call `DELETE /api/v1/notifications/devices` best-effort prior to `POST /api/v1/auth/logout`, and route notification taps using the validated relative `data.url` path (e.g. `/dashboard/bookings/<id>` or `/owner/bookings`). Unregistered/invalid tokens returned by FCM (`messaging/registration-token-not-registered`, `messaging/invalid-registration-token`, `messaging/invalid-argument`) are automatically deactivated.
 
 ---
 

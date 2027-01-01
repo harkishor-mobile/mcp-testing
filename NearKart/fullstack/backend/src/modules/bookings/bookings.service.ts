@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -28,6 +29,7 @@ import type { ValidatedEnv } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
 import { computeAvailableSlots } from '../availability/availability.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 import { PricingService } from '../payments/pricing.service';
 import { StripeService } from '../payments/stripe.service';
 import type {
@@ -102,6 +104,7 @@ export class BookingsService {
     private readonly pricingService: PricingService,
     private readonly stripeService: StripeService,
     private readonly notificationsService: NotificationsService,
+    @Optional() private readonly pushNotifications?: PushNotificationsService,
   ) {
     this.holdMinutes = this.configService.get('BOOKING_HOLD_MINUTES', { infer: true });
   }
@@ -652,6 +655,16 @@ export class BookingsService {
       where: { id: booking.id },
       include: bookingInclude,
     });
+    await this.pushNotifications?.sendPushToUser({
+      userId: fresh.customer.id,
+      bookingId: fresh.id,
+      eventType: 'PUSH_BOOKING_COMPLETED',
+      sourceEventId: `booking:${fresh.id}:completed`,
+      title: 'Visit Completed',
+      body: `Thanks for visiting ${fresh.business.name}. You can now leave a verified review.`,
+      path: `/dashboard/bookings/${encodeURIComponent(fresh.id)}`,
+      data: { bookingNumber: fresh.bookingNumber },
+    });
     return this.toView(fresh, false, now);
   }
 
@@ -690,6 +703,16 @@ export class BookingsService {
     const fresh = await this.prisma.booking.findUniqueOrThrow({
       where: { id: booking.id },
       include: bookingInclude,
+    });
+    await this.pushNotifications?.sendPushToUser({
+      userId: fresh.customer.id,
+      bookingId: fresh.id,
+      eventType: 'PUSH_BOOKING_COMPLETED',
+      sourceEventId: `booking:${fresh.id}:completed`,
+      title: 'Visit Completed',
+      body: `Thanks for visiting ${fresh.business.name}. You can now leave a verified review.`,
+      path: `/dashboard/bookings/${encodeURIComponent(fresh.id)}`,
+      data: { bookingNumber: fresh.bookingNumber },
     });
     return this.toView(fresh, false, now);
   }
@@ -920,6 +943,27 @@ export class BookingsService {
         refundFormatted,
         reason: params.reason,
       },
+    });
+    const cancelSourceEventId = `booking:${fresh.id}:cancelled:${targetStatus}`;
+    await this.pushNotifications?.sendPushToUser({
+      userId: fresh.customer.id,
+      bookingId: fresh.id,
+      eventType: 'PUSH_BOOKING_CANCELLED_CUSTOMER',
+      sourceEventId: cancelSourceEventId,
+      title: 'Booking Cancelled',
+      body: `Your ${fresh.serviceNameSnapshot} appointment at ${fresh.business.name} (${fresh.bookingNumber}) was cancelled.`,
+      path: `/dashboard/bookings/${encodeURIComponent(fresh.id)}`,
+      data: { bookingNumber: fresh.bookingNumber },
+    });
+    await this.pushNotifications?.sendPushToUser({
+      userId: fresh.business.owner.id,
+      bookingId: fresh.id,
+      eventType: 'PUSH_BOOKING_CANCELLED_OWNER',
+      sourceEventId: cancelSourceEventId,
+      title: 'Booking Cancelled',
+      body: `${fresh.serviceNameSnapshot} (${fresh.bookingNumber}) was cancelled and released.`,
+      path: '/owner/bookings',
+      data: { bookingNumber: fresh.bookingNumber },
     });
 
     return {

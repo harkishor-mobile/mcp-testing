@@ -70,6 +70,13 @@ enum WebhookProcessingStatus {
 
 enum NotificationChannel {
   EMAIL
+  PUSH
+}
+
+enum DevicePlatform {
+  WEB
+  ANDROID
+  IOS
 }
 
 enum NotificationStatus {
@@ -92,11 +99,12 @@ model User {
   role              UserRole
   avatarUrl         String?   @db.Text
   avatarPublicId    String?   @db.VarChar(255)
-  emailVerified     Boolean   @default(false)
-  passwordChangedAt DateTime? @db.Timestamptz(6)
-  isActive          Boolean   @default(true)
-  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+  emailVerified            Boolean   @default(false)
+  pushNotificationsEnabled Boolean   @default(true)
+  passwordChangedAt        DateTime? @db.Timestamptz(6)
+  isActive                 Boolean   @default(true)
+  createdAt                DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt                DateTime  @updatedAt @db.Timestamptz(6)
 
   refreshSessions  RefreshSession[]
   authTokens       AuthToken[]
@@ -104,6 +112,27 @@ model User {
   bookings         Booking[]
   reviews          Review[]
   notificationLogs NotificationLog[]
+  deviceTokens     DeviceToken[]
+}
+
+model DeviceToken {
+  id            String         @id @default(uuid()) @db.Uuid
+  userId        String         @db.Uuid
+  token         String         @unique @db.VarChar(512)
+  platform      DevicePlatform
+  deviceName    String?        @db.VarChar(120)
+  userAgent     String?        @db.VarChar(512)
+  isActive      Boolean        @default(true)
+  lastSeenAt    DateTime       @default(now()) @db.Timestamptz(6)
+  lastUsedAt    DateTime?      @db.Timestamptz(6)
+  deactivatedAt DateTime?      @db.Timestamptz(6)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+  @@index([platform, isActive])
 }
 
 model RefreshSession {
