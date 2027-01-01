@@ -22,7 +22,7 @@ const buttonVariants = cva(
           'bg-danger text-white shadow-nk-sm hover:opacity-90 focus-visible:ring-danger',
       },
       size: {
-        sm: 'h-9 px-3.5 text-xs rounded-md',
+        sm: 'h-9 px-3.5 text-xs rounded-md pointer-coarse:min-h-11',
         md: 'h-11 px-5 text-sm',
         lg: 'h-12 px-7 text-base rounded-xl',
         icon: 'h-11 w-11 p-0',

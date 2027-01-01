@@ -24,6 +24,11 @@ export interface DashboardShellProps {
  */
 export function DashboardShell({ title, subtitle, items, children }: DashboardShellProps) {
   const pathname = usePathname();
+  // The longest match wins, so a booking's detail page highlights "My Bookings", not "Overview".
+  const activeHref = items
+    .map((item) => item.href)
+    .filter((href) => pathname === href || pathname?.startsWith(`${href}/`))
+    .sort((a, b) => b.length - a.length)[0];
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:px-8">
@@ -31,15 +36,16 @@ export function DashboardShell({ title, subtitle, items, children }: DashboardSh
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-nk-sm">
           <h1 className="font-display text-xl font-semibold text-foreground">{title}</h1>
           {subtitle ? <p className="mt-1 text-xs text-muted">{subtitle}</p> : null}
-          <nav aria-label={strings.nav.sectionNavigation(title)} className="mt-4 flex flex-wrap gap-1.5 lg:flex-col">
+          <nav aria-label={strings.nav.sectionNavigation(title)} className="mt-4 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap lg:flex-col">
             {items.map((item) => {
-              const active = pathname === item.href;
+              const active = item.href === activeHref;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                    'inline-flex min-h-11 items-center gap-2.5 [&>svg]:shrink-0 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
                     active
                       ? 'bg-brand-soft text-brand'
                       : 'text-secondary hover:bg-surface-muted hover:text-foreground',

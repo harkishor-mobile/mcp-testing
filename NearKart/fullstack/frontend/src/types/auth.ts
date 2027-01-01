@@ -72,5 +72,6 @@ export interface ChangePasswordResponse {
 export interface UpdateProfilePayload {
   firstName?: string;
   lastName?: string;
-  phone?: string;
+  /** `null` clears the stored number. */
+  phone?: string | null;
 }

@@ -1,6 +1,5 @@
 import { api } from '@/lib/api-client';
 import { tokenManager } from '@/lib/token-manager';
-import type { AuthTokenPair } from '@/types/api';
 import type {
   AuthSessionResponse,
   AuthUser,
@@ -32,32 +31,15 @@ export const authApi = {
     return session;
   },
 
-  async refresh(refreshToken: string): Promise<AuthTokenPair> {
-    const rotated = await api.post<AuthTokenPair>(
-      '/auth/refresh',
-      { refreshToken },
-      { skipAuth: true },
-    );
-    tokenManager.setTokens(rotated);
-    return rotated;
-  },
-
   /**
    * Public logout endpoint — works even when the 15m access JWT has expired.
-   * Always clears local in-memory tokens regardless of network outcome.
+   * Clears local tokens first, so a token refresh still in flight cannot restore the session.
    */
   async logout(): Promise<void> {
     const refreshToken = tokenManager.getRefreshToken();
-    try {
-      if (refreshToken) {
-        await api.post<Record<string, never>>(
-          '/auth/logout',
-          { refreshToken },
-          { skipAuth: true },
-        );
-      }
-    } finally {
-      tokenManager.clearTokens();
+    tokenManager.clearTokens();
+    if (refreshToken) {
+      await api.post<Record<string, never>>('/auth/logout', { refreshToken }, { skipAuth: true });
     }
   },
 

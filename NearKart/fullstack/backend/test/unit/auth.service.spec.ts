@@ -117,7 +117,7 @@ function createFakePrisma(store: MockStore) {
     refreshSession: {
       create: jest.fn(async (args: { data: Partial<MockRefreshSession> }) => {
         const session: MockRefreshSession = {
-          id: nextId('sess'),
+          id: args.data.id ?? nextId('sess'),
           userId: args.data.userId ?? '',
           familyId: args.data.familyId ?? '',
           tokenHash: args.data.tokenHash ?? '',
@@ -153,14 +153,20 @@ function createFakePrisma(store: MockStore) {
       updateMany: jest.fn(
         async (args: {
           where: {
+            id?: string;
             userId?: string;
             familyId?: string | { not: string };
             revokedAt?: null;
+            replacedBySessionId?: null;
           };
           data: Partial<MockRefreshSession>;
         }) => {
           let count = 0;
           for (const session of store.sessions) {
+            if (args.where.id && session.id !== args.where.id) continue;
+            if (args.where.replacedBySessionId === null && session.replacedBySessionId !== null) {
+              continue;
+            }
             if (args.where.userId && session.userId !== args.where.userId) continue;
             if (args.where.revokedAt === null && session.revokedAt !== null) continue;
             if (typeof args.where.familyId === 'string') {
@@ -545,6 +551,77 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
     expect(store.sessions[1].revokedReason).toBe('TOKEN_REUSE_DETECTED');
   });
 
+  it('accepts one refresh token only once when several requests use it at the same time', async () => {
+    const reg = await authService.register(
+      {
+        email: 'race@example.com',
+        password: 'StrongPassword1!',
+        firstName: 'Gil',
+        lastName: 'Ray',
+        role: 'CUSTOMER',
+      },
+      createMockReq(),
+    );
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 5 }, () =>
+        authService.refresh({ refreshToken: reg.refreshToken }, createMockReq()),
+      ),
+    );
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(store.sessions).toHaveLength(2);
+    expect(store.sessions.every((x) => x.revokedReason === 'TOKEN_REUSE_DETECTED')).toBe(true);
+  });
+
+  it('rejects unknown, expired and deactivated-account refresh tokens without rotating', async () => {
+    const reg = await authService.register(
+      {
+        email: 'exp@example.com',
+        password: 'StrongPassword1!',
+        firstName: 'Ida',
+        lastName: 'Poe',
+        role: 'CUSTOMER',
+      },
+      createMockReq(),
+    );
+
+    await expect(
+      authService.refresh({ refreshToken: 'unknown-refresh-token-value' }, createMockReq()),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+
+    store.users[0].isActive = false;
+    await expect(
+      authService.refresh({ refreshToken: reg.refreshToken }, createMockReq()),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(store.sessions[0].revokedReason).toBe('ACCOUNT_DEACTIVATED');
+
+    store.users[0].isActive = true;
+    store.sessions[0].revokedAt = null;
+    store.sessions[0].expiresAt = new Date(Date.now() - 1000);
+    await expect(
+      authService.refresh({ refreshToken: reg.refreshToken }, createMockReq()),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(store.sessions[0].revokedReason).toBe('EXPIRED');
+    expect(store.sessions).toHaveLength(1);
+  });
+
+  it('stores only the SHA-256 hash of a 32-byte opaque refresh token', async () => {
+    const reg = await authService.register(
+      {
+        email: 'hash@example.com',
+        password: 'StrongPassword1!',
+        firstName: 'Jo',
+        lastName: 'Kim',
+        role: 'CUSTOMER',
+      },
+      createMockReq(),
+    );
+    expect(Buffer.from(reg.refreshToken, 'base64url')).toHaveLength(32);
+    expect(store.sessions[0].tokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(store.sessions)).not.toContain(reg.refreshToken);
+  });
+
   it('revokes target session family on logout and all families on logout-all', async () => {
     const dev1 = await authService.register(
       {
@@ -567,6 +644,35 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
 
     await authService.logoutAll(store.users[0].id);
     expect(store.sessions[1].revokedReason).toBe('LOGOUT_ALL');
+  });
+
+  it('also revokes a session that a refresh in progress commits during logout', async () => {
+    const reg = await authService.register(
+      {
+        email: 'late@example.com',
+        password: 'StrongPassword1!',
+        firstName: 'Lee',
+        lastName: 'Fox',
+        role: 'CUSTOMER',
+      },
+      createMockReq(),
+    );
+    // PostgreSQL hides a row from an update that was already waiting when the row was committed.
+    const revoke = prismaMock.refreshSession.updateMany.getMockImplementation();
+    prismaMock.refreshSession.updateMany.mockImplementationOnce(async (args) => {
+      const result = await revoke!(args);
+      store.sessions.push({
+        ...store.sessions[0],
+        id: 'successor',
+        tokenHash: 'successor-hash',
+        revokedAt: null,
+        revokedReason: null,
+      });
+      return result;
+    });
+
+    await authService.logout({ refreshToken: reg.refreshToken });
+    expect(store.sessions.map((x) => x.revokedReason)).toEqual(['USER_LOGOUT', 'USER_LOGOUT']);
   });
 
   it('handles 2-step Password Recovery OTP without enumeration, blocks cross-purpose OTP reuse, revokes sessions, and sends reset-success email', async () => {

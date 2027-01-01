@@ -1,4 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { AuthTokenType, UserRole } from '@prisma/client';
@@ -104,7 +105,7 @@ function buildInMemoryPrisma() {
     refreshSession: {
       create: jest.fn(async (args: { data: Partial<FakeSession> }) => {
         const s: FakeSession = {
-          id: id('s'),
+          id: args.data.id ?? id('s'),
           userId: args.data.userId ?? '',
           familyId: args.data.familyId ?? '',
           tokenHash: args.data.tokenHash ?? '',
@@ -138,14 +139,18 @@ function buildInMemoryPrisma() {
       updateMany: jest.fn(
         async (args: {
           where: {
+            id?: string;
             userId?: string;
             familyId?: string | { not: string };
             revokedAt?: null;
+            replacedBySessionId?: null;
           };
           data: Partial<FakeSession>;
         }) => {
           let count = 0;
           for (const s of sessions) {
+            if (args.where.id && s.id !== args.where.id) continue;
+            if (args.where.replacedBySessionId === null && s.replacedBySessionId !== null) continue;
             if (args.where.userId && s.userId !== args.where.userId) continue;
             if (args.where.revokedAt === null && s.revokedAt !== null) continue;
             if (typeof args.where.familyId === 'string') {
@@ -478,6 +483,56 @@ describe('NearKart Auth & Users — ADR-17 & ADR-18 Bearer JSON (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
       .send({ refreshToken: loginRefresh })
+      .expect(401);
+  });
+
+  it('renews an expired access token once and revokes the family on parallel token reuse', async () => {
+    const server = app.getHttpServer();
+    const regRes = await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        email: 'renew@example.com',
+        password: 'StrongPassword1!',
+        firstName: 'Rae',
+        lastName: 'Cole',
+        role: 'CUSTOMER',
+      })
+      .expect(201);
+    const { refreshToken, user } = regRes.body.data as {
+      refreshToken: string;
+      user: { id: string; email: string; role: UserRole };
+    };
+
+    const expiredAccess = await new JwtService({}).signAsync(
+      { sub: user.id, email: user.email, role: user.role },
+      { secret: process.env.JWT_SECRET, expiresIn: -1 },
+    );
+    await request(server)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${expiredAccess}`)
+      .expect(401);
+
+    const renewed = await request(server)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken })
+      .expect(200);
+    await request(server)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${renewed.body.data.accessToken}`)
+      .expect(200);
+
+    const current: string = renewed.body.data.refreshToken;
+    const parallel = await Promise.all(
+      [1, 2, 3].map(() =>
+        request(server).post('/api/v1/auth/refresh').send({ refreshToken: current }),
+      ),
+    );
+    expect(parallel.map((r) => r.status).sort()).toEqual([200, 401, 401]);
+
+    const winner = parallel.find((r) => r.status === 200);
+    await request(server)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: winner?.body.data.refreshToken })
       .expect(401);
   });
 

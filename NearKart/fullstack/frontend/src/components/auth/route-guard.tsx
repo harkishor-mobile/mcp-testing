@@ -26,14 +26,14 @@ export interface ProtectedRouteProps {
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, status, isAuthenticated } = useAuth();
+  const { user, status, isAuthenticated, shouldRedirectGuest } = useAuth();
 
   React.useEffect(() => {
-    if (status === 'guest') {
+    if (status === 'guest' && shouldRedirectGuest(pathname)) {
       const nextParam = encodeURIComponent(pathname || routes.home);
       router.replace(`${routes.auth.login}?next=${nextParam}`);
     }
-  }, [status, pathname, router]);
+  }, [status, pathname, router, shouldRedirectGuest]);
 
   if (status === 'loading' || !isAuthenticated || !user) {
     return (

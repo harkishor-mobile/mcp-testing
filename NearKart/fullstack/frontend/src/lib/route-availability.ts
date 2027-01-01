@@ -22,7 +22,16 @@ export const implementedRoutes: readonly string[] = [
   '/forgot-password',
   '/reset-password',
   '/verify-email',
+  '/dashboard',
+  '/dashboard/bookings',
+  '/dashboard/bookings/[id]',
   '/dashboard/profile',
+  '/owner',
+  '/owner/onboarding',
+  '/owner/business',
+  '/owner/services',
+  '/owner/availability',
+  '/owner/bookings',
   '/owner/profile',
 ];
 

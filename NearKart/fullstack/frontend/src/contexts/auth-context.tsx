@@ -1,6 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { usePathname, useRouter } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { siteConfig } from '@/config/site';
@@ -21,26 +22,43 @@ export interface AuthContextValue {
   register: (payload: RegisterPayload) => Promise<AuthUser>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
+  shouldRedirectGuest: (pathname: string) => boolean;
   refreshUser: () => Promise<AuthUser | null>;
   resendVerification: () => Promise<void>;
 }
 
-const AuthContext = React.createContext<AuthContextValue | null>(null);
+export const AuthContext = React.createContext<AuthContextValue | null>(null);
+
+const SESSION_RESTORE_RETRY_MS = 5_000;
 
 /**
  * Centralized AuthProvider adhering strictly to ADR-18 Option W2:
  * - Always starts unauthenticated on page load/reload (zero storage restoration).
  * - Tokens live exclusively inside the in-memory tokenManager.
- * - Clears user state and redirects to login when token refresh fails.
+ * - Reloads the user when it remounts while tokens are still in memory (e.g. a dev hot update).
+ * - Clears user state and redirects to login when the backend rejects the session.
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const signOutOriginRef = React.useRef<string | null>(null);
   const [user, setUser] = React.useState<AuthUser | null>(null);
-  const [status, setStatus] = React.useState<AuthStatus>('guest');
+  const [status, setStatus] = React.useState<AuthStatus>(() =>
+    tokenManager.hasTokens() ? 'loading' : 'guest',
+  );
+
+  React.useEffect(() => {
+    if (signOutOriginRef.current !== null && pathname !== signOutOriginRef.current) {
+      signOutOriginRef.current = null;
+    }
+  }, [pathname]);
 
   React.useEffect(() => {
     const unsubscribe = tokenManager.subscribe((tokens) => {
       if (!tokens) {
+        // Cached bookings and business data belong to the session that just ended.
+        queryClient.clear();
         setUser(null);
         setStatus('guest');
       }
@@ -62,9 +80,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubscribe();
       setAuthFailureHandler(null);
     };
-  }, [router]);
+  }, [router, queryClient]);
+
+  React.useEffect(() => {
+    let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const restoreUser = async (): Promise<void> => {
+      if (!tokenManager.hasTokens()) {
+        return;
+      }
+      try {
+        const profile = await authApi.getMe();
+        if (active) {
+          setUser(profile);
+          setStatus('authenticated');
+        }
+      } catch {
+        // A rejected session has already cleared the tokens; anything else is temporary.
+        if (active) {
+          retryTimer = setTimeout(() => void restoreUser(), SESSION_RESTORE_RETRY_MS);
+        }
+      }
+    };
+
+    void restoreUser();
+    return () => {
+      active = false;
+      clearTimeout(retryTimer);
+    };
+  }, []);
 
   const login = React.useCallback(async (payload: LoginPayload): Promise<AuthUser> => {
+    signOutOriginRef.current = null;
     setStatus('loading');
     try {
       const session = await authApi.login(payload);
@@ -79,6 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const register = React.useCallback(async (payload: RegisterPayload): Promise<AuthUser> => {
+    signOutOriginRef.current = null;
     setStatus('loading');
     try {
       const session = await authApi.register(payload);
@@ -93,6 +142,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = React.useCallback(async (): Promise<void> => {
+    signOutOriginRef.current =
+      typeof window !== 'undefined' ? window.location.pathname : null;
     try {
       await authApi.logout();
       toast.success(strings.auth.signedOut);
@@ -101,20 +152,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setUser(null);
       setStatus('guest');
-      router.push(routes.home);
+      router.replace(routes.home);
     }
   }, [router]);
 
   const logoutAll = React.useCallback(async (): Promise<void> => {
+    signOutOriginRef.current =
+      typeof window !== 'undefined' ? window.location.pathname : null;
     try {
       await authApi.logoutAll();
       toast.success(strings.auth.signedOutAll);
     } finally {
       setUser(null);
       setStatus('guest');
-      router.push(routes.auth.login);
+      router.replace(routes.auth.login);
     }
   }, [router]);
+
+  const shouldRedirectGuest = React.useCallback(
+    (currentPath: string): boolean => signOutOriginRef.current !== currentPath,
+    [],
+  );
 
   const refreshUser = React.useCallback(async (): Promise<AuthUser | null> => {
     if (!tokenManager.hasTokens()) {
@@ -148,10 +206,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       register,
       logout,
       logoutAll,
+      shouldRedirectGuest,
       refreshUser,
       resendVerification,
     }),
-    [user, status, login, register, logout, logoutAll, refreshUser, resendVerification],
+    [
+      user,
+      status,
+      login,
+      register,
+      logout,
+      logoutAll,
+      shouldRedirectGuest,
+      refreshUser,
+      resendVerification,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

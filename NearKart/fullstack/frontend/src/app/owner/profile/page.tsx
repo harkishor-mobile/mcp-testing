@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { AccountSecurity } from '@/components/auth/account-security';
-import { ProtectedRoute } from '@/components/auth/route-guard';
+import { ProfileSettings } from '@/components/dashboard/profile-settings';
+import { OwnerShell } from '@/components/owner/owner-shell';
 import { strings } from '@/config/strings';
 
 export const metadata: Metadata = {
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function OwnerProfilePage() {
   return (
-    <ProtectedRoute allowedRoles={['BUSINESS_OWNER']}>
-      <AccountSecurity />
-    </ProtectedRoute>
+    <OwnerShell>
+      <ProfileSettings />
+    </OwnerShell>
   );
 }

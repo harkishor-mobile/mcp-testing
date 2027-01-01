@@ -38,6 +38,7 @@ export const routes = {
     services: '/owner/services',
     availability: '/owner/availability',
     bookings: '/owner/bookings',
+    payments: '/owner/bookings?tab=payments',
     profile: '/owner/profile',
   },
 } as const;

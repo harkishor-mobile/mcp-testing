@@ -15,6 +15,8 @@ type TokenListener = (tokens: AuthTokenPair | null) => void;
  * in Keychain / Keystore storage behind the same contract.
  */
 let currentTokens: AuthTokenPair | null = null;
+/** Changes when a session ends, so late responses can tell that they belong to an older one. */
+let sessionId = 0;
 const listeners = new Set<TokenListener>();
 
 function notify(): void {
@@ -31,6 +33,10 @@ export const tokenManager = {
 
   getRefreshToken(): string | null {
     return currentTokens?.refreshToken ?? null;
+  },
+
+  getSessionId(): number {
+    return sessionId;
   },
 
   hasTokens(): boolean {
@@ -52,6 +58,7 @@ export const tokenManager = {
       return;
     }
     currentTokens = null;
+    sessionId += 1;
     notify();
   },
 

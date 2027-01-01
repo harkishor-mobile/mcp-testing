@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { AuthTokenType, UserRole } from '@prisma/client';
+import { AuthTokenType, Prisma, UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import type { Request } from 'express';
@@ -204,10 +204,7 @@ export class AuthService {
       }
 
       if (session.revokedAt !== null || session.replacedBySessionId !== null) {
-        await tx.refreshSession.updateMany({
-          where: { familyId: session.familyId, revokedAt: null },
-          data: { revokedAt: now, revokedReason: 'TOKEN_REUSE_DETECTED' },
-        });
+        await this.revokeSessions(tx, { familyId: session.familyId }, 'TOKEN_REUSE_DETECTED');
         return { kind: 'reused' as const };
       }
 
@@ -220,32 +217,16 @@ export class AuthService {
       }
 
       if (!session.user.isActive) {
-        await tx.refreshSession.updateMany({
-          where: { userId: session.userId, revokedAt: null },
-          data: { revokedAt: now, revokedReason: 'ACCOUNT_DEACTIVATED' },
-        });
+        await this.revokeSessions(tx, { userId: session.userId }, 'ACCOUNT_DEACTIVATED');
         return { kind: 'inactive' as const };
       }
 
-      const nextRawToken = generateOpaqueToken(32);
-      const nextTokenHash = hashRefreshToken(nextRawToken);
-      const nextExpiresAt = new Date(now.getTime() + this.refreshTtlMs);
-
-      const nextSession = await tx.refreshSession.create({
-        data: {
-          userId: session.userId,
-          familyId: session.familyId,
-          tokenHash: nextTokenHash,
-          expiresAt: nextExpiresAt,
-          userAgent: meta.userAgent,
-          ipAddress: meta.ipAddress,
-        },
-      });
-
-      await tx.refreshSession.update({
-        where: { id: session.id },
-        data: { replacedBySessionId: nextSession.id },
-      });
+      const nextRawToken = await this.rotateSession(tx, session, meta, now);
+      if (nextRawToken === null) {
+        // A concurrent request used this token after it was read above.
+        await this.revokeSessions(tx, { familyId: session.familyId }, 'TOKEN_REUSE_DETECTED');
+        return { kind: 'reused' as const };
+      }
 
       return {
         kind: 'rotated' as const,
@@ -291,20 +272,14 @@ export class AuthService {
     });
 
     if (session) {
-      await this.prisma.refreshSession.updateMany({
-        where: { familyId: session.familyId, revokedAt: null },
-        data: { revokedAt: new Date(), revokedReason: 'USER_LOGOUT' },
-      });
+      await this.revokeSessions(this.prisma, { familyId: session.familyId }, 'USER_LOGOUT');
     }
 
     return {};
   }
 
   async logoutAll(userId: string): Promise<{ sessionsRevoked: boolean }> {
-    await this.prisma.refreshSession.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date(), revokedReason: 'LOGOUT_ALL' },
-    });
+    await this.revokeSessions(this.prisma, { userId }, 'LOGOUT_ALL');
     return { sessionsRevoked: true };
   }
 
@@ -630,23 +605,20 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_COST);
 
-    await this.prisma.$transaction([
-      this.prisma.authToken.update({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.authToken.update({
         where: { id: token.id },
         data: { usedAt: now },
-      }),
-      this.prisma.user.update({
+      });
+      await tx.user.update({
         where: { id: token.userId },
         data: {
           passwordHash,
           passwordChangedAt: now,
         },
-      }),
-      this.prisma.refreshSession.updateMany({
-        where: { userId: token.userId, revokedAt: null },
-        data: { revokedAt: now, revokedReason: 'PASSWORD_RESET' },
-      }),
-    ]);
+      });
+      await this.revokeSessions(tx, { userId: token.userId }, 'PASSWORD_RESET');
+    });
 
     const completedAtLabel = new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/Chicago',
@@ -708,10 +680,7 @@ export class AuthService {
       });
 
       if (!dto.refreshToken) {
-        await tx.refreshSession.updateMany({
-          where: { userId: user.id, revokedAt: null },
-          data: { revokedAt: now, revokedReason: 'PASSWORD_CHANGED' },
-        });
+        await this.revokeSessions(tx, { userId: user.id }, 'PASSWORD_CHANGED');
         return { keepCurrent: false as const };
       }
 
@@ -735,40 +704,23 @@ export class AuthService {
         currentSession.replacedBySessionId !== null ||
         currentSession.expiresAt <= now
       ) {
-        await tx.refreshSession.updateMany({
-          where: { userId: user.id, revokedAt: null },
-          data: { revokedAt: now, revokedReason: 'PASSWORD_CHANGED' },
-        });
+        await this.revokeSessions(tx, { userId: user.id }, 'PASSWORD_CHANGED');
+        return { keepCurrent: false as const };
+      }
+
+      // Rotate the current device's refresh token.
+      const nextRawToken = await this.rotateSession(tx, currentSession, meta, now);
+      if (nextRawToken === null) {
+        await this.revokeSessions(tx, { userId: user.id }, 'PASSWORD_CHANGED');
         return { keepCurrent: false as const };
       }
 
       // Revoke every other device/session family.
-      await tx.refreshSession.updateMany({
-        where: {
-          userId: user.id,
-          familyId: { not: currentSession.familyId },
-          revokedAt: null,
-        },
-        data: { revokedAt: now, revokedReason: 'PASSWORD_CHANGED_OTHER_SESSIONS' },
-      });
-
-      // Rotate the current device's refresh token.
-      const nextRawToken = generateOpaqueToken(32);
-      const nextSession = await tx.refreshSession.create({
-        data: {
-          userId: user.id,
-          familyId: currentSession.familyId,
-          tokenHash: hashRefreshToken(nextRawToken),
-          expiresAt: new Date(now.getTime() + this.refreshTtlMs),
-          userAgent: meta.userAgent,
-          ipAddress: meta.ipAddress,
-        },
-      });
-
-      await tx.refreshSession.update({
-        where: { id: currentSession.id },
-        data: { replacedBySessionId: nextSession.id },
-      });
+      await this.revokeSessions(
+        tx,
+        { userId: user.id, familyId: { not: currentSession.familyId } },
+        'PASSWORD_CHANGED_OTHER_SESSIONS',
+      );
 
       return { keepCurrent: true as const, nextRawToken };
     });
@@ -804,10 +756,7 @@ export class AuthService {
   }
 
   async revokeAllUserSessions(userId: string, reason: string): Promise<void> {
-    await this.prisma.refreshSession.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date(), revokedReason: reason },
-    });
+    await this.revokeSessions(this.prisma, { userId }, reason);
   }
 
   private async createAndSendVerificationOtp(
@@ -855,6 +804,59 @@ export class AuthService {
       otp,
       tokenId: created.id,
     });
+  }
+
+  /**
+   * Revokes every active session that matches. An update waits for a refresh in progress but does
+   * not see the successor row it commits, so the update repeats until nothing active is left.
+   */
+  private async revokeSessions(
+    db: Prisma.TransactionClient,
+    where: Prisma.RefreshSessionWhereInput,
+    revokedReason: string,
+  ): Promise<void> {
+    let revoked: { count: number };
+    do {
+      revoked = await db.refreshSession.updateMany({
+        where: { ...where, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason },
+      });
+    } while (revoked.count > 0);
+  }
+
+  /**
+   * Replaces an active session with its successor and returns the new raw token.
+   * The conditional update is the single-use check: PostgreSQL lets only one of several
+   * concurrent requests claim the row. Returns null when the token was already used or revoked.
+   */
+  private async rotateSession(
+    tx: Prisma.TransactionClient,
+    session: { id: string; userId: string; familyId: string },
+    meta: RequestMeta,
+    now: Date,
+  ): Promise<string | null> {
+    const nextSessionId = randomUUID();
+    const claimed = await tx.refreshSession.updateMany({
+      where: { id: session.id, revokedAt: null, replacedBySessionId: null },
+      data: { replacedBySessionId: nextSessionId },
+    });
+    if (claimed.count !== 1) {
+      return null;
+    }
+
+    const nextRawToken = generateOpaqueToken(32);
+    await tx.refreshSession.create({
+      data: {
+        id: nextSessionId,
+        userId: session.userId,
+        familyId: session.familyId,
+        tokenHash: hashRefreshToken(nextRawToken),
+        expiresAt: new Date(now.getTime() + this.refreshTtlMs),
+        userAgent: meta.userAgent,
+        ipAddress: meta.ipAddress,
+      },
+    });
+    return nextRawToken;
   }
 
   private async issueTokenPair(

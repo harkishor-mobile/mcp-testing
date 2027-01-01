@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { AccountSecurity } from '@/components/auth/account-security';
-import { ProtectedRoute } from '@/components/auth/route-guard';
+import { CustomerShell } from '@/components/dashboard/customer-shell';
+import { ProfileSettings } from '@/components/dashboard/profile-settings';
 import { strings } from '@/config/strings';
 
 export const metadata: Metadata = {
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function CustomerProfilePage() {
   return (
-    <ProtectedRoute>
-      <AccountSecurity />
-    </ProtectedRoute>
+    <CustomerShell>
+      <ProfileSettings />
+    </CustomerShell>
   );
 }
