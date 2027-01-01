@@ -38,6 +38,8 @@ export const strings = {
     privacyPolicy: 'Privacy Policy',
     termsOfService: 'Terms of Service',
     businessNotFound: 'Studio Not Found',
+    booking: 'Book Appointment',
+    checkoutResult: 'Checkout Status',
   },
 
   nav: {
@@ -394,6 +396,112 @@ export const strings = {
     reviewRatingAria: (rating: number) => `Rated ${rating} out of 5 stars`,
     startingAtLabel: 'Services from',
     selectServiceCta: 'Choose a service',
+  },
+
+  booking: {
+    backToStudio: 'Back to studio',
+    testModeBadge: 'Stripe TEST mode',
+    pageTitle: (studioName: string) => `Book at ${studioName}`,
+    pageSubtitle:
+      'Choose a service, pick an open time in America/Chicago, and complete checkout securely.',
+    ownBusinessTitle: 'Self-booking disabled',
+    ownBusinessBlocked:
+      'You cannot book your own business. Owner accounts may still book other studios on NearKart.',
+    stepService: '1. Select a service',
+    stepDateTime: '2. Choose date & time',
+    stepNotes: '3. Notes for the studio (optional)',
+    notesPlaceholder: 'Allergies, preferences, or arrival notes (up to 500 characters)...',
+    pickDateLabel: 'Pick date',
+    advanceWindowHint: (days: number, tz: string) =>
+      `Book up to ${days} days ahead · Times shown in ${tz}.`,
+    selectServiceFirst: 'Select a service above to load available time slots.',
+    loadingSlots: 'Loading available time slots...',
+    slotsAvailableAnnouncement: (count: number, dateLabel: string) =>
+      count === 1
+        ? `1 time slot available for ${dateLabel}.`
+        : `${count} time slots available for ${dateLabel}.`,
+    noSlotsTitle: 'No open slots on this date',
+    noSlotsText:
+      'The studio may be closed or fully booked. Please select another day.',
+    slotsErrorTitle: 'Could not load time slots',
+    slotsErrorText: 'Unable to fetch availability right now. Please try again.',
+    summaryHeading: 'Booking summary',
+    noSlotSelectedYet: 'Select a date and time slot to continue.',
+    subtotalLabel: 'Subtotal',
+    platformFeeLabel: 'Platform fee',
+    taxLabel: 'Sales tax',
+    taxPendingValue: 'Pending validation',
+    estimatedTotalLabel: 'Total (USD)',
+    serverPricingNote:
+      'No tipping in MVP. Final USD totals are calculated exclusively by our server before payment; tax treatment requires professional validation before live payments.',
+    freeCancelBefore: (cutoff: string) => `Free 100% refund before ${cutoff}.`,
+    proceedToPayment: 'Proceed to Payment',
+    creatingCheckout: 'Creating checkout...',
+    signInToBook: 'Sign in to continue',
+    stripeTestNotice:
+      'You will be redirected to Stripe TEST Checkout. Real cards are never charged during development.',
+    invalidCheckoutUrl:
+      'Payment provider returned an invalid checkout URL. Please try again.',
+    checkoutInProgressError:
+      'Your checkout session is still being created. Please wait a moment and try again.',
+    slotTakenError:
+      'That time slot was just reserved or is no longer available. Please choose another slot.',
+  },
+
+  checkoutResult: {
+    badgeVerifying: 'Verifying',
+    badgeConfirmed: 'Confirmed',
+    badgePending: 'Still processing',
+    badgeRefund: 'Automatic refund',
+    badgeCancelled: 'Cancelled',
+    badgeExpired: 'Expired',
+    badgeFailed: 'Payment failed',
+    badgeVerifyRequired: 'Sign-in required',
+    badgeCancelledReturn: 'Checkout exited',
+    verifyingTitle: 'Verifying your payment...',
+    verifyingText:
+      'We are waiting for Stripe webhook confirmation from our server. Please do not treat a redirect page alone as payment confirmation.',
+    confirmedTitle: 'Booking confirmed!',
+    confirmedText:
+      'Your payment has been verified by our server and your appointment slot is reserved.',
+    processingTitle: 'Payment still processing',
+    processingText:
+      'We have not received final payment confirmation yet. If you exited Stripe Checkout early, you can resume payment while your temporary hold remains active.',
+    refundTitle: 'Automatic full refund initiated',
+    refundText:
+      'Your payment completed after the temporary hold expired or the booking was cancelled. Per NearKart policy, we did not confirm the expired slot and initiated an automatic 100% refund.',
+    cancelledTitle: 'Booking cancelled',
+    cancelledText: 'This booking has been cancelled and is no longer active.',
+    expiredTitle: 'Booking hold expired',
+    expiredText:
+      'The temporary slot hold expired before payment was confirmed. Please pick a new time slot.',
+    failedTitle: 'Payment could not be completed',
+    failedText:
+      'No confirmed charge succeeded for this booking. You can select another slot to try again.',
+    missingTitle: 'Booking reference missing',
+    missingText:
+      'This checkout result link is missing a valid booking ID. Explore studios to start a new booking.',
+    signInRequiredTitle: 'Sign in to verify your booking',
+    signInRequiredText:
+      'For your security, NearKart clears in-memory sessions when redirecting off-site. Sign in again so we can verify your real payment status directly from our server.',
+    signInCancelledText:
+      'You returned from checkout without confirmation. Sign in to check your booking status or resume payment while your hold is active.',
+    signInToVerify: 'Sign in to verify',
+    notFoundTitle: 'Booking unavailable',
+    notFoundText:
+      'We could not find this booking under your account. Make sure you are signed in with the account that created it.',
+    loadErrorTitle: 'Unable to check booking status',
+    loadErrorText:
+      'We could not reach the NearKart server to verify your booking right now. Please try again.',
+    bookingNumberLabel: 'Booking number',
+    studioLabel: 'Studio',
+    serviceLabel: 'Service',
+    whenLabel: 'Appointment',
+    totalLabel: 'Total (USD)',
+    holdExpiresIn: (remaining: string) => `Temporary hold expires in ${remaining}`,
+    resumePayment: 'Resume Payment',
+    checkAgain: 'Check status again',
+    bookAnotherSlot: 'Book another slot',
   },
 
   howItWorks: {

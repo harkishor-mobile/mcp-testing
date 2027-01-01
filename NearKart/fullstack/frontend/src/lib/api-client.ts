@@ -12,18 +12,21 @@ export class ApiClientError extends Error {
   readonly status: number;
   readonly errors: ValidationErrorItem[];
   readonly isNetworkError: boolean;
+  readonly retryAfterSeconds: number | null;
 
   constructor(
     status: number,
     message: string,
     errors: ValidationErrorItem[] = [],
     isNetworkError = false,
+    retryAfterSeconds: number | null = null,
   ) {
     super(message);
     this.name = 'ApiClientError';
     this.status = status;
     this.errors = errors;
     this.isNetworkError = isNetworkError;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -91,7 +94,12 @@ async function parseEnvelope<T>(response: Response): Promise<T> {
       payload && 'errors' in payload && Array.isArray(payload.errors)
         ? payload.errors
         : [];
-    throw new ApiClientError(status, message, errors);
+    const retryAfterHeader = response.headers.get('retry-after');
+    const parsedRetryAfter =
+      retryAfterHeader !== null && /^\d+(\.\d+)?$/.test(retryAfterHeader.trim())
+        ? Number(retryAfterHeader.trim())
+        : null;
+    throw new ApiClientError(status, message, errors, false, parsedRetryAfter);
   }
 
   return payload.data;
