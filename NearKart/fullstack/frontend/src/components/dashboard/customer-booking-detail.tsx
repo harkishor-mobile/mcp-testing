@@ -22,24 +22,30 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
 import { useNow } from '@/hooks/use-now';
+import { useResumePayment } from '@/hooks/use-resume-payment';
 import { ApiClientError } from '@/lib/api-client';
 import { bookingsApi } from '@/lib/api/bookings';
 import { customerBookingsApi } from '@/lib/api/dashboard';
-import {
-  computeCancellationCutoffIso,
-  isAllowedStripeCheckoutUrl,
-} from '@/lib/booking-helpers';
+import { computeCancellationCutoffIso } from '@/lib/booking-helpers';
 import {
   canCustomerCancelBooking,
   canCustomerReviewBooking,
   isCustomerFullRefundEligible,
 } from '@/lib/dashboard-helpers';
-import { formatDurationMinutes, formatInChicagoTime, formatUsdFromCents } from '@/lib/formatters';
+import {
+  formatDurationMinutes,
+  formatInChicagoTime,
+  formatTimezone,
+  formatUsdFromCents,
+} from '@/lib/formatters';
 import { routes } from '@/lib/routes';
 import { refundReasonLabel, refundStatusLabel } from '@/lib/status-labels';
+
+const PENDING_REFRESH_MS = 15_000;
 
 export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
   const queryClient = useQueryClient();
@@ -49,8 +55,7 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
   const [cancelReason, setCancelReason] = React.useState('');
   const [cancelling, setCancelling] = React.useState(false);
   const [cancelError, setCancelError] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
-  const [resuming, setResuming] = React.useState(false);
+  const { resume, resuming, error: resumeError } = useResumePayment();
   const [finalizingMessage, setFinalizingMessage] = React.useState<string | null>(null);
 
   // Review state
@@ -67,24 +72,10 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
       error instanceof ApiClientError && (error.status === 403 || error.status === 404)
         ? false
         : count < 1,
+    // A payment that has just been made shows up without a reload.
+    refetchInterval: (current) =>
+      current.state.data?.status === 'PENDING_PAYMENT' ? PENDING_REFRESH_MS : false,
   });
-
-  const handleResume = async () => {
-    setActionError(null);
-    setResuming(true);
-    try {
-      const res = await bookingsApi.resumeCheckoutSession(bookingId);
-      if (!isAllowedStripeCheckoutUrl(res.checkoutUrl)) {
-        setActionError(strings.booking.invalidCheckoutUrl);
-        return;
-      }
-      window.location.assign(res.checkoutUrl);
-    } catch (err) {
-      setActionError(err instanceof ApiClientError ? err.message : strings.errors.generic);
-    } finally {
-      setResuming(false);
-    }
-  };
 
   const handleCancel = async () => {
     setCancelError(null);
@@ -189,7 +180,7 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
     effectiveNow >= new Date(booking.startAt).getTime();
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="nk-animate-in flex flex-col gap-6">
       <Link
         href={routes.dashboard.bookings}
         className="inline-flex w-fit items-center gap-1.5 pointer-coarse:min-h-11 text-sm font-medium text-secondary hover:text-brand"
@@ -219,7 +210,7 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
       </header>
 
       {finalizingMessage ? <Alert variant="info">{finalizingMessage}</Alert> : null}
-      {actionError ? <Alert variant="error">{actionError}</Alert> : null}
+      {resumeError ? <Alert variant="error">{resumeError}</Alert> : null}
 
       <Card className="p-6">
         <dl className="grid gap-5 text-sm sm:grid-cols-2">
@@ -232,7 +223,7 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
                 day: undefined,
                 year: undefined,
               }),
-              booking.timezone,
+              formatTimezone(booking.timezone),
             )}
           </DetailItem>
           <DetailItem label={strings.dashboard.referenceLabel}>
@@ -332,7 +323,7 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
 
         <div className="mt-6 flex flex-wrap gap-3">
           {canResume ? (
-            <Button type="button" isLoading={resuming} onClick={() => void handleResume()}>
+            <Button type="button" isLoading={resuming} onClick={() => void resume(bookingId)}>
               <CreditCard className="h-4 w-4" aria-hidden="true" />
               {strings.checkoutResult.resumePayment}
             </Button>
@@ -399,14 +390,14 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               </div>
               <div>
                 <Label htmlFor="review-comment">{strings.dashboard.reviewCommentLabel}</Label>
-                <textarea
+                <Textarea
                   id="review-comment"
                   rows={3}
                   maxLength={1000}
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   placeholder={strings.dashboard.reviewCommentPlaceholder}
-                  className="mt-1.5 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  className="mt-1.5"
                 />
               </div>
               <Button type="submit" isLoading={submittingReview}>
@@ -432,14 +423,14 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
           {cancelError ? <Alert variant="error">{cancelError}</Alert> : null}
           <div className="py-2">
             <Label htmlFor="cancel-reason">{strings.dashboard.cancelReasonLabel}</Label>
-            <textarea
+            <Textarea
               id="cancel-reason"
               rows={2}
               maxLength={500}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
               placeholder={strings.dashboard.cancelReasonPlaceholder}
-              className="mt-1.5 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="mt-1.5"
             />
           </div>
           <DialogFooter>

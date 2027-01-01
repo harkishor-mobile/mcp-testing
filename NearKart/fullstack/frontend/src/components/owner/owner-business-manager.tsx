@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { strings } from '@/config/strings';
 import { useOwnerBusiness } from '@/hooks/use-owner-business';
 import { ApiClientError } from '@/lib/api-client';
@@ -184,7 +185,7 @@ export function OwnerBusinessManager() {
   };
 
   if (bizQuery.isPending) {
-    return <Skeleton className="h-96 w-full rounded-2xl" />;
+    return <Skeleton className="h-96 w-full rounded-2xl" aria-busy="true" />;
   }
 
   if (bizQuery.isError) {
@@ -205,7 +206,7 @@ export function OwnerBusinessManager() {
   const currentCoverId = images.find((img) => img.isCover)?.id ?? images[0]?.id ?? '';
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="nk-animate-in flex flex-col gap-6">
       {error ? <Alert variant="error">{error}</Alert> : null}
 
       <Card className="p-6">
@@ -221,7 +222,7 @@ export function OwnerBusinessManager() {
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label htmlFor="biz-desc">{strings.owner.descriptionLabel}</Label>
-            <textarea
+            <Textarea
               id="biz-desc"
               rows={3}
               value={description}
@@ -229,7 +230,6 @@ export function OwnerBusinessManager() {
               minLength={10}
               maxLength={2000}
               required
-              className="w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -391,7 +391,7 @@ export function OwnerBusinessManager() {
                       size="icon"
                       variant="ghost"
                       disabled={idx === 0 || reordering}
-                      aria-label={strings.owner.moveUp}
+                      aria-label={`${strings.owner.moveUp}: ${strings.owner.photoNumber(idx + 1)}`}
                       onClick={() => {
                         const reordered = swapArrayItems(images, idx, idx - 1);
                         void handleReorder(
@@ -407,7 +407,7 @@ export function OwnerBusinessManager() {
                       size="icon"
                       variant="ghost"
                       disabled={idx === images.length - 1 || reordering}
-                      aria-label={strings.owner.moveDown}
+                      aria-label={`${strings.owner.moveDown}: ${strings.owner.photoNumber(idx + 1)}`}
                       onClick={() => {
                         const reordered = swapArrayItems(images, idx, idx + 1);
                         void handleReorder(
@@ -440,7 +440,7 @@ export function OwnerBusinessManager() {
                       size="icon"
                       variant="ghost"
                       className="text-danger hover:text-danger"
-                      aria-label={strings.uploads.remove}
+                      aria-label={`${strings.uploads.remove}: ${strings.owner.photoNumber(idx + 1)}`}
                       onClick={() => setDeleteTargetId(img.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

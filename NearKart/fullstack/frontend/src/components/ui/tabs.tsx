@@ -13,7 +13,7 @@ export const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex h-11 items-center gap-1 rounded-xl border border-border bg-surface-muted p-1',
+      'inline-flex min-h-11 items-center gap-1 rounded-xl border border-border bg-surface-muted p-1',
       className,
     )}
     {...props}
@@ -28,7 +28,7 @@ export const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex h-9 items-center justify-center rounded-lg px-4 text-sm font-medium text-secondary transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=active]:bg-surface data-[state=active]:text-foreground data-[state=active]:shadow-nk-sm',
+      'inline-flex h-9 pointer-coarse:h-11 items-center justify-center rounded-lg px-4 text-sm font-medium text-secondary transition-[color,background-color,box-shadow] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=active]:bg-brand data-[state=active]:font-semibold data-[state=active]:text-brand-foreground data-[state=active]:shadow-nk-sm',
       className,
     )}
     {...props}
@@ -42,7 +42,7 @@ export const TabsContent = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <TabsPrimitive.Content
     ref={ref}
-    className={cn('mt-4 nk-animate-fade-up focus-visible:outline-none', className)}
+    className={cn('mt-4 nk-animate-in rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand', className)}
     {...props}
   />
 ));

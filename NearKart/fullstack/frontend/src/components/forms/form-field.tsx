@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import * as React from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -57,8 +57,16 @@ export function FormField({ label, name, error, hint, type = 'text', className, 
         ) : null}
       </div>
       {message ? (
-        <p id={messageId} className={cn('text-xs leading-relaxed', error ? 'text-danger' : 'text-muted')}>
-          {message}
+        <p
+          key={message}
+          id={messageId}
+          className={cn(
+            'flex gap-1.5 text-xs leading-relaxed',
+            error ? 'nk-animate-message font-medium text-danger' : 'text-muted',
+          )}
+        >
+          {error ? <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
+          <span>{message}</span>
         </p>
       ) : null}
     </div>

@@ -8,9 +8,11 @@ import {
   Store,
   User,
 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import * as React from 'react';
 import { Logo } from '@/components/brand/logo';
 import { AppLink } from '@/components/layout/app-link';
+import { UserAvatar } from '@/components/layout/user-avatar';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -32,6 +34,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
+import { cn } from '@/lib/cn';
 import { routes } from '@/lib/routes';
 
 const publicLinks = [
@@ -40,8 +43,16 @@ const publicLinks = [
   { href: routes.howItWorks, label: strings.nav.howItWorks },
 ] as const;
 
+const navLinkClass =
+  'relative inline-flex min-h-11 items-center gap-1.5 rounded text-sm font-medium text-secondary transition-colors after:absolute after:inset-x-0 after:bottom-1.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-accent after:transition-transform hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-[current=page]:text-foreground aria-[current=page]:after:scale-x-100';
+const mobileLinkClass =
+  'flex min-h-11 items-center rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand';
+
 export function SiteHeader() {
   const { user, status, isAuthenticated, logout } = useAuth();
+  const pathname = usePathname();
+  const currentPage = (href: string) =>
+    pathname === href || pathname.startsWith(`${href}/`) ? ('page' as const) : undefined;
   // Until the session is restored after a page load, neither account state may be shown.
   const isRestoring = status === 'loading';
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -49,10 +60,6 @@ export function SiteHeader() {
   const [signingOut, setSigningOut] = React.useState(false);
 
   const isOwner = user?.role === 'BUSINESS_OWNER';
-  const initials = user
-    ? `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()
-    : '';
-
   const handleConfirmLogout = async () => {
     setSigningOut(true);
     try {
@@ -79,7 +86,8 @@ export function SiteHeader() {
               <AppLink
                 key={link.href}
                 href={link.href}
-                className="text-sm font-medium text-secondary transition-colors hover:text-foreground"
+                aria-current={currentPage(link.href)}
+                className={navLinkClass}
               >
                 {link.label}
               </AppLink>
@@ -87,7 +95,8 @@ export function SiteHeader() {
             {isAuthenticated ? (
               <AppLink
                 href={routes.dashboard.bookings}
-                className="text-sm font-medium text-secondary transition-colors hover:text-foreground"
+                aria-current={currentPage(routes.dashboard.bookings)}
+                className={navLinkClass}
               >
                 {strings.nav.myBookings}
               </AppLink>
@@ -95,7 +104,8 @@ export function SiteHeader() {
             {isAuthenticated && isOwner ? (
               <AppLink
                 href={routes.owner.home}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand transition-colors hover:text-brand-hover"
+                aria-current={currentPage(routes.owner.home)}
+                className={cn(navLinkClass, 'font-semibold text-brand hover:text-brand-hover')}
               >
                 <Store className="h-4 w-4" aria-hidden="true" />
                 {strings.nav.ownerPortal}
@@ -112,21 +122,22 @@ export function SiteHeader() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="gap-2 rounded-full pl-1.5 pr-3"
+                    className="h-11 gap-2 rounded-full pl-1.5 pr-3"
                     aria-label={strings.nav.openAccountMenu}
                   >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand">
-                      {initials}
-                    </span>
+                    <UserAvatar user={user} />
                     <span className="max-w-28 truncate text-sm">{user.firstName}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                  <div className="px-3 py-2">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {user.firstName} {user.lastName}
-                    </p>
-                    <p className="truncate text-xs text-muted">{user.email}</p>
+                  <div className="flex items-center gap-3 px-3 py-2">
+                    <UserAvatar user={user} className="h-10 w-10 text-sm" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {`${user.firstName} ${user.lastName}`}
+                      </p>
+                      <p className="truncate text-xs text-muted">{user.email}</p>
+                    </div>
                   </div>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
@@ -178,6 +189,15 @@ export function SiteHeader() {
 
           <div className="flex items-center gap-1 md:hidden">
             <ThemeToggle />
+            {isAuthenticated && user ? (
+              <AppLink
+                href={routes.dashboard.home}
+                aria-label={strings.nav.dashboard}
+                className="flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <UserAvatar user={user} className="h-9 w-9" />
+              </AppLink>
+            ) : null}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label={strings.nav.openMenu}>
@@ -190,7 +210,7 @@ export function SiteHeader() {
                 </SheetTitle>
                 <SheetDescription>
                   {isAuthenticated && user
-                    ? `${user.firstName} ${user.lastName} · ${user.role.replace('_', ' ')}`
+                    ? `${user.firstName} ${user.lastName}`
                     : siteConfig.market}
                 </SheetDescription>
                 <nav aria-label={strings.nav.mobile} className="mt-4 flex flex-col gap-1.5">
@@ -198,8 +218,9 @@ export function SiteHeader() {
                     <AppLink
                       key={link.href}
                       href={link.href}
+                      aria-current={currentPage(link.href)}
                       onClick={() => setMobileOpen(false)}
-                      className="rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-surface-muted"
+                      className={mobileLinkClass}
                     >
                       {link.label}
                     </AppLink>
@@ -209,25 +230,36 @@ export function SiteHeader() {
                     <>
                       <div className="my-2 h-px bg-border" />
                       <AppLink
-                        href={routes.dashboard.bookings}
+                        href={routes.dashboard.home}
+                        aria-current={pathname === routes.dashboard.home ? 'page' : undefined}
                         onClick={() => setMobileOpen(false)}
-                        className="rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-surface-muted"
+                        className={mobileLinkClass}
+                      >
+                        {strings.nav.dashboard}
+                      </AppLink>
+                      <AppLink
+                        href={routes.dashboard.bookings}
+                        aria-current={currentPage(routes.dashboard.bookings)}
+                        onClick={() => setMobileOpen(false)}
+                        className={mobileLinkClass}
                       >
                         {strings.nav.myBookings}
                       </AppLink>
                       {isOwner ? (
                         <AppLink
                           href={routes.owner.home}
+                          aria-current={pathname === routes.owner.home ? 'page' : undefined}
                           onClick={() => setMobileOpen(false)}
-                          className="rounded-lg px-3 py-2.5 text-base font-semibold text-brand transition-colors hover:bg-brand-soft"
+                          className={cn(mobileLinkClass, 'font-semibold text-brand hover:bg-brand-soft')}
                         >
                           {strings.nav.ownerPortal}
                         </AppLink>
                       ) : null}
                       <AppLink
                         href={isOwner ? routes.owner.profile : routes.dashboard.profile}
+                        aria-current={currentPage(isOwner ? routes.owner.profile : routes.dashboard.profile)}
                         onClick={() => setMobileOpen(false)}
-                        className="rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-surface-muted"
+                        className={mobileLinkClass}
                       >
                         {strings.nav.profile}
                       </AppLink>

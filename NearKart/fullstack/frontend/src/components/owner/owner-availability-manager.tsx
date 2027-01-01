@@ -19,7 +19,7 @@ import { useOwnerBusiness } from '@/hooks/use-owner-business';
 import { ApiClientError } from '@/lib/api-client';
 import { ownerApi } from '@/lib/api/dashboard';
 import { sortWeeklyHours } from '@/lib/business-helpers';
-import { formatInChicagoTime } from '@/lib/formatters';
+import { formatInChicagoTime, formatTimezone } from '@/lib/formatters';
 import { zonedLocalToUtcIso } from '@/lib/zoned-time';
 import type { ImpactedBookingWarning } from '@/types/dashboard';
 import type { BusinessHoursItem } from '@/types/discovery';
@@ -186,7 +186,7 @@ export function OwnerAvailabilityManager() {
             />
           </div>
         ) : (
-          <div className="mt-4 space-y-3">
+          <div className="nk-animate-in mt-4 space-y-3">
             {hoursDraft.map((day) => {
               const label = strings.business.dayNames[day.dayOfWeek] ?? '';
               return (
@@ -206,7 +206,7 @@ export function OwnerAvailabilityManager() {
                           closeTime: e.target.checked ? null : day.closeTime ?? '18:00',
                         })
                       }
-                      className="h-4 w-4 rounded border-border-strong accent-brand"
+                      className="h-4 w-4 rounded border-border-field accent-brand"
                     />
                     {strings.owner.closedLabel}
                   </label>
@@ -245,7 +245,7 @@ export function OwnerAvailabilityManager() {
         <h3 className="font-display text-xl font-semibold text-foreground">
           {strings.owner.blockedHeading}
         </h3>
-        <p className="mt-1 text-xs text-muted">{strings.owner.blockedTimezoneHint(timezone)}</p>
+        <p className="mt-1 text-xs text-muted">{strings.owner.blockedTimezoneHint(formatTimezone(timezone))}</p>
         <form onSubmit={(e) => void handleAddBlocked(e)} className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <Label htmlFor="blk-start">{strings.owner.blockedStartLabel}</Label>

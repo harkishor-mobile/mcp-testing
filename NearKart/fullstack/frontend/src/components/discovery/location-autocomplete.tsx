@@ -135,7 +135,7 @@ export function LocationAutocomplete({
               setOpen(false);
               setActiveIndex(-1);
             }}
-            className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="absolute right-1 top-1/2 flex h-9 w-9 pointer-coarse:right-0 pointer-coarse:h-11 pointer-coarse:w-11 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -146,7 +146,7 @@ export function LocationAutocomplete({
         <ul
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-xl border border-border-strong bg-surface p-1 shadow-nk-lg"
+          className="nk-animate-message absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-xl border border-border-strong bg-surface p-1 shadow-nk-lg"
         >
           {query.isFetching && suggestions.length === 0 ? (
             <li className="flex items-center gap-2 px-3 py-2.5 text-sm text-secondary">

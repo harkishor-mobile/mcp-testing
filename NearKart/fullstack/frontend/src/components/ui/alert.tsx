@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 
 const alertVariants = cva(
-  'flex gap-3 rounded-xl border p-4 text-sm leading-relaxed transition-all duration-150',
+  'nk-animate-message flex gap-3 rounded-xl border p-4 text-sm leading-relaxed',
   {
     variants: {
       variant: {
@@ -51,7 +51,7 @@ export function Alert({ className, variant = 'info', title, children, ...props }
       {...props}
     >
       <Icon className={cn('mt-0.5 h-5 w-5 shrink-0', iconColorMap[safeVariant])} aria-hidden="true" />
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5">
         {title ? <p className="font-semibold text-foreground">{title}</p> : null}
         <div className="text-secondary">{children}</div>
       </div>

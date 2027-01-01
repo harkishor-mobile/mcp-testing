@@ -14,6 +14,7 @@ import {
   buildBookingConfirmedCustomerEmail,
   buildWelcomeEmail,
 } from '../../src/modules/notifications/notifications.templates';
+import { EMAIL_COLORS } from '../../src/modules/notifications/templates/email.tokens';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 
 interface LogRow {
@@ -172,7 +173,7 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
     expect(secondAttempt).toEqual({ outcome: 'sent', providerMessageId: '<msg-2@gmail.com>' });
     expect(sendMail).toHaveBeenCalledTimes(2);
     const firstMail = sendMail.mock.calls[0][0] as { html: string; text: string };
-    expect(firstMail.html).toContain('#1F4E46');
+    expect(firstMail.html).toContain(EMAIL_COLORS.emerald);
     expect(sendMail.mock.calls[0][0]).toMatchObject({
       attachments: [{ cid: 'nearkart-logo', contentDisposition: 'inline' }],
     });

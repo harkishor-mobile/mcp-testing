@@ -17,7 +17,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <p className="font-display text-4xl font-semibold leading-tight tracking-tight text-foreground">
             {strings.auth.panelTitle}
           </p>
-          <ul className="mt-8 flex flex-col gap-5">
+          <ul className="nk-stagger mt-8 flex flex-col gap-5">
             {points.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-4 text-sm leading-relaxed text-secondary">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">

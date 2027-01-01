@@ -4,6 +4,7 @@ import type { ValidatedEnv } from '../../src/config/env.validation';
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { PaymentsCleanupService } from '../../src/modules/payments/payments-cleanup.service';
 import { PricingService } from '../../src/modules/payments/pricing.service';
+import type { PaymentsWebhookService } from '../../src/modules/payments/payments-webhook.service';
 import type { StripeService } from '../../src/modules/payments/stripe.service';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 
@@ -58,15 +59,20 @@ describe('PaymentsCleanupService', () => {
       sendBookingExpired: jest.fn().mockResolvedValue(undefined),
     };
 
+    const webhookService = { reconcileCheckoutSession: jest.fn().mockResolvedValue(true) };
+
     const service = new PaymentsCleanupService(
       prisma as unknown as PrismaService,
       stripe as unknown as StripeService,
       pricing,
       notifications as unknown as NotificationsService,
+      undefined,
+      webhookService as unknown as PaymentsWebhookService,
     );
 
     const res = await service.expireStaleHolds();
     expect(res).toEqual({ expiredCount: 1, skippedPaidCount: 1 });
+    expect(webhookService.reconcileCheckoutSession).toHaveBeenCalledWith('cs_paid');
     expect(stripe.expireCheckoutSession).toHaveBeenCalledWith('cs_open');
     expect(tx.payment.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({

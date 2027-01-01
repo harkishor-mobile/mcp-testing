@@ -3,8 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  CheckCircle2,
   Clock,
+  CalendarCheck,
   CreditCard,
   Loader2,
   Lock,
@@ -15,6 +15,7 @@ import {
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import * as React from 'react';
+import { BookingStatusBadge } from '@/components/dashboard/status-badges';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,19 +24,20 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
+import { useResumePayment } from '@/hooks/use-resume-payment';
 import { ApiClientError } from '@/lib/api-client';
 import { bookingsApi } from '@/lib/api/bookings';
+import { cn } from '@/lib/cn';
 import {
   computeCancellationCutoffIso,
   deriveCheckoutResultState,
   formatHoldRemaining,
-  isAllowedStripeCheckoutUrl,
-  isCheckoutInProgressError,
   isValidUuid,
 } from '@/lib/booking-helpers';
 import {
   formatDurationMinutes,
   formatInChicagoTime,
+  formatTimezone,
   formatUsdFromCents,
 } from '@/lib/formatters';
 import { routes } from '@/lib/routes';
@@ -61,7 +63,18 @@ function StatusHero({
       body: strings.checkoutResult.verifyingText,
     },
     confirmed: {
-      icon: <CheckCircle2 className="h-8 w-8 text-success" aria-hidden="true" />,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" className="h-9 w-9 text-success" aria-hidden="true">
+          <path
+            d="M5 12.5l4.5 4.5L19 7.5"
+            pathLength={1}
+            stroke="currentColor"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
       badge: strings.checkoutResult.badgeConfirmed,
       variant: 'success',
       title: strings.checkoutResult.confirmedTitle,
@@ -107,7 +120,12 @@ function StatusHero({
   const cfg = map[state];
   return (
     <div className="flex flex-col items-center text-center">
-      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface-muted">
+      <div
+        className={cn(
+          'mb-4 flex h-16 w-16 items-center justify-center rounded-full',
+          state === 'confirmed' ? 'nk-success-mark bg-success-soft' : 'bg-surface-muted',
+        )}
+      >
         {cfg.icon}
       </div>
       <Badge variant={cfg.variant}>{cfg.badge}</Badge>
@@ -133,10 +151,8 @@ export function CheckoutResultView() {
   const validBookingId = isValidUuid(bookingId);
 
   const [pollCount, setPollCount] = React.useState(0);
-  const [resumeLoading, setResumeLoading] = React.useState(false);
-  const [resumeError, setResumeError] = React.useState<string | null>(null);
+  const { resume, resuming, error: resumeError } = useResumePayment();
   const [nowMs, setNowMs] = React.useState<number | null>(null);
-  const resumeLockRef = React.useRef(false);
 
   React.useEffect(() => {
     const initial = window.setTimeout(() => setNowMs(Date.now()), 0);
@@ -179,32 +195,6 @@ export function CheckoutResultView() {
       ? formatHoldRemaining(booking.expiresAt, nowMs)
       : null;
 
-  const handleResumePayment = async () => {
-    if (!booking || resumeLockRef.current) return;
-    resumeLockRef.current = true;
-    setResumeLoading(true);
-    setResumeError(null);
-    try {
-      const res = await bookingsApi.resumeCheckoutSession(booking.id);
-      if (!isAllowedStripeCheckoutUrl(res.checkoutUrl)) {
-        setResumeError(strings.booking.invalidCheckoutUrl);
-        return;
-      }
-      window.location.assign(res.checkoutUrl);
-    } catch (error) {
-      if (isCheckoutInProgressError(error)) {
-        setResumeError(strings.booking.checkoutInProgressError);
-      } else if (error instanceof ApiClientError) {
-        setResumeError(error.message);
-      } else {
-        setResumeError(strings.errors.generic);
-      }
-    } finally {
-      resumeLockRef.current = false;
-      setResumeLoading(false);
-    }
-  };
-
   const buildVerifyLoginHref = () => {
     const returnQs = searchParams.toString();
     const target = `${routes.checkoutResult}${returnQs ? `?${returnQs}` : ''}`;
@@ -218,9 +208,14 @@ export function CheckoutResultView() {
           title={strings.checkoutResult.missingTitle}
           description={strings.checkoutResult.missingText}
           action={
-            <Button asChild>
-              <Link href={routes.search}>{strings.footer.exploreStudios}</Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button asChild>
+                <Link href={routes.dashboard.bookings}>{strings.checkoutResult.viewBookings}</Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href={routes.search}>{strings.footer.exploreStudios}</Link>
+              </Button>
+            </div>
           }
         />
       </div>
@@ -338,7 +333,7 @@ export function CheckoutResultView() {
   );
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
+    <div className="nk-animate-in mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {`${resultState}: ${booking.bookingNumber}`}
       </div>
@@ -361,9 +356,7 @@ export function CheckoutResultView() {
               {booking.bookingNumber}
             </p>
           </div>
-          <Badge variant={resultState === 'confirmed' ? 'success' : 'neutral'}>
-            {booking.status.replace(/_/g, ' ')}
-          </Badge>
+          <BookingStatusBadge status={booking.status} />
         </div>
 
         <dl className="mt-4 space-y-3 text-sm">
@@ -382,7 +375,7 @@ export function CheckoutResultView() {
           <div className="flex items-start justify-between gap-4">
             <dt className="text-secondary">{strings.checkoutResult.whenLabel}</dt>
             <dd className="text-right font-medium text-foreground">
-              {`${formatInChicagoTime(booking.startAt)} (${booking.timezone})`}
+              {`${formatInChicagoTime(booking.startAt)} (${formatTimezone(booking.timezone)})`}
             </dd>
           </div>
           <div className="flex items-start justify-between gap-4">
@@ -423,12 +416,20 @@ export function CheckoutResultView() {
       ) : null}
 
       <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+        {resultState === 'confirmed' ? (
+          <Button size="lg" asChild>
+            <Link href={routes.dashboard.booking(booking.id)}>
+              <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+              {strings.checkoutResult.viewBooking}
+            </Link>
+          </Button>
+        ) : null}
         {canResume ? (
           <Button
             type="button"
             size="lg"
-            isLoading={resumeLoading}
-            onClick={() => void handleResumePayment()}
+            isLoading={resuming}
+            onClick={() => void resume(booking.id)}
           >
             <CreditCard className="h-4 w-4" aria-hidden="true" />
             {strings.checkoutResult.resumePayment}
@@ -461,7 +462,11 @@ export function CheckoutResultView() {
           </Button>
         ) : null}
         <Button variant="outline" size="lg" asChild>
-          <Link href={routes.search}>{strings.footer.exploreStudios}</Link>
+          {resultState === 'confirmed' ? (
+            <Link href={routes.search}>{strings.footer.exploreStudios}</Link>
+          ) : (
+            <Link href={routes.dashboard.bookings}>{strings.checkoutResult.viewBookings}</Link>
+          )}
         </Button>
       </div>
     </div>

@@ -9,6 +9,7 @@ import {
   buildRefundProcessedSourceEventId,
   mapRefundReasonLabel,
 } from './payment-email-context.util';
+import { PaymentsWebhookService } from './payments-webhook.service';
 import { PricingService } from './pricing.service';
 import { StripeService } from './stripe.service';
 
@@ -33,6 +34,7 @@ export class PaymentsCleanupService {
     private readonly pricingService: PricingService,
     private readonly notificationsService: NotificationsService,
     @Optional() private readonly pushNotifications?: PushNotificationsService,
+    @Optional() private readonly webhookService?: PaymentsWebhookService,
   ) {}
 
   @Cron('*/5 * * * *', { timeZone: 'America/Chicago' })
@@ -74,7 +76,8 @@ export class PaymentsCleanupService {
         try {
           const session = await this.stripeService.retrieveCheckoutSession(sessionId);
           if (session.payment_status === 'paid') {
-            // Leave confirmation or late-payment refund deterministically to webhook.
+            // Paid, but the webhook never arrived: confirm it through the webhook's own logic.
+            await this.webhookService?.reconcileCheckoutSession(sessionId);
             skippedPaidCount += 1;
             continue;
           }

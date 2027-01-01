@@ -15,16 +15,19 @@ export const revalidate = 300;
 const highlights = [
   {
     icon: MapPin,
+    tone: 'bg-brand-soft text-brand',
     title: strings.home.curatedTitle,
     description: strings.home.curatedText,
   },
   {
     icon: Star,
+    tone: 'bg-accent-soft text-accent-strong',
     title: strings.home.comparisonTitle,
     description: strings.home.comparisonText,
   },
   {
     icon: ShieldCheck,
+    tone: 'bg-info-soft text-info',
     title: strings.home.checkoutTitle,
     description: strings.home.checkoutText,
   },
@@ -43,29 +46,28 @@ export default async function HomePage() {
     <>
       <section className="nk-hero-backdrop relative overflow-hidden border-b border-border/70">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-          <div className="nk-animate-fade-up max-w-3xl">
+          <div className="nk-stagger max-w-3xl">
             <Badge variant="accent" className="mb-5 px-3 py-1">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {siteConfig.market}
             </Badge>
             <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-              {strings.home.title}
+              {strings.home.title}{' '}
+              <span className="nk-text-gradient">{strings.home.titleHighlight}</span>
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-secondary sm:text-lg">
-              {strings.home.introBeforeTimezone}{' '}
-              <span className="font-medium text-foreground">{siteConfig.timezone}</span>{' '}
-              {strings.home.introAfterTimezone}
+              {strings.home.intro}
             </p>
             <HomeSearchBar />
           </div>
 
-          <div className="mt-14 grid gap-4 sm:grid-cols-3">
-            {highlights.map(({ icon: Icon, title, description }) => (
+          <div className="nk-stagger mt-14 grid gap-4 sm:grid-cols-3">
+            {highlights.map(({ icon: Icon, tone, title, description }) => (
               <div
                 key={title}
-                className="rounded-2xl border border-border/80 bg-surface/85 p-5 shadow-nk-sm backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-nk-md"
+                className="rounded-2xl nk-lift border border-border bg-surface p-5 shadow-nk-sm"
               >
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <h2 className="text-sm font-semibold text-foreground">{title}</h2>
@@ -76,7 +78,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+      <section className="nk-reveal mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="font-display text-3xl font-semibold tracking-tight text-foreground">
@@ -109,10 +111,15 @@ export default async function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {steps.map(({ icon: Icon, title, text }) => (
-              <Card key={title} className="p-6">
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
+            {steps.map(({ icon: Icon, title, text }, index) => (
+              <Card key={title} className="nk-reveal p-6">
+                <div className="mb-4 flex items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent-strong">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <span className="font-display text-3xl font-semibold text-brand" aria-hidden="true">
+                    {index + 1}
+                  </span>
                 </div>
                 <h3 className="font-display text-lg font-semibold text-foreground">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-secondary">{text}</p>
@@ -122,7 +129,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="pt-16 sm:pt-20">
+      <div className="nk-reveal pt-16 sm:pt-20">
         <HomeOwnerCta />
       </div>
     </>

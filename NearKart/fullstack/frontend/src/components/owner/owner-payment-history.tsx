@@ -47,7 +47,7 @@ export function OwnerPaymentHistory() {
     );
   }
   return (
-    <div className="flex flex-col gap-6">
+    <div className="nk-animate-in flex flex-col gap-6">
       <p className="text-sm text-secondary">{strings.owner.paymentsIntro}</p>
       <Card className="px-5 py-1">
         <OwnerPaymentList bookings={query.data.items} />

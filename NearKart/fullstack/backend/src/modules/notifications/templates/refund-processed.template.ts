@@ -62,7 +62,7 @@ export function buildPremiumRefundProcessedEmail(
     preheader,
     contentHtml,
     brand,
-    headerAccentColor: EMAIL_COLORS.luminousSage,
+    headerAccentColor: EMAIL_COLORS.emeraldLight,
   });
 
   const textLines = [

@@ -8,6 +8,7 @@ export const siteConfig = {
   market: 'Greater Austin, Texas',
   currency: 'USD' as const,
   timezone: 'America/Chicago' as const,
+  timezoneLabel: 'Austin time',
   appUrl: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
   apiBaseUrl: (process.env.NEXT_PUBLIC_API_BASE_URL ?? '/api/v1').replace(/\/+$/, ''),
   maxImageUploadBytes: 4_194_304, // 4 MB standard (NEW-9)

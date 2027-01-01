@@ -31,7 +31,7 @@ export function DashboardShell({ title, subtitle, items, children }: DashboardSh
     .sort((a, b) => b.length - a.length)[0];
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:px-8">
+    <div className="nk-shell mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:px-8">
       <aside className="w-full shrink-0 lg:w-64">
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-nk-sm">
           <h1 className="font-display text-xl font-semibold text-foreground">{title}</h1>
@@ -45,9 +45,9 @@ export function DashboardShell({ title, subtitle, items, children }: DashboardSh
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex min-h-11 items-center gap-2.5 [&>svg]:shrink-0 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                    'inline-flex min-h-11 items-center gap-2.5 [&>svg]:shrink-0 rounded-lg px-3 py-2.5 text-sm font-medium transition-[color,background-color,box-shadow] duration-200 [&>svg]:transition-transform hover:[&>svg]:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
                     active
-                      ? 'bg-brand-soft text-brand'
+                      ? 'bg-brand-soft font-semibold text-brand shadow-[inset_3px_0_0_var(--nk-brand)]'
                       : 'text-secondary hover:bg-surface-muted hover:text-foreground',
                   )}
                 >
@@ -59,7 +59,7 @@ export function DashboardShell({ title, subtitle, items, children }: DashboardSh
           </nav>
         </div>
       </aside>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="nk-animate-in min-w-0 flex-1">{children}</div>
     </div>
   );
 }

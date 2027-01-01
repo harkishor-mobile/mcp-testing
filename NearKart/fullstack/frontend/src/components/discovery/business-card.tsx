@@ -32,7 +32,7 @@ export function BusinessCard({ business }: BusinessCardProps) {
       : (thumbUrl ?? fullUrl);
 
   return (
-    <Card className="group flex h-full flex-col overflow-hidden p-0 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-nk-md">
+    <Card className="group flex h-full flex-col overflow-hidden p-0 nk-lift">
       <Link
         href={href}
         className="flex h-full flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
@@ -44,7 +44,7 @@ export function BusinessCard({ business }: BusinessCardProps) {
               alt={business.coverImage?.altText ?? business.name}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.06]"
               onError={() => {
                 if (!useFallbackUrl && thumbUrl && fullUrl && thumbUrl !== fullUrl) {
                   setUseFallbackUrl(true);

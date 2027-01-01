@@ -3,6 +3,9 @@ import { AppLink } from '@/components/layout/app-link';
 import { strings } from '@/config/strings';
 import { routes } from '@/lib/routes';
 
+const linkClass =
+  'inline-flex items-center rounded transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:min-h-11';
+
 export function SiteFooter() {
   return (
     <footer className="border-t border-border bg-surface/60">
@@ -17,22 +20,22 @@ export function SiteFooter() {
           <p className="text-sm font-semibold text-foreground">{strings.footer.marketplace}</p>
           <ul className="mt-3 flex flex-col gap-2 text-sm text-secondary">
             <li>
-              <AppLink href={routes.search} className="hover:text-foreground">
+              <AppLink href={routes.search} className={linkClass}>
                 {strings.footer.exploreStudios}
               </AppLink>
             </li>
             <li>
-              <AppLink href={routes.categories} className="hover:text-foreground">
+              <AppLink href={routes.categories} className={linkClass}>
                 {strings.nav.categories}
               </AppLink>
             </li>
             <li>
-              <AppLink href={routes.howItWorks} className="hover:text-foreground">
+              <AppLink href={routes.howItWorks} className={linkClass}>
                 {strings.nav.howItWorks}
               </AppLink>
             </li>
             <li>
-              <AppLink href={routes.help} className="hover:text-foreground">
+              <AppLink href={routes.help} className={linkClass}>
                 {strings.footer.help}
               </AppLink>
             </li>
@@ -42,17 +45,17 @@ export function SiteFooter() {
           <p className="text-sm font-semibold text-foreground">{strings.footer.policies}</p>
           <ul className="mt-3 flex flex-col gap-2 text-sm text-secondary">
             <li>
-              <AppLink href={routes.policies.cancellation} className="hover:text-foreground">
+              <AppLink href={routes.policies.cancellation} className={linkClass}>
                 {strings.footer.cancellation}
               </AppLink>
             </li>
             <li>
-              <AppLink href={routes.policies.privacy} className="hover:text-foreground">
+              <AppLink href={routes.policies.privacy} className={linkClass}>
                 {strings.footer.privacy}
               </AppLink>
             </li>
             <li>
-              <AppLink href={routes.policies.terms} className="hover:text-foreground">
+              <AppLink href={routes.policies.terms} className={linkClass}>
                 {strings.footer.terms}
               </AppLink>
             </li>

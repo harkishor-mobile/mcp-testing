@@ -11,14 +11,15 @@ export const metadata: Metadata = {
 export default async function OwnerBookingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; view?: string | string[] }>;
 }) {
-  const { tab } = await searchParams;
+  const { tab, view } = await searchParams;
   return (
     <OwnerShell>
       <OwnerBookingsQueue
-        key={String(tab)}
+        key={`${String(tab)}:${String(view)}`}
         initialTab={tab === 'payments' ? 'payments' : 'bookings'}
+        initialView={typeof view === 'string' ? view : undefined}
       />
     </OwnerShell>
   );

@@ -24,7 +24,7 @@ export default async function CategoriesPage() {
         </p>
       </div>
 
-      <CategoriesBrowser initialCategories={initialCategories} />
+      <CategoriesBrowser initialCategories={initialCategories} headingLevel="h2" />
     </div>
   );
 }

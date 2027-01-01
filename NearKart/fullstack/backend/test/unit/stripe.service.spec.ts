@@ -23,6 +23,42 @@ function makeConfig(overrides: Partial<ValidatedEnv> = {}): ConfigService<Valida
 }
 
 describe('StripeService', () => {
+  it.each([
+    [
+      'http://localhost:3000/booking/success',
+      'http://localhost:3000/booking/success?bookingId=bkg-1',
+    ],
+    [
+      'http://localhost:3000/checkout/result?session_id={CHECKOUT_SESSION_ID}',
+      'http://localhost:3000/checkout/result?session_id={CHECKOUT_SESSION_ID}&bookingId=bkg-1',
+    ],
+    [
+      'http://localhost:3000/checkout/result?bookingId={BOOKING_ID}',
+      'http://localhost:3000/checkout/result?bookingId=bkg-1',
+    ],
+  ])('always returns to the site with the booking id (%s)', async (template, expected) => {
+    const service = new StripeService(makeConfig({ STRIPE_SUCCESS_URL: template }));
+    const client = (service as unknown as { stripe: Stripe }).stripe;
+    const create = jest
+      .spyOn(client.checkout.sessions, 'create')
+      .mockResolvedValue({ id: 'cs_1', url: 'https://checkout.stripe.com/c/1' } as never);
+
+    await service.createCheckoutSession({
+      bookingId: 'bkg-1',
+      bookingNumber: 'NK-1',
+      businessId: 'biz-1',
+      businessName: 'Studio',
+      serviceName: 'Facial',
+      customerId: 'c-1',
+      customerEmail: 'c@example.com',
+      amountCents: 9500,
+      currency: 'USD',
+      expiresAt: new Date('2027-01-15T15:00:00.000Z'),
+    });
+
+    expect(create.mock.calls[0][0]).toMatchObject({ success_url: expected });
+  });
+
   it('initializes with rk_test_ restricted key in test mode and verifies valid raw-body HMAC signature', () => {
     const service = new StripeService(makeConfig());
     const helper = new Stripe('sk_test_helper_only');

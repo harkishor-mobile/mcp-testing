@@ -82,7 +82,7 @@ export function RegisterForm() {
             {roles.map(({ value, title, text, icon: Icon }) => (
               <label
                 key={value}
-                className="flex cursor-pointer gap-3 rounded-xl border border-border-strong p-3.5 transition-colors hover:bg-surface-muted has-checked:border-brand has-checked:bg-brand-soft has-focus-visible:ring-2 has-focus-visible:ring-brand"
+                className="flex cursor-pointer gap-3 rounded-xl border border-border-field p-3.5 transition-colors hover:bg-surface-muted has-checked:border-brand has-checked:bg-brand-soft has-focus-visible:ring-2 has-focus-visible:ring-brand"
               >
                 <input
                   type="radio"

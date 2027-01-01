@@ -35,10 +35,10 @@ export function ConfirmDialog({
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Overlay className="nk-dialog-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+        <AlertDialogPrimitive.Overlay className="nk-dialog-overlay fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <AlertDialogPrimitive.Content
           className={cn(
-            'nk-dialog-content fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border bg-surface-elevated p-6 shadow-nk-lg focus:outline-none',
+            'nk-dialog-content fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto max-h-[calc(100dvh-2rem)] rounded-2xl border border-border bg-surface-elevated p-6 shadow-nk-lg focus:outline-none',
           )}
         >
           <div className="flex flex-col gap-1.5">

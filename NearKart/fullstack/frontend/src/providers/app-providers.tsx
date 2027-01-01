@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import * as React from 'react';
-import { Toaster } from 'sonner';
+import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { PushNotificationManager } from '@/components/notifications/push-notification-manager';
 import { PushPermissionPrompt } from '@/components/notifications/push-permission-prompt';
@@ -34,14 +34,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           <PushPermissionPrompt />
           <TooltipProvider delayDuration={200}>
             {children}
-            <Toaster
-              position="bottom-right"
-              richColors
-              closeButton
-              toastOptions={{
-                className: 'font-sans',
-              }}
-            />
+            <Toaster />
           </TooltipProvider>
         </AuthProvider>
       </QueryClientProvider>

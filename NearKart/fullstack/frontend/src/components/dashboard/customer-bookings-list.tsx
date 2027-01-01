@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import * as React from 'react';
 import { BusinessThumb } from '@/components/dashboard/business-thumb';
 import { ListPagination } from '@/components/dashboard/list-pagination';
@@ -35,7 +36,9 @@ const tabs: ReadonlyArray<{ key: CustomerBookingViewKey; label: string }> = [
 ];
 
 export function CustomerBookingsList() {
-  const [tab, setTab] = React.useState<CustomerBookingViewKey>('upcoming');
+  // The open tab lives in the address, so dashboard cards can link to it and Back returns to it.
+  const requestedTab = useSearchParams().get('tab');
+  const tab = tabs.find((item) => item.key === requestedTab)?.key ?? 'upcoming';
   const [searchInput, setSearchInput] = React.useState('');
   const [page, setPage] = React.useState(1);
   const search = useDebouncedValue(searchInput.trim(), 300);
@@ -60,7 +63,7 @@ export function CustomerBookingsList() {
     <Tabs
       value={tab}
       onValueChange={(value) => {
-        setTab(value as CustomerBookingViewKey);
+        window.history.replaceState(null, '', `?tab=${value}`);
         setPage(1);
       }}
       className="flex flex-col gap-6"
@@ -119,8 +122,8 @@ export function CustomerBookingsList() {
           />
         ) : items.length === 0 ? (
           <EmptyState
-            title={strings.dashboard.emptyTabTitle}
-            description={strings.dashboard.emptyTabText}
+            title={strings.dashboard.emptyTabs[tab].title}
+            description={strings.dashboard.emptyTabs[tab].text}
             action={
               <Button variant="outline" asChild>
                 <Link href={routes.search}>{strings.footer.exploreStudios}</Link>
@@ -128,10 +131,10 @@ export function CustomerBookingsList() {
             }
           />
         ) : (
-          <ul className="grid gap-3">
+          <ul className="nk-stagger grid gap-3">
             {items.map((booking) => (
               <li key={booking.id}>
-                <Card className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+                <Card className="nk-lift flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 items-start gap-4">
                     <BusinessThumb slug={booking.businessSlug} />
                     <div className="min-w-0">
@@ -156,9 +159,15 @@ export function CustomerBookingsList() {
                     <span className="text-base font-semibold tabular-nums text-foreground">
                       {formatUsdFromCents(booking.totalCents)}
                     </span>
-                    <Button variant="outline" size="sm" asChild>
+                    <Button
+                      variant={tab === 'pending' ? 'accent' : 'outline'}
+                      size="sm"
+                      asChild
+                    >
                       <Link href={routes.dashboard.booking(booking.id)}>
-                        {strings.dashboard.viewDetails}
+                        {tab === 'pending'
+                          ? strings.dashboard.reviewAndPay
+                          : strings.dashboard.viewDetails}
                       </Link>
                     </Button>
                   </div>

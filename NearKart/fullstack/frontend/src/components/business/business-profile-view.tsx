@@ -34,7 +34,7 @@ import {
   isOwnBusinessProfile,
   sortWeeklyHours,
 } from '@/lib/business-helpers';
-import { formatDurationMinutes, formatUsdFromCents } from '@/lib/formatters';
+import { formatDurationMinutes, formatUsdFromCents, formatTimezone } from '@/lib/formatters';
 import { routes } from '@/lib/routes';
 import type { PublicBusinessProfile } from '@/types/discovery';
 
@@ -131,7 +131,7 @@ export function BusinessProfileView({
     : business.addressLine1;
 
   return (
-    <div className="pb-24 lg:pb-12">
+    <div className="nk-animate-in pb-24 lg:pb-12">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <Link
           href={routes.search}
@@ -298,7 +298,7 @@ export function BusinessProfileView({
                 {strings.business.hoursHeading}
               </h2>
               <p className="mt-1 text-xs text-muted">
-                {strings.business.hoursTimezoneNote(business.timezone)}
+                {strings.business.hoursTimezoneNote(formatTimezone(business.timezone))}
               </p>
               <dl className="mt-4 flex flex-col gap-2 text-sm">
                 {weeklyHours.map((item) => {

@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
 import { useOwnerBusiness } from '@/hooks/use-owner-business';
@@ -130,7 +131,7 @@ export function OwnerOnboarding({
         </div>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor="onb-desc">{strings.owner.descriptionLabel}</Label>
-          <textarea
+          <Textarea
             id="onb-desc"
             rows={3}
             value={description}
@@ -138,7 +139,6 @@ export function OwnerOnboarding({
             minLength={10}
             maxLength={2000}
             required
-            className="w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           />
         </div>
         <CategoryPicker selectedIds={selectedCategoryIds} onChange={setSelectedCategoryIds} />

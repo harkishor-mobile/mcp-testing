@@ -12,6 +12,7 @@ import {
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import * as React from 'react';
+import { BookingSteps } from '@/components/booking/booking-steps';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
 import { ApiClientError } from '@/lib/api-client';
@@ -27,6 +29,7 @@ import { bookingsApi } from '@/lib/api/bookings';
 import { discoveryApi } from '@/lib/api/discovery';
 import {
   addDaysToYmd,
+  groupSlotsByDayPart,
   computeCancellationCutoffIso,
   formatYmdChip,
   formatYmdHeading,
@@ -40,14 +43,16 @@ import { isOwnBusinessProfile } from '@/lib/business-helpers';
 import {
   formatDurationMinutes,
   formatInChicagoTime,
+  formatTimezone,
   formatUsdFromCents,
 } from '@/lib/formatters';
 import { routes } from '@/lib/routes';
 import type { AvailableSlot } from '@/types/booking';
 import type { PublicBusinessProfile } from '@/types/discovery';
 
+const sectionClass = 'scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-nk-sm sm:p-6';
 const MAX_NOTES_LENGTH = 500;
-const QUICK_DAY_COUNT = 7;
+const QUICK_DAY_COUNT = 14;
 
 export function BookingFlow({
   businessSlug,
@@ -318,8 +323,36 @@ export function BookingFlow({
     !isSubmitting &&
     authStatus !== 'loading';
 
+  const checkoutAction = isOwnListing ? (
+                <Button type="button" size="lg" className="w-full" disabled>
+                  {strings.business.bookOwnListingDisabled}
+                </Button>
+              ) : isAuthenticated ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  className="w-full"
+                  isLoading={isSubmitting}
+                  disabled={!canProceed}
+                  onClick={() => void handleProceedToPayment()}
+                >
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                  {isSubmitting
+                    ? strings.booking.creatingCheckout
+                    : selectedSlot
+                      ? strings.booking.proceedToPayment
+                      : strings.booking.chooseTimeFirst}
+                </Button>
+              ) : (
+                <Button size="lg" className="w-full" asChild>
+                  <Link href={buildLoginRedirectUrl()}>
+                    {strings.booking.signInToBook}
+                  </Link>
+                </Button>
+              );
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+    <div className="nk-animate-in mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
@@ -336,7 +369,7 @@ export function BookingFlow({
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="accent">{strings.booking.testModeBadge}</Badge>
           <span className="text-xs text-muted">
-            {`${business.city}, ${business.state} · ${business.timezone}`}
+            {`${business.city}, ${business.state}`}
           </span>
         </div>
         <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
@@ -351,10 +384,20 @@ export function BookingFlow({
         </Alert>
       ) : null}
 
+      <BookingSteps
+        hasService={Boolean(selectedService)}
+        hasTime={Boolean(selectedSlot)}
+        className="mt-6"
+      />
+
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
-        <div className="flex min-w-0 flex-col gap-8">
+        <div className="nk-stagger flex min-w-0 flex-col gap-6">
           {/* Step 1: Service Selection */}
-          <section aria-labelledby="booking-service-heading">
+          <section
+            id="booking-service"
+            aria-labelledby="booking-service-heading"
+            className={sectionClass}
+          >
             <h2
               id="booking-service-heading"
               className="font-display text-xl font-semibold text-foreground"
@@ -374,10 +417,10 @@ export function BookingFlow({
                       disabled={isOwnListing}
                       onClick={() => handleSelectService(service.id)}
                       aria-pressed={isSelected}
-                      className={`flex w-full items-start justify-between gap-4 rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-60 ${
+                      className={`flex w-full items-start justify-between gap-4 rounded-2xl border p-4 text-left transition-[color,background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-60 ${
                         isSelected
-                          ? 'border-brand bg-brand-soft/45 shadow-nk-sm'
-                          : 'border-border bg-surface hover:border-brand/40'
+                          ? 'border-brand bg-brand-soft/60 shadow-nk-md ring-1 ring-brand'
+                          : 'border-border bg-surface hover:border-brand hover:shadow-nk-sm'
                       }`}
                     >
                       <div className="min-w-0">
@@ -413,7 +456,11 @@ export function BookingFlow({
           </section>
 
           {/* Step 2: Date & Time Selection */}
-          <section aria-labelledby="booking-datetime-heading">
+          <section
+            id="booking-time"
+            aria-labelledby="booking-datetime-heading"
+            className={sectionClass}
+          >
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2
@@ -423,7 +470,10 @@ export function BookingFlow({
                   {strings.booking.stepDateTime}
                 </h2>
                 <p className="mt-1 text-xs text-muted">
-                  {strings.booking.advanceWindowHint(business.maxAdvanceDays, business.timezone)}
+                  {strings.booking.advanceWindowHint(
+                    business.maxAdvanceDays,
+                    formatTimezone(business.timezone),
+                  )}
                 </p>
               </div>
               <div className="flex flex-col gap-1">
@@ -440,7 +490,7 @@ export function BookingFlow({
                   onChange={(event) => {
                     if (event.target.value) handleSelectDate(event.target.value);
                   }}
-                  className="h-10 w-[180px]"
+                  className="h-11 w-[180px]"
                 />
               </div>
             </div>
@@ -456,19 +506,19 @@ export function BookingFlow({
                     disabled={isOwnListing || !selectedService}
                     onClick={() => handleSelectDate(ymd)}
                     aria-pressed={isActive}
-                    className={`flex min-w-[68px] shrink-0 flex-col items-center rounded-xl border px-3 py-2.5 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 ${
+                    className={`flex min-w-[68px] shrink-0 flex-col items-center rounded-xl border px-3 py-2.5 text-center transition-[color,background-color,background-position,border-color,box-shadow,transform] duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 ${
                       isActive
-                        ? 'border-brand bg-brand text-brand-foreground shadow-nk-sm'
-                        : 'border-border bg-surface text-foreground hover:border-brand/40'
+                        ? 'nk-brand-fill border-brand text-brand-foreground shadow-nk-sm'
+                        : 'border-border bg-surface text-foreground hover:border-brand hover:bg-brand-soft/40'
                     }`}
                   >
-                    <span className={`text-[11px] font-medium ${isActive ? 'text-brand-foreground/85' : 'text-muted'}`}>
+                    <span className={`text-[11px] font-medium ${isActive ? 'text-brand-foreground' : 'text-muted'}`}>
                       {chip.weekday}
                     </span>
                     <span className="mt-0.5 text-lg font-semibold tabular-nums leading-tight">
                       {chip.day}
                     </span>
-                    <span className={`text-[11px] ${isActive ? 'text-brand-foreground/85' : 'text-secondary'}`}>
+                    <span className={`text-[11px] ${isActive ? 'text-brand-foreground' : 'text-secondary'}`}>
                       {chip.month}
                     </span>
                   </button>
@@ -519,35 +569,44 @@ export function BookingFlow({
                   description={strings.booking.noSlotsText}
                 />
               ) : (
-                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
-                  {slots.map((slot) => {
-                    const isSelected = selectedSlot?.startAtUtc === slot.startAtUtc;
-                    return (
-                      <button
-                        key={slot.startAtUtc}
-                        type="button"
-                        onClick={() => {
-                          setSelectedSlotUtc(slot.startAtUtc);
-                          setSubmitError(null);
-                        }}
-                        aria-pressed={isSelected}
-                        className={`h-11 rounded-xl border px-2 text-sm font-medium tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                          isSelected
-                            ? 'border-brand bg-brand text-brand-foreground shadow-nk-sm'
-                            : 'border-border bg-surface text-foreground hover:border-brand/50 hover:bg-brand-soft/30'
-                        }`}
-                      >
-                        {slot.displayTime}
-                      </button>
-                    );
-                  })}
+                <div key={effectiveDate} className="nk-stagger flex flex-col gap-5">
+                  {groupSlotsByDayPart(slots, businessTimezone).map((group) => (
+                    <div key={group.part}>
+                      <h3 className="mb-2 text-sm font-semibold text-secondary">
+                        {strings.booking.dayParts[group.part]}
+                      </h3>
+                      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
+                        {group.slots.map((slot) => {
+                          const isSelected = selectedSlot?.startAtUtc === slot.startAtUtc;
+                          return (
+                            <button
+                              key={slot.startAtUtc}
+                              type="button"
+                              onClick={() => {
+                                setSelectedSlotUtc(slot.startAtUtc);
+                                setSubmitError(null);
+                              }}
+                              aria-pressed={isSelected}
+                              className={`h-11 rounded-xl border px-2 text-sm font-semibold tabular-nums transition-[color,background-color,background-position,border-color,box-shadow,transform] duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                                isSelected
+                                  ? 'nk-brand-fill border-brand text-brand-foreground shadow-nk-sm'
+                                  : 'border-border bg-surface text-foreground hover:border-brand hover:bg-brand-soft/50 hover:text-brand'
+                              }`}
+                            >
+                              {slot.displayTime}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           </section>
 
           {/* Step 3: Optional Customer Notes */}
-          <section aria-labelledby="booking-notes-heading">
+          <section aria-labelledby="booking-notes-heading" className={sectionClass}>
             <div className="flex items-baseline justify-between gap-2">
               <Label
                 id="booking-notes-heading"
@@ -560,7 +619,7 @@ export function BookingFlow({
                 {`${customerNotes.length}/${MAX_NOTES_LENGTH}`}
               </span>
             </div>
-            <textarea
+            <Textarea
               id="booking-notes"
               rows={3}
               maxLength={MAX_NOTES_LENGTH}
@@ -568,13 +627,13 @@ export function BookingFlow({
               value={customerNotes}
               onChange={(event) => setCustomerNotes(event.target.value)}
               placeholder={strings.booking.notesPlaceholder}
-              className="mt-3 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60"
+              className="mt-3"
             />
           </section>
         </div>
 
         {/* Summary & Checkout Card */}
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+        <aside id="booking-summary" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
           <Card className="p-6">
             <h2 className="font-display text-lg font-semibold text-foreground">
               {strings.booking.summaryHeading}
@@ -603,7 +662,7 @@ export function BookingFlow({
               <div className="rounded-lg bg-surface-muted/70 px-3 py-2 text-xs text-secondary">
                 {selectedSlot ? (
                   <p className="font-medium text-foreground">
-                    {`${formatInChicagoTime(selectedSlot.startAtUtc)} (${business.timezone})`}
+                    {`${formatInChicagoTime(selectedSlot.startAtUtc)} (${formatTimezone(business.timezone)})`}
                   </p>
                 ) : (
                   <p>{strings.booking.noSlotSelectedYet}</p>
@@ -666,31 +725,7 @@ export function BookingFlow({
             ) : null}
 
             <div className="mt-5">
-              {isOwnListing ? (
-                <Button type="button" size="lg" className="w-full" disabled>
-                  {strings.business.bookOwnListingDisabled}
-                </Button>
-              ) : isAuthenticated ? (
-                <Button
-                  type="button"
-                  size="lg"
-                  className="w-full"
-                  isLoading={isSubmitting}
-                  disabled={!canProceed}
-                  onClick={() => void handleProceedToPayment()}
-                >
-                  <Lock className="h-4 w-4" aria-hidden="true" />
-                  {isSubmitting
-                    ? strings.booking.creatingCheckout
-                    : strings.booking.proceedToPayment}
-                </Button>
-              ) : (
-                <Button size="lg" className="w-full" asChild>
-                  <Link href={buildLoginRedirectUrl()}>
-                    {strings.booking.signInToBook}
-                  </Link>
-                </Button>
-              )}
+              {checkoutAction}
             </div>
 
             <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
@@ -699,6 +734,32 @@ export function BookingFlow({
           </Card>
         </aside>
       </div>
+
+      {/* Phones: the total and the next step stay in view while choosing. */}
+      {selectedService && !isOwnListing ? (
+        <div className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-border bg-surface/95 px-4 py-3 shadow-nk-lg backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-lg font-semibold tabular-nums leading-6 text-foreground">
+                {formatUsdFromCents(selectedService.priceCents)}
+              </p>
+              <p className="truncate text-xs text-secondary">
+                {selectedSlot
+                  ? formatInChicagoTime(selectedSlot.startAtUtc, {
+                      timeZone: businessTimezone,
+                      year: undefined,
+                    })
+                  : selectedService.name}
+              </p>
+            </div>
+            <Button size="md" className="shrink-0" asChild>
+              <a href={selectedSlot ? '#booking-summary' : '#booking-time'}>
+                {selectedSlot ? strings.booking.reviewAndPay : strings.booking.chooseTime}
+              </a>
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

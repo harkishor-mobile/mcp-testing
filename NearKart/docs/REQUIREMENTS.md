@@ -160,7 +160,7 @@ Booking beauty and wellness services locally remains fragmented and inconvenient
 - **FR-BOOK-03:** Backend validates availability under a **64-bit per-business PostgreSQL advisory lock**, calculates totals authoritatively from DB records, stores immutable snapshots (`serviceNameSnapshot`, `serviceDurationMinutesSnapshot`, `cancellationHoursSnapshot`, `subtotalCents`, `taxCents`, `platformFeeCents`, `totalCents`, `currency`), creates `Booking` (`PENDING_PAYMENT`, `expiresAt = now + 30 min`) + `Payment` (`PENDING`), and creates a Stripe Checkout Session.
 - **FR-BOOK-04:** Supports client `Idempotency-Key` / active-hold resume: completed holds return existing `checkoutUrl`; in-flight requests where `stripeCheckoutUrl` is still `null` return `409 Conflict` (`CHECKOUT_IN_PROGRESS`, `Retry-After: 2`) without creating duplicate Checkout Sessions (`NEW-11`).
 - **FR-BOOK-05:** Double booking of overlapping time slots is prevented via advisory lock + PostgreSQL `btree_gist` `EXCLUDE` constraint on `CONFIRMED` bookings.
-- **FR-BOOK-06:** Returning to `success_url` displays a verifying screen until the backend Stripe webhook confirms payment. Never trusts frontend redirect as confirmation.
+- **FR-BOOK-06:** Returning to `success_url` displays a verifying screen until the backend confirms payment: from the signed Stripe webhook or, when that is late or missing, by reading the paid Checkout Session from Stripe with the same amount, currency and status checks. Never trusts frontend redirect as confirmation.
 - **FR-BOOK-07:** Scheduled orphan-hold cleanup expires stale `PENDING_PAYMENT` bookings past `expiresAt + grace` after checking Stripe session state.
 - **FR-BOOK-08:** Bookings receive a unique race-safe reference (`NK-YYYY-XXXXXX` via PostgreSQL sequence) visible in both dashboards.
 
@@ -326,7 +326,7 @@ Explicitly deferred from MVP:
 - [ ] Concurrent identical/overlapping booking attempts result in exactly one booking succeeding and the other returning `409 Conflict`.
 - [ ] Double-clicking checkout with same `Idempotency-Key` / active hold resumes the existing Checkout session instead of locking out the customer.
 - [ ] Service price/duration/cancellation edits do not alter existing booking snapshots.
-- [ ] Visiting `success_url` without verified webhook does **not** confirm booking.
+- [ ] Visiting `success_url` alone does **not** confirm booking: the backend needs a verified webhook or a paid session read from Stripe.
 - [ ] Invalid Stripe webhook signature returns `400`; duplicate processed event returns `200` no-op; failed event persists `FAILED` log outside rollback and retries cleanly.
 - [ ] Webhook verifies `amount_total` & `currency` before confirming.
 - [ ] Late payment after `EXPIRED` or `CANCELLED_BY_CUSTOMER` triggers automatic full Stripe refund + customer email + anomaly log.

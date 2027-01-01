@@ -30,6 +30,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { computeAvailableSlots } from '../availability/availability.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PushNotificationsService } from '../notifications/push-notifications.service';
+import { PaymentsWebhookService } from '../payments/payments-webhook.service';
 import { PricingService } from '../payments/pricing.service';
 import { StripeService } from '../payments/stripe.service';
 import type {
@@ -105,6 +106,7 @@ export class BookingsService {
     private readonly stripeService: StripeService,
     private readonly notificationsService: NotificationsService,
     @Optional() private readonly pushNotifications?: PushNotificationsService,
+    @Optional() private readonly paymentsWebhookService?: PaymentsWebhookService,
   ) {
     this.holdMinutes = this.configService.get('BOOKING_HOLD_MINUTES', { infer: true });
   }
@@ -474,6 +476,8 @@ export class BookingsService {
         : {}),
     };
 
+    await this.syncPendingPayments({ customerId });
+
     const orderBy = this.buildBookingOrderBy(query.sortBy, query.sortOrder);
     const now = new Date();
     const [total, rows] = await Promise.all([
@@ -575,7 +579,7 @@ export class BookingsService {
   }
 
   async getBookingById(bookingId: string, userId: string): Promise<BookingResponseView> {
-    const booking = await this.prisma.booking.findUnique({
+    let booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
       include: bookingInclude,
     });
@@ -589,7 +593,44 @@ export class BookingsService {
       throw new ForbiddenException('You do not have access to this booking.');
     }
 
+    if (await this.syncPendingPayments({ id: booking.id })) {
+      booking =
+        (await this.prisma.booking.findUnique({
+          where: { id: bookingId },
+          include: bookingInclude,
+        })) ?? booking;
+    }
+
     return this.toView(booking, isCustomer, new Date());
+  }
+
+  /**
+   * Asks Stripe about bookings still awaiting payment, so a paid one never looks unpaid because its
+   * webhook is late. Returns true when one of them was paid.
+   */
+  private async syncPendingPayments(where: Prisma.BookingWhereInput): Promise<boolean> {
+    const reconciler = this.paymentsWebhookService;
+    if (!reconciler) {
+      return false;
+    }
+    const pending = await this.prisma.booking.findMany({
+      where: {
+        ...where,
+        status: BookingStatus.PENDING_PAYMENT,
+        payment: { is: { stripeCheckoutSessionId: { not: null } } },
+      },
+      select: { payment: { select: { stripeCheckoutSessionId: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    });
+    const paid = await Promise.all(
+      pending.map(({ payment }) =>
+        payment?.stripeCheckoutSessionId
+          ? reconciler.reconcileCheckoutSession(payment.stripeCheckoutSessionId)
+          : false,
+      ),
+    );
+    return paid.includes(true);
   }
 
   async cancelByCustomer(

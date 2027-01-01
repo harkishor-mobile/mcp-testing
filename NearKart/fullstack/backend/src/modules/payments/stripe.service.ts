@@ -93,14 +93,8 @@ export class StripeService {
   ): Promise<CreateCheckoutSessionOutput> {
     const client = this.requireClient();
 
-    const successUrl = this.successUrlTemplate.replace(
-      '{BOOKING_ID}',
-      encodeURIComponent(input.bookingId),
-    );
-    const cancelUrl = this.cancelUrlTemplate.replace(
-      '{BOOKING_ID}',
-      encodeURIComponent(input.bookingId),
-    );
+    const successUrl = this.buildReturnUrl(this.successUrlTemplate, input.bookingId);
+    const cancelUrl = this.buildReturnUrl(this.cancelUrlTemplate, input.bookingId);
     const expiresAtUnix = Math.floor(input.expiresAt.getTime() / 1000);
 
     try {
@@ -176,6 +170,19 @@ export class StripeService {
         'Unable to initialize payment session. Please try again.',
       );
     }
+  }
+
+  /**
+   * The result page needs the booking id, so it is added when the configured URL leaves it out.
+   * Plain text, because URL encoding would break Stripe's own {CHECKOUT_SESSION_ID} placeholder.
+   */
+  private buildReturnUrl(template: string, bookingId: string): string {
+    const id = encodeURIComponent(bookingId);
+    const url = template.replace('{BOOKING_ID}', id);
+    if (/[?&]bookingId=/.test(url)) {
+      return url;
+    }
+    return `${url}${url.includes('?') ? '&' : '?'}bookingId=${id}`;
   }
 
   async retrieveCheckoutSession(sessionId: string): Promise<Stripe.Checkout.Session> {

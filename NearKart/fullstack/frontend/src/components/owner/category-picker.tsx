@@ -51,7 +51,7 @@ export function CategoryPicker({
                   )
                 }
                 className={cn(
-                  'min-h-9 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 pointer-coarse:min-h-11',
+                  'min-h-9 pointer-coarse:min-h-11 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 pointer-coarse:min-h-11',
                   active
                     ? 'border-brand bg-brand text-brand-foreground'
                     : 'border-border bg-surface text-secondary hover:border-brand/40',

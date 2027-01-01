@@ -17,9 +17,12 @@ import type { CategoryItem } from '@/types/discovery';
 export function CategoriesBrowser({
   initialCategories,
   limit,
+  headingLevel: Heading = 'h3',
 }: {
   initialCategories?: CategoryItem[];
   limit?: number;
+  /** Use "h2" where the list sits directly under the page title. */
+  headingLevel?: 'h2' | 'h3';
 }) {
   const query = useQuery({
     queryKey: ['categories'],
@@ -72,20 +75,20 @@ export function CategoriesBrowser({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="nk-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((category) => (
         <Link
           key={category.id}
           href={`${routes.search}?category=${encodeURIComponent(category.slug)}`}
           className="group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 rounded-2xl"
         >
-          <Card className="flex h-full flex-col p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-nk-md">
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand transition-colors group-hover:bg-brand group-hover:text-brand-foreground">
+          <Card className="flex h-full flex-col p-6 nk-lift">
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand transition-[color,background-color,transform] duration-300 group-hover:scale-110 group-hover:bg-brand group-hover:text-brand-foreground">
               <CategoryIcon icon={category.icon} slug={category.slug} className="h-5 w-5" />
             </div>
-            <h3 className="font-display text-lg font-semibold text-foreground group-hover:text-brand">
+            <Heading className="font-display text-lg font-semibold text-foreground group-hover:text-brand">
               {category.name}
-            </h3>
+            </Heading>
             {category.description ? (
               <p className="mt-1.5 text-sm leading-relaxed text-secondary">
                 {category.description}

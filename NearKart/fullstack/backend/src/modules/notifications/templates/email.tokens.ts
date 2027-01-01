@@ -1,38 +1,39 @@
 import { escapeHtml } from '../../../common/utils/html-escape.util';
 
 /**
- * NearKart editorial email design tokens.
- * Values mirror the frozen NearKart Light/Dark brand palette for visual consistency
- * across web, transactional email, and future mobile communications.
+ * NearKart email design tokens.
+ * Values mirror the web light theme (frontend/src/styles/globals.css), vivid emerald,
+ * bright orange and cool neutrals. Keep both files in step.
  */
 export const EMAIL_COLORS = {
-  // Primary NearKart brand tokens
-  deepEucalyptus: '#1F4E46',
-  deepEucalyptusDark: '#163832',
-  warmAlabaster: '#FAF9F7',
-  terracotta: '#C88A5B',
-  terracottaBorder: '#B37547',
-  darkObsidian: '#0F1211',
-  luminousSage: '#4DA395',
-  bronze: '#DCA070',
+  // Brand
+  emerald: '#047857',
+  /** Header and footer panels; the web app uses the same value for its feature panel. */
+  emeraldDeep: '#064E3B',
+  emeraldLight: '#34D399',
+  canvas: '#F6F8FB',
+  orange: '#EA6A12',
+  orangeBorder: '#C2540A',
+  orangeLight: '#FDBA74',
+  ink: '#160A02',
 
-  // Supporting editorial surfaces & accessible inks
+  // Supporting surfaces and text
   cardBackground: '#FFFFFF',
-  softSageSurface: '#EFF5F3',
-  softSageBorder: '#CFE0DC',
-  softWarmSurface: '#F6F1EA',
-  softWarmBorder: '#E5D8C7',
-  softTerracottaSurface: '#FBF2EA',
-  softTerracottaBorder: '#EACBB2',
-  softErrorSurface: '#FDF2F0',
-  softErrorBorder: '#EAC8C2',
-  errorAccent: '#9A3D2E',
-  divider: '#E8E2D9',
-  textPrimary: '#1D2220',
-  textSecondary: '#4E5753',
-  textMuted: '#68716D',
-  footerText: '#DCE6E3',
-  footerMuted: '#B2C5BF',
+  softEmeraldSurface: '#D8F5E8',
+  softEmeraldBorder: '#9ADFC2',
+  softNeutralSurface: '#EDF1F6',
+  softNeutralBorder: '#D3DCE7',
+  softOrangeSurface: '#FFEEE0',
+  softOrangeBorder: '#F8C9A0',
+  softErrorSurface: '#FFE9E8',
+  softErrorBorder: '#F5BDBB',
+  errorAccent: '#C01C1C',
+  divider: '#DCE3EC',
+  textPrimary: '#0B1220',
+  textSecondary: '#3F4B5D',
+  textMuted: '#566276',
+  footerText: '#FFFFFF',
+  footerMuted: '#D1ECE1',
 } as const;
 
 export const EMAIL_FONTS = {

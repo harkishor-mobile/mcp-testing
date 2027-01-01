@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { strings } from '@/config/strings';
-import { formatDurationMinutes, formatInChicagoTime, formatUsdFromCents } from '@/lib/formatters';
+import { formatDurationMinutes, formatInChicagoTime, formatUsdFromCents, formatTimezone } from '@/lib/formatters';
 import { refundReasonLabel, refundStatusLabel } from '@/lib/status-labels';
 import type { BookingView } from '@/types/booking';
 
@@ -38,7 +38,7 @@ export function OwnerBookingDetailDialog({
             <BookingStatusBadge status={booking.status} />
           </DetailItem>
           <DetailItem label={strings.dashboard.appointmentLabel}>
-            {`${format(booking.startAt)} (${booking.timezone})`}
+            {`${format(booking.startAt)} (${formatTimezone(booking.timezone)})`}
           </DetailItem>
           <DetailItem label={strings.checkoutResult.totalLabel}>
             <span className="tabular-nums">{formatUsdFromCents(booking.totalCents)}</span>

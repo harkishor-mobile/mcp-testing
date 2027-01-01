@@ -12,6 +12,7 @@ import {
   EMAIL_LOGO_ATTACHMENT,
   type RenderedPremiumEmail,
 } from '../src/modules/notifications/templates';
+import { EMAIL_COLORS } from '../src/modules/notifications/templates/email.tokens';
 
 interface PreviewEntry {
   slug: string;
@@ -227,28 +228,29 @@ const galleryHtml = `<!DOCTYPE html>
   <title>NearKart — Email Template Design Preview (7 Templates)</title>
   <style>
     :root {
-      --eucalyptus: #1F4E46;
-      --eucalyptus-dark: #163832;
-      --alabaster: #FAF9F7;
-      --terracotta: #C88A5B;
-      --obsidian: #0F1211;
-      --sage: #4DA395;
-      --border: #E4DDD3;
-      --muted: #5E6763;
+      --emerald: ${EMAIL_COLORS.emeraldDeep};
+      --emerald-active: ${EMAIL_COLORS.emerald};
+      --canvas: ${EMAIL_COLORS.canvas};
+      --orange-light: ${EMAIL_COLORS.orangeLight};
+      --ink: ${EMAIL_COLORS.ink};
+      --emerald-light: ${EMAIL_COLORS.emeraldLight};
+      --border: ${EMAIL_COLORS.divider};
+      --muted: ${EMAIL_COLORS.textMuted};
+      --on-emerald-muted: ${EMAIL_COLORS.footerMuted};
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: var(--alabaster);
-      color: var(--obsidian);
+      background: var(--canvas);
+      color: var(--ink);
       min-height: 100vh;
       display: grid;
       grid-template-columns: 300px 1fr;
     }
     aside {
-      background: var(--eucalyptus);
-      color: var(--alabaster);
+      background: var(--emerald);
+      color: var(--canvas);
       padding: 24px 18px;
       border-right: 1px solid rgba(255,255,255,0.08);
       display: flex;
@@ -259,21 +261,21 @@ const galleryHtml = `<!DOCTYPE html>
       margin: 0;
       font-family: Fraunces, Georgia, serif;
       font-size: 22px;
-      color: var(--alabaster);
+      color: var(--canvas);
     }
     .brand p {
       margin: 4px 0 0;
       font-size: 11px;
       letter-spacing: 1.2px;
       text-transform: uppercase;
-      color: #DCA070;
+      color: var(--orange-light);
       font-weight: 600;
     }
     .group-title {
       font-size: 10px;
       letter-spacing: 1.3px;
       text-transform: uppercase;
-      color: #B2C5BF;
+      color: var(--on-emerald-muted);
       margin: 8px 8px 6px;
       font-weight: 700;
     }
@@ -282,7 +284,7 @@ const galleryHtml = `<!DOCTYPE html>
       text-align: left;
       background: transparent;
       border: 1px solid transparent;
-      color: #E7EFEC;
+      color: var(--canvas);
       padding: 10px 12px;
       border-radius: 10px;
       cursor: pointer;
@@ -296,9 +298,9 @@ const galleryHtml = `<!DOCTYPE html>
     }
     .nav-btn:hover { background: rgba(255,255,255,0.07); }
     .nav-btn.active {
-      background: var(--eucalyptus-dark);
-      border-color: var(--sage);
-      color: #FFFFFF;
+      background: var(--emerald-active);
+      border-color: var(--emerald-light);
+      color: ${EMAIL_COLORS.cardBackground};
       font-weight: 600;
     }
     .badge {
@@ -308,8 +310,8 @@ const galleryHtml = `<!DOCTYPE html>
       width: 22px;
       height: 22px;
       border-radius: 6px;
-      background: rgba(200,138,91,0.22);
-      color: #DCA070;
+      background: rgba(243,179,134,0.18);
+      color: var(--orange-light);
       font-size: 11px;
       font-weight: 700;
       flex-shrink: 0;
@@ -320,7 +322,7 @@ const galleryHtml = `<!DOCTYPE html>
       min-width: 0;
     }
     header.toolbar {
-      background: #FFFFFF;
+      background: ${EMAIL_COLORS.cardBackground};
       border-bottom: 1px solid var(--border);
       padding: 16px 24px;
       display: flex;
@@ -333,7 +335,7 @@ const galleryHtml = `<!DOCTYPE html>
       margin: 0;
       font-family: Fraunces, Georgia, serif;
       font-size: 20px;
-      color: var(--eucalyptus);
+      color: var(--emerald);
     }
     .meta p {
       margin: 4px 0 0;
@@ -343,7 +345,7 @@ const galleryHtml = `<!DOCTYPE html>
     .controls {
       display: flex;
       gap: 6px;
-      background: var(--alabaster);
+      background: var(--canvas);
       padding: 4px;
       border-radius: 10px;
       border: 1px solid var(--border);
@@ -359,17 +361,17 @@ const galleryHtml = `<!DOCTYPE html>
       cursor: pointer;
     }
     .mode-btn.active {
-      background: var(--eucalyptus);
-      color: #FFFFFF;
+      background: var(--emerald);
+      color: ${EMAIL_COLORS.cardBackground};
     }
     .note {
       margin: 14px 24px 0;
       padding: 10px 14px;
       border-radius: 10px;
-      background: #FBF2EA;
-      border: 1px solid #EACBB2;
+      background: ${EMAIL_COLORS.softOrangeSurface};
+      border: 1px solid ${EMAIL_COLORS.softOrangeBorder};
       font-size: 12px;
-      color: #5C4330;
+      color: var(--ink);
     }
     .stage {
       flex: 1;
@@ -385,7 +387,7 @@ const galleryHtml = `<!DOCTYPE html>
       height: 920px;
       border: 1px solid var(--border);
       border-radius: 16px;
-      background: var(--alabaster);
+      background: var(--canvas);
       box-shadow: 0 10px 30px rgba(15,18,17,0.08);
       transition: width 180ms ease;
     }
@@ -398,23 +400,23 @@ const galleryHtml = `<!DOCTYPE html>
       max-width: 100%;
       margin: 0;
       padding: 24px;
-      background: #FFFFFF;
+      background: ${EMAIL_COLORS.cardBackground};
       border: 1px solid var(--border);
       border-radius: 16px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 13px;
       line-height: 1.6;
       white-space: pre-wrap;
-      color: var(--obsidian);
+      color: var(--ink);
     }
     .raw-links {
       font-size: 11px;
-      color: #B2C5BF;
+      color: var(--on-emerald-muted);
       border-top: 1px solid rgba(178,197,191,0.22);
       padding-top: 12px;
       margin-top: auto;
     }
-    .raw-links a { color: #DCA070; }
+    .raw-links a { color: var(--orange-light); }
     @media (max-width: 900px) {
       body { grid-template-columns: 1fr; }
       aside { flex-direction: column; }

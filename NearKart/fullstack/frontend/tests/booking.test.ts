@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ApiClientError, api } from '@/lib/api-client';
 import { executeWithCheckoutRetry } from '@/lib/api/bookings';
+import nextConfig from '../next.config';
 import {
+  groupSlotsByDayPart,
   addDaysToYmd,
   computeCancellationCutoffIso,
   deriveCheckoutResultState,
@@ -232,6 +234,36 @@ describe('booking-helpers (NK-13)', () => {
     assert.equal(
       formatHoldRemaining('2027-01-01T11:59:00.000Z', Date.parse('2027-01-01T12:00:00.000Z')),
       null,
+    );
+  });
+});
+
+describe('groupSlotsByDayPart', () => {
+  it('groups open times by the studio clock, keeps order, and drops empty parts', () => {
+    const slots = ['15:00', '16:30', '17:00', '23:30'].map((time) => ({
+      startAtUtc: `2027-01-15T${time}:00.000Z`,
+    }));
+    // Austin is UTC-6 in January.
+    assert.deepEqual(
+      groupSlotsByDayPart(slots, 'America/Chicago').map((group) => [group.part, group.slots.length]),
+      [
+        ['morning', 3],
+        ['evening', 1],
+      ],
+    );
+    assert.deepEqual(groupSlotsByDayPart([], 'America/Chicago'), []);
+  });
+});
+
+describe('older Stripe return addresses', () => {
+  it('lead to the result page instead of a 404', async () => {
+    const redirects = (await nextConfig.redirects?.()) ?? [];
+    assert.deepEqual(
+      redirects.map(({ source, destination }) => [source, destination]),
+      [
+        ['/booking/success', '/checkout/result'],
+        ['/booking/cancel', '/checkout/result?cancelled=true'],
+      ],
     );
   });
 });

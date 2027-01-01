@@ -4,86 +4,128 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
- * NearKart Design Tokens — Luxury Beauty & Wellness Palette
- * Light: Warm Alabaster · Deep Eucalyptus · Champagne Terracotta
- * Dark:  Obsidian Charcoal · Luminous Sage · Burnished Bronze
+ * NearKart Design Tokens
+ * Light: crisp cool white, vivid emerald, bright orange highlights
+ * Dark:  charcoal, luminous emerald, warm orange highlights
+ * Text pairs meet WCAG AA (4.5:1); field outlines and the ring meet 3:1.
  * ============================================================================ */
 :root {
-  --nk-background: #faf9f7;
+  --nk-background: #f6f8fb;
   --nk-surface: #ffffff;
   --nk-surface-elevated: #ffffff;
-  --nk-surface-muted: #f3f0ec;
-  --nk-border: #e6e0d8;
-  --nk-border-strong: #d5ccc0;
+  --nk-surface-muted: #edf1f6;
+  --nk-border: #dce3ec;
+  --nk-border-strong: #b6c2d1;
+  /* Outline of inputs, selects and textareas: at least 3:1 against every surface. */
+  --nk-border-field: #78879a;
 
-  --nk-text-primary: #1c1917;
-  --nk-text-secondary: #57534e;
-  --nk-text-muted: #78716c;
+  --nk-text-primary: #0b1220;
+  --nk-text-secondary: #3f4b5d;
+  --nk-text-muted: #566276;
 
-  --nk-brand: #1f4e46;
-  --nk-brand-hover: #163a34;
-  --nk-brand-soft: #e6f0ee;
+  --nk-brand: #047857;
+  --nk-brand-hover: #065f46;
+  --nk-brand-soft: #d8f5e8;
   --nk-brand-foreground: #ffffff;
 
-  --nk-accent: #c88a5b;
-  --nk-accent-hover: #b27548;
-  --nk-accent-soft: #f7ece3;
-  --nk-accent-foreground: #1c1917;
+  /* Brand gradient: filled buttons, the active step and headline highlights. */
+  --nk-brand-gradient: linear-gradient(110deg, #047857 0%, #0f766e 50%, #065f46 100%);
+  --nk-text-gradient: linear-gradient(100deg, #047857, #0e7490);
+  --nk-brand-glow: 0 8px 22px -8px rgb(4 120 87 / 0.55);
+  --nk-blob-brand: rgb(16 185 129 / 0.26);
+  --nk-blob-accent: rgb(249 115 22 / 0.2);
 
-  --nk-success: #15803d;
-  --nk-success-soft: #ecfdf3;
-  --nk-warning: #b45309;
-  --nk-warning-soft: #fffbeb;
-  --nk-danger: #b91c1c;
-  --nk-danger-soft: #fef2f2;
-  --nk-info: #1d4ed8;
-  --nk-info-soft: #eff6ff;
+  --nk-accent: #ea6a12;
+  --nk-accent-hover: #f98032;
+  /* Orange for text and icons; plain accent is for fills and stars. */
+  --nk-accent-strong: #ad4107;
+  --nk-accent-soft: #ffeee0;
+  --nk-accent-foreground: #160a02;
 
-  --nk-ring: #1f4e46;
-  --nk-shadow-sm: 0 1px 2px 0 rgb(28 25 23 / 0.05);
-  --nk-shadow-md: 0 6px 20px -4px rgb(28 25 23 / 0.08), 0 2px 6px -2px rgb(28 25 23 / 0.04);
-  --nk-shadow-lg: 0 16px 40px -10px rgb(28 25 23 / 0.14), 0 4px 12px -4px rgb(28 25 23 / 0.06);
-  --nk-hero-glow: radial-gradient(60% 50% at 75% 20%, rgb(200 138 91 / 0.14), transparent 70%),
-    radial-gradient(50% 45% at 15% 15%, rgb(31 78 70 / 0.1), transparent 70%);
+  --nk-success: #116a37;
+  --nk-success-soft: #dcf7e5;
+  --nk-warning: #8a4b00;
+  --nk-warning-soft: #fff1cc;
+  --nk-danger: #c01c1c;
+  --nk-danger-hover: #991515;
+  --nk-danger-soft: #ffe9e8;
+  --nk-danger-foreground: #ffffff;
+  --nk-info: #1d4fd7;
+  --nk-info-soft: #e4edff;
+
+  --nk-ring: #047857;
+  --nk-overlay: rgb(11 18 32 / 0.55);
+  --nk-shadow-sm: 0 1px 2px 0 rgb(15 27 51 / 0.06), 0 1px 3px 0 rgb(15 27 51 / 0.05);
+  --nk-shadow-md: 0 10px 28px -8px rgb(15 27 51 / 0.16), 0 3px 8px -3px rgb(15 27 51 / 0.07);
+  --nk-shadow-lg: 0 24px 56px -14px rgb(15 27 51 / 0.24), 0 6px 16px -6px rgb(15 27 51 / 0.1);
+  --nk-hero-glow: linear-gradient(180deg, rgb(4 120 87 / 0.07), transparent 65%);
+
+  /* Emerald feature panel: the same in both themes. */
+  --nk-feature: #064e3b;
+  --nk-feature-border: #0f766e;
+  --nk-feature-foreground: #ffffff;
+  --nk-feature-muted: #d1ece1;
+  --nk-feature-accent: #fdba74;
+  --nk-feature-glow: radial-gradient(45% 90% at 100% 0%, rgb(234 106 18 / 0.34), transparent 70%),
+    linear-gradient(120deg, #064e3b, #0b5f58);
+
+  /* Motion: one set of speeds and curves for the whole app. */
+  --nk-duration-fast: 160ms;
+  --nk-duration-base: 240ms;
+  --nk-duration-slow: 420ms;
+  --nk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --nk-ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
 
 .dark {
-  --nk-background: #0f1211;
-  --nk-surface: #161b19;
-  --nk-surface-elevated: #1c2320;
-  --nk-surface-muted: #212926;
-  --nk-border: #2c3531;
-  --nk-border-strong: #3a4640;
+  --nk-background: #0a0d13;
+  --nk-surface: #131923;
+  --nk-surface-elevated: #1a222e;
+  --nk-surface-muted: #202a38;
+  --nk-border: #2b3646;
+  --nk-border-strong: #46556b;
+  /* Outline of inputs, selects and textareas: at least 3:1 against every surface. */
+  --nk-border-field: #74849b;
 
-  --nk-text-primary: #f5f2ed;
-  --nk-text-secondary: #c7c1b8;
-  --nk-text-muted: #989289;
+  --nk-text-primary: #f5f8fc;
+  --nk-text-secondary: #c5cfdd;
+  --nk-text-muted: #9dabbf;
 
-  --nk-brand: #4da395;
-  --nk-brand-hover: #62b6a8;
-  --nk-brand-soft: #1a2f2b;
-  --nk-brand-foreground: #091412;
+  --nk-brand: #34d399;
+  --nk-brand-hover: #6ee7b7;
+  --nk-brand-soft: #0d3a2e;
+  --nk-brand-foreground: #03150e;
 
-  --nk-accent: #dca070;
-  --nk-accent-hover: #e5b186;
-  --nk-accent-soft: #2e241b;
-  --nk-accent-foreground: #1c1917;
+  --nk-brand-gradient: linear-gradient(110deg, #34d399 0%, #2dd4bf 50%, #6ee7b7 100%);
+  --nk-text-gradient: linear-gradient(100deg, #34d399, #22d3ee);
+  --nk-brand-glow: 0 8px 24px -8px rgb(52 211 153 / 0.5);
+  --nk-blob-brand: rgb(16 185 129 / 0.24);
+  --nk-blob-accent: rgb(251 139 60 / 0.16);
+
+  --nk-accent: #fb8b3c;
+  --nk-accent-hover: #fda766;
+  /* Orange for text and icons; plain accent is for fills and stars. */
+  --nk-accent-strong: #fdaa6b;
+  --nk-accent-soft: #40230f;
+  --nk-accent-foreground: #160a02;
 
   --nk-success: #4ade80;
-  --nk-success-soft: #11261a;
+  --nk-success-soft: #103a22;
   --nk-warning: #fbbf24;
-  --nk-warning-soft: #2b2110;
-  --nk-danger: #f87171;
-  --nk-danger-soft: #2b1515;
-  --nk-info: #60a5fa;
-  --nk-info-soft: #142033;
+  --nk-warning-soft: #3d2e08;
+  --nk-danger: #ff8f8f;
+  --nk-danger-hover: #ffb0b0;
+  --nk-danger-soft: #451b1f;
+  --nk-danger-foreground: #2b0606;
+  --nk-info: #8ab8ff;
+  --nk-info-soft: #172f57;
 
-  --nk-ring: #4da395;
-  --nk-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
-  --nk-shadow-md: 0 8px 24px -4px rgb(0 0 0 / 0.45);
-  --nk-shadow-lg: 0 20px 48px -12px rgb(0 0 0 / 0.6);
-  --nk-hero-glow: radial-gradient(60% 50% at 75% 20%, rgb(220 160 112 / 0.14), transparent 70%),
-    radial-gradient(50% 45% at 15% 15%, rgb(77 163 149 / 0.16), transparent 70%);
+  --nk-ring: #34d399;
+  --nk-overlay: rgb(2 4 8 / 0.74);
+  --nk-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --nk-shadow-md: 0 8px 24px -4px rgb(0 0 0 / 0.5);
+  --nk-shadow-lg: 0 20px 48px -12px rgb(0 0 0 / 0.65);
+  --nk-hero-glow: linear-gradient(180deg, rgb(52 211 153 / 0.07), transparent 65%);
 }
 
 @theme inline {
@@ -93,6 +135,7 @@
   --color-surface-muted: var(--nk-surface-muted);
   --color-border: var(--nk-border);
   --color-border-strong: var(--nk-border-strong);
+  --color-border-field: var(--nk-border-field);
 
   --color-foreground: var(--nk-text-primary);
   --color-secondary: var(--nk-text-secondary);
@@ -105,6 +148,7 @@
 
   --color-accent: var(--nk-accent);
   --color-accent-hover: var(--nk-accent-hover);
+  --color-accent-strong: var(--nk-accent-strong);
   --color-accent-soft: var(--nk-accent-soft);
   --color-accent-foreground: var(--nk-accent-foreground);
 
@@ -113,9 +157,20 @@
   --color-warning: var(--nk-warning);
   --color-warning-soft: var(--nk-warning-soft);
   --color-danger: var(--nk-danger);
+  --color-danger-hover: var(--nk-danger-hover);
   --color-danger-soft: var(--nk-danger-soft);
+  --color-danger-foreground: var(--nk-danger-foreground);
   --color-info: var(--nk-info);
   --color-info-soft: var(--nk-info-soft);
+
+  --color-overlay: var(--nk-overlay);
+  --color-feature-foreground: var(--nk-feature-foreground);
+  --color-feature-muted: var(--nk-feature-muted);
+  --color-feature-accent: var(--nk-feature-accent);
+
+  /* Every `transition-*` utility uses the shared speed and curve unless it says otherwise. */
+  --default-transition-duration: var(--nk-duration-fast);
+  --default-transition-timing-function: var(--nk-ease-out);
 
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
@@ -125,8 +180,16 @@
   --shadow-nk-lg: var(--nk-shadow-lg);
 }
 
+@layer base {
+  /* The gap inside offset focus rings follows the theme instead of staying white. */
+  *, *::before, *::after {
+    --tw-ring-offset-color: var(--nk-background);
+  }
+}
+
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
 }
 
 body {
@@ -136,8 +199,23 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+::selection {
+  background-color: var(--nk-brand);
+  color: var(--nk-brand-foreground);
+}
+
 .nk-hero-backdrop {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background-image: var(--nk-hero-glow);
+}
+
+.nk-feature-panel {
+  border: 1px solid var(--nk-feature-border);
+  background-color: var(--nk-feature);
+  background-image: var(--nk-feature-glow);
+  color: var(--nk-feature-foreground);
 }
 
 /* ============================================================================
@@ -148,13 +226,19 @@ body {
   to { opacity: 1; }
 }
 
+/* Its own name, so it still runs on an element that already played the page transition. */
+@keyframes nk-content-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @keyframes nk-fade-out {
   from { opacity: 1; }
   to { opacity: 0; }
 }
 
 @keyframes nk-fade-up {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
@@ -183,24 +267,174 @@ body {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes nk-popover-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.97); }
+}
+
+@keyframes nk-message-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @keyframes nk-shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
 
-.nk-animate-fade-up {
-  animation: nk-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes nk-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-6%, 10%, 0) scale(1.15); }
 }
 
-.nk-dialog-overlay[data-state="open"] { animation: nk-fade-in 180ms ease-out; }
-.nk-dialog-overlay[data-state="closed"] { animation: nk-fade-out 140ms ease-in; }
-.nk-dialog-content[data-state="open"] { animation: nk-dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1); }
-.nk-dialog-content[data-state="closed"] { animation: nk-dialog-out 140ms ease-in; }
+@keyframes nk-pop-in {
+  0% { opacity: 0; transform: scale(0.5); }
+  65% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
 
-.nk-sheet-content[data-state="open"] { animation: nk-sheet-in-right 240ms cubic-bezier(0.16, 1, 0.3, 1); }
-.nk-sheet-content[data-state="closed"] { animation: nk-sheet-out-right 180ms ease-in; }
+@keyframes nk-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
 
-.nk-popover-content[data-state="open"] { animation: nk-popover-in 150ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes nk-ripple {
+  from { opacity: 0.55; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.9); }
+}
+
+/* Page transition: each page's own content fades and rises in when it is inserted. Dashboards keep
+ * their sidebar still and move only the section beside it. Nothing waits for it. */
+main > *:not(.nk-shell) {
+  animation: nk-fade-in var(--nk-duration-slow) var(--nk-ease-out) backwards;
+}
+
+/* Content that replaces a loading skeleton, a tab panel, or a dashboard section. */
+.nk-animate-in,
+main > .nk-animate-in {
+  animation: nk-content-in var(--nk-duration-slow) var(--nk-ease-out) backwards;
+}
+
+.nk-animate-fade-up {
+  animation: nk-fade-up var(--nk-duration-slow) var(--nk-ease-out) backwards;
+}
+
+/* Cards and rows arrive one after another. They can be clicked from the first frame. */
+.nk-stagger > * {
+  animation: nk-fade-up 520ms var(--nk-ease-out) backwards;
+}
+.nk-stagger > :nth-child(2) { animation-delay: 70ms; }
+.nk-stagger > :nth-child(3) { animation-delay: 140ms; }
+.nk-stagger > :nth-child(4) { animation-delay: 210ms; }
+.nk-stagger > :nth-child(5) { animation-delay: 280ms; }
+.nk-stagger > :nth-child(n + 6) { animation-delay: 340ms; }
+
+/* Sections rise into place while scrolling, in browsers that support scroll timelines. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    main .nk-reveal {
+      animation: nk-fade-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+
+/* A card that can be opened lifts toward the pointer. */
+.nk-lift {
+  transition: transform var(--nk-duration-base) var(--nk-ease-out),
+    border-color var(--nk-duration-base) var(--nk-ease-out),
+    box-shadow var(--nk-duration-base) var(--nk-ease-out);
+}
+.nk-lift:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--nk-brand) 55%, transparent);
+  box-shadow: var(--nk-shadow-md);
+}
+
+/* Filled buttons and active steps: the gradient slides on hover. */
+.nk-brand-fill {
+  background-color: var(--nk-brand);
+  background-image: var(--nk-brand-gradient);
+  background-size: 220% 100%;
+  background-position: 0% 0;
+}
+.nk-brand-fill:hover {
+  background-position: 100% 0;
+  box-shadow: var(--nk-brand-glow);
+}
+
+.nk-text-gradient {
+  background-image: var(--nk-text-gradient);
+  background-clip: text;
+  color: transparent;
+}
+
+/* Soft color that drifts slowly behind the hero. */
+.nk-hero-backdrop::before,
+.nk-hero-backdrop::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 9999px;
+  filter: blur(70px);
+  pointer-events: none;
+  animation: nk-drift 12s ease-in-out infinite alternate;
+}
+.nk-hero-backdrop::before {
+  top: -8rem;
+  right: -6rem;
+  width: 30rem;
+  height: 30rem;
+  background: var(--nk-blob-brand);
+}
+.nk-hero-backdrop::after {
+  bottom: -10rem;
+  right: 22%;
+  width: 24rem;
+  height: 24rem;
+  background: var(--nk-blob-accent);
+  animation-duration: 16s;
+  animation-direction: alternate-reverse;
+}
+
+/* Confirmed booking: the circle pops in, one ring spreads, the check is drawn. */
+.nk-success-mark {
+  position: relative;
+  animation: nk-pop-in 520ms var(--nk-ease-out) backwards;
+}
+.nk-success-mark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid var(--nk-success);
+  opacity: 0;
+  animation: nk-ripple 900ms var(--nk-ease-out) 320ms;
+}
+.nk-success-mark path {
+  stroke-dasharray: 1;
+  animation: nk-draw 420ms var(--nk-ease-out) 260ms backwards;
+}
+
+/* Form messages and alerts. */
+.nk-animate-message {
+  animation: nk-message-in var(--nk-duration-base) var(--nk-ease-out) backwards;
+}
+
+.nk-dialog-overlay[data-state="open"] { animation: nk-fade-in var(--nk-duration-base) var(--nk-ease-out); }
+.nk-dialog-overlay[data-state="closed"] { animation: nk-fade-out var(--nk-duration-fast) var(--nk-ease-in) forwards; }
+.nk-dialog-content[data-state="open"] { animation: nk-dialog-in var(--nk-duration-base) var(--nk-ease-out); }
+.nk-dialog-content[data-state="closed"] { animation: nk-dialog-out var(--nk-duration-fast) var(--nk-ease-in) forwards; }
+
+.nk-sheet-content[data-state="open"] { animation: nk-sheet-in-right var(--nk-duration-slow) var(--nk-ease-out); }
+.nk-sheet-content[data-state="closed"] { animation: nk-sheet-out-right var(--nk-duration-base) var(--nk-ease-in) forwards; }
+
+/* Menus, selects and tooltips open from the side of their trigger. Tooltips use the "-open" states. */
+.nk-popover-content { transform-origin: var(--radix-popper-transform-origin); }
+.nk-popover-content[data-state="open"],
+.nk-popover-content[data-state$="-open"] { animation: nk-popover-in var(--nk-duration-fast) var(--nk-ease-out); }
+.nk-popover-content[data-state="closed"] { animation: nk-popover-out 100ms var(--nk-ease-in) forwards; }
 
 .nk-skeleton {
   background: linear-gradient(
@@ -217,6 +451,7 @@ body {
   html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

@@ -51,3 +51,8 @@ export function formatDurationMinutes(minutes: number): string {
 export function formatDistanceMiles(miles: number): string {
   return `${miles.toFixed(1)} mi`;
 }
+
+/** Shows the market's timezone by its everyday name ("Austin time") instead of its technical id. */
+export function formatTimezone(timezone: string): string {
+  return timezone === siteConfig.timezone ? siteConfig.timezoneLabel : timezone;
+}

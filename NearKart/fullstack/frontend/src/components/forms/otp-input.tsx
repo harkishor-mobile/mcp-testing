@@ -167,7 +167,7 @@ export function OtpInput({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={`${groupId}-0`} className="text-sm font-medium text-foreground">
+        <label id={`${groupId}-label`} htmlFor={`${groupId}-0`} className="text-sm font-medium text-foreground">
           {label}
         </label>
         {allowCopy && complete ? (
@@ -176,7 +176,7 @@ export function OtpInput({
             onClick={() => void handleCopy()}
             disabled={disabled}
             aria-label={copied ? strings.auth.otpCopied : strings.auth.otpCopy}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-brand transition-colors hover:bg-brand-soft pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
           >
             {copied ? (
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -190,7 +190,7 @@ export function OtpInput({
 
       <div
         role="group"
-        aria-labelledby={`${groupId}-0`}
+        aria-labelledby={`${groupId}-label`}
         aria-describedby={describedBy}
         className="grid grid-cols-6 gap-2 sm:gap-2.5"
       >
@@ -217,28 +217,28 @@ export function OtpInput({
             onKeyDown={(event) => handleKeyDown(index, event)}
             className={cn(
               'h-12 w-full rounded-xl border bg-background text-center font-mono text-xl font-bold tabular-nums text-foreground transition-colors sm:h-14 sm:text-2xl',
-              'focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25',
+              'focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
               'disabled:cursor-not-allowed disabled:opacity-60',
               error
-                ? 'border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20'
+                ? 'border-danger focus-visible:border-danger focus-visible:ring-danger'
                 : digit
-                  ? 'border-primary/70 bg-primary/5'
-                  : 'border-border',
+                  ? 'border-brand bg-brand-soft'
+                  : 'border-border-field',
             )}
           />
         ))}
       </div>
 
       {error ? (
-        <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
+        <p id={errorId} role="alert" className="nk-animate-message text-xs font-medium text-danger">
           {error}
         </p>
       ) : copyError ? (
-        <p role="alert" className="text-xs font-medium text-destructive">
+        <p role="alert" className="nk-animate-message text-xs font-medium text-danger">
           {strings.auth.otpCopyFailed}
         </p>
       ) : hint ? (
-        <p id={hintId} className="text-xs text-muted-foreground">
+        <p id={hintId} className="text-xs text-muted">
           {hint}
         </p>
       ) : null}

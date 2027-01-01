@@ -82,8 +82,8 @@ describe('NearKart Minimal Email Template System (NK-21 UX Refactor)', () => {
     expect(rendered).toHaveLength(8);
 
     for (const email of rendered) {
-      expect(email.html).toContain(EMAIL_COLORS.deepEucalyptus);
-      expect(email.html).toContain(EMAIL_COLORS.warmAlabaster);
+      expect(email.html).toContain(EMAIL_COLORS.emerald);
+      expect(email.html).toContain(EMAIL_COLORS.canvas);
       expect(email.html).toContain('role="presentation"');
       expect(email.html).toContain('NearKart');
       expect(email.html).toContain('Best regards,');

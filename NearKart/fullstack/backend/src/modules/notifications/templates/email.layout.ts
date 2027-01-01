@@ -14,14 +14,14 @@ export interface EmailLayoutOptions {
   preheader: string;
   contentHtml: string;
   brand?: EmailBrandOptions;
-  /** Optional thin accent stripe below header (defaults to Terracotta). */
+  /** Optional thin accent stripe below header (defaults to orange). */
   headerAccentColor?: string;
 }
 
 /** The header logo is the inline attachment, unless a hosted HTTPS copy is configured. */
 function renderBrandLogo(logoUrl: string | null): string {
   const src = logoUrl ?? `cid:${EMAIL_LOGO_CID}`;
-  return `<img src="${escapeHtml(src)}" alt="${EMAIL_BRAND.name} logo" width="62" height="32" style="display:block;width:62px;height:32px;border-radius:8px;border:1px solid rgba(250,249,247,0.24);" />`;
+  return `<img src="${escapeHtml(src)}" alt="${EMAIL_BRAND.name} logo" width="62" height="32" style="display:block;width:62px;height:32px;border-radius:8px;border:1px solid rgba(253,244,229,0.24);" />`;
 }
 
 /**
@@ -45,7 +45,7 @@ function renderSocialLinks(socialLinks?: EmailSocialLink[]): string {
       ${safeLinks
         .map(
           (item, idx) => `<td style="padding:0 ${idx === safeLinks.length - 1 ? '0' : '8px'} 0 0;">
-            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(item.label)}" style="display:inline-block;padding:5px 10px;border-radius:999px;border:1px solid ${EMAIL_COLORS.luminousSage};background-color:${EMAIL_COLORS.deepEucalyptusDark};font-family:${EMAIL_FONTS.body};font-size:11px;font-weight:600;line-height:14px;color:${EMAIL_COLORS.warmAlabaster};text-decoration:none;">${escapeHtml(item.label)}</a>
+            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(item.label)}" style="display:inline-block;padding:5px 10px;border-radius:999px;border:1px solid ${EMAIL_COLORS.emeraldLight};background-color:${EMAIL_COLORS.emerald};font-family:${EMAIL_FONTS.body};font-size:11px;font-weight:600;line-height:14px;color:${EMAIL_COLORS.canvas};text-decoration:none;">${escapeHtml(item.label)}</a>
           </td>`,
         )
         .join('')}
@@ -61,7 +61,7 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
   const brand = options.brand ?? {};
   const logoUrl = sanitizeHttpsUrl(brand.logoUrl);
   const copyrightYear = brand.copyrightYear ?? new Date().getUTCFullYear();
-  const accentColor = options.headerAccentColor ?? EMAIL_COLORS.terracotta;
+  const accentColor = options.headerAccentColor ?? EMAIL_COLORS.orange;
   const safePreheader = escapeHtml(options.preheader);
   const safeSubject = escapeHtml(options.subject);
   const socialHtml = renderSocialLinks(brand.socialLinks);
@@ -69,7 +69,7 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
   const helpUrl = sanitizeActionUrl(brand.helpUrl);
 
   const supportLine = helpUrl
-    ? `<p style="margin:8px 0 0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${EMAIL_COLORS.footerMuted};">Need help? <a href="${escapeHtml(helpUrl)}" target="_blank" rel="noopener noreferrer" style="color:${EMAIL_COLORS.bronze};text-decoration:underline;">${EMAIL_BRAND.helpLinkLabel}</a></p>`
+    ? `<p style="margin:8px 0 0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${EMAIL_COLORS.footerMuted};">Need help? <a href="${escapeHtml(helpUrl)}" target="_blank" rel="noopener noreferrer" style="color:${EMAIL_COLORS.orangeLight};text-decoration:underline;">${EMAIL_BRAND.helpLinkLabel}</a></p>`
     : '';
 
   return `<!DOCTYPE html>
@@ -95,7 +95,7 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
     body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
     img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
-    body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: ${EMAIL_COLORS.warmAlabaster}; }
+    body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: ${EMAIL_COLORS.canvas}; }
     @media screen and (max-width: 600px) {
       .nk-container { width: 100% !important; max-width: 100% !important; border-radius: 14px !important; }
       .nk-outer-pad { padding: 12px 10px !important; }
@@ -109,12 +109,12 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
     }
   </style>
 </head>
-<body style="margin:0;padding:0;background-color:${EMAIL_COLORS.warmAlabaster};font-family:${EMAIL_FONTS.body};color:${EMAIL_COLORS.textPrimary};">
+<body style="margin:0;padding:0;background-color:${EMAIL_COLORS.canvas};font-family:${EMAIL_FONTS.body};color:${EMAIL_COLORS.textPrimary};">
   <div style="display:none;font-size:1px;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;mso-hide:all;">
     ${safePreheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
   </div>
 
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:${EMAIL_COLORS.warmAlabaster};border-collapse:collapse;">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:${EMAIL_COLORS.canvas};border-collapse:collapse;">
     <tr>
       <td align="center" class="nk-outer-pad" style="padding:32px 16px;">
         <!--[if (gte mso 9)|(IE)]>
@@ -126,14 +126,14 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
 
           <!-- Header -->
           <tr>
-            <td class="nk-header-pad" style="background-color:${EMAIL_COLORS.deepEucalyptus};padding:22px 36px;border-radius:16px 16px 0 0;">
+            <td class="nk-header-pad" style="background-color:${EMAIL_COLORS.emeraldDeep};padding:22px 36px;border-radius:16px 16px 0 0;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;">
                 <tr>
                   <td align="left" valign="middle" width="74" style="width:74px;padding:0;">
                     ${renderBrandLogo(logoUrl)}
                   </td>
                   <td align="left" valign="middle" style="padding:0;">
-                    <span style="font-family:${EMAIL_FONTS.heading};font-size:20px;font-weight:700;line-height:24px;color:${EMAIL_COLORS.warmAlabaster};">
+                    <span style="font-family:${EMAIL_FONTS.heading};font-size:20px;font-weight:700;line-height:24px;color:${EMAIL_COLORS.canvas};">
                       ${EMAIL_BRAND.name}
                     </span>
                   </td>
@@ -156,9 +156,9 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
 
           <!-- Footer -->
           <tr>
-            <td class="nk-footer-pad" style="background-color:${EMAIL_COLORS.deepEucalyptus};padding:24px 36px;border-radius:0 0 16px 16px;text-align:center;">
+            <td class="nk-footer-pad" style="background-color:${EMAIL_COLORS.emeraldDeep};padding:24px 36px;border-radius:0 0 16px 16px;text-align:center;">
               ${socialHtml}
-              <div style="font-family:${EMAIL_FONTS.heading};font-size:14px;font-weight:700;line-height:20px;color:${EMAIL_COLORS.bronze};">
+              <div style="font-family:${EMAIL_FONTS.heading};font-size:14px;font-weight:700;line-height:20px;color:${EMAIL_COLORS.orangeLight};">
                 ${EMAIL_BRAND.footerTagline}
               </div>
               <p style="margin:6px 0 0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${EMAIL_COLORS.footerText};">

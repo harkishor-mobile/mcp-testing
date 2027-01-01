@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { strings } from '@/config/strings';
 import { ApiClientError } from '@/lib/api-client';
 import { ownerApi } from '@/lib/api/dashboard';
@@ -108,14 +109,14 @@ export function OwnerBookingActionDialog({
         {action.type === 'cancel' ? (
           <div>
             <Label htmlFor="owner-cancel-reason">{strings.owner.ownerCancelReasonLabel}</Label>
-            <textarea
+            <Textarea
               id="owner-cancel-reason"
               rows={2}
               maxLength={500}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder={strings.owner.ownerCancelReasonPlaceholder}
-              className="mt-1.5 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="mt-1.5"
             />
           </div>
         ) : null}

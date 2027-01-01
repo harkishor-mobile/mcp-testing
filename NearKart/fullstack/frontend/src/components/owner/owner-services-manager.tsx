@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { strings } from '@/config/strings';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { ApiClientError } from '@/lib/api-client';
@@ -273,7 +274,7 @@ export function OwnerServicesManager() {
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="nk-animate-in space-y-3">
           {items.map((svc, idx) => (
             <Card key={svc.id} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-start gap-4">
@@ -310,7 +311,7 @@ export function OwnerServicesManager() {
                       size="icon"
                       variant="ghost"
                       disabled={idx === 0 || reordering}
-                      aria-label={strings.owner.moveUp}
+                      aria-label={`${strings.owner.moveUp}: ${svc.name}`}
                       onClick={() => void handleReorder(swapArrayItems(items, idx, idx - 1))}
                     >
                       <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -320,7 +321,7 @@ export function OwnerServicesManager() {
                       size="icon"
                       variant="ghost"
                       disabled={idx === items.length - 1 || reordering}
-                      aria-label={strings.owner.moveDown}
+                      aria-label={`${strings.owner.moveDown}: ${svc.name}`}
                       onClick={() => void handleReorder(swapArrayItems(items, idx, idx + 1))}
                     >
                       <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -328,7 +329,7 @@ export function OwnerServicesManager() {
                   </>
                 ) : null}
 
-                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border-strong px-3.5 text-xs font-medium focus-within:ring-2 focus-within:ring-brand hover:bg-surface-muted pointer-coarse:min-h-11">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border-strong px-3.5 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-brand hover:bg-surface-muted pointer-coarse:min-h-11">
                   <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{strings.owner.serviceImageUpload}</span>
                   <input
@@ -426,13 +427,12 @@ export function OwnerServicesManager() {
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="svc-desc">{strings.owner.serviceDescLabel}</Label>
-              <textarea
+              <Textarea
                 id="svc-desc"
                 rows={2}
                 maxLength={1000}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
             <DialogFooter>

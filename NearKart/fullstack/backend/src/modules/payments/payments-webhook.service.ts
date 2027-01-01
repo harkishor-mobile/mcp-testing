@@ -132,6 +132,9 @@ type PostCommitAction =
     };
 
 const STALE_RECEIVED_MS = 2 * 60_000;
+/** The result page polls every 2.5s; Stripe is asked about one session at most this often. */
+const RECONCILE_INTERVAL_MS = 4_000;
+const RECONCILE_TRACK_LIMIT = 1_000;
 
 function isPrismaUniqueError(error: unknown): boolean {
   return (
@@ -152,6 +155,7 @@ function isPrismaUniqueError(error: unknown): boolean {
 @Injectable()
 export class PaymentsWebhookService {
   private readonly logger = new Logger(PaymentsWebhookService.name);
+  private readonly reconcileRuns = new Map<string, { at: number; run: Promise<boolean> }>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -238,6 +242,69 @@ export class PaymentsWebhookService {
         throw error;
       }
       throw new InternalServerErrorException('Failed to process Stripe webhook event.');
+    }
+  }
+
+  /**
+   * Confirms a paid booking when its webhook is late or never arrives (ADR-10).
+   * The proof is the Checkout Session read from Stripe with the secret key, never the browser.
+   * It runs the same checks, lock and emails as the webhook, and the booking row is re-read under
+   * that lock, so whichever comes second does nothing.
+   * Returns true when Stripe reports the session as paid. Never throws: a read must still work
+   * while Stripe is unreachable.
+   */
+  async reconcileCheckoutSession(sessionId: string): Promise<boolean> {
+    const now = Date.now();
+    const recent = this.reconcileRuns.get(sessionId);
+    if (recent && now - recent.at < RECONCILE_INTERVAL_MS) {
+      return recent.run;
+    }
+    if (this.reconcileRuns.size >= RECONCILE_TRACK_LIMIT) {
+      this.reconcileRuns.clear();
+    }
+    const run = this.runReconcile(sessionId);
+    this.reconcileRuns.set(sessionId, { at: now, run });
+    return run;
+  }
+
+  private async runReconcile(sessionId: string): Promise<boolean> {
+    if (this.stripeService.isLiveMode()) {
+      return false;
+    }
+    try {
+      const session = await this.stripeService.retrieveCheckoutSession(sessionId);
+      if (session.livemode || session.payment_status !== 'paid') {
+        return false;
+      }
+      const postCommitActions: PostCommitAction[] = [];
+      await this.prisma.$transaction((tx) =>
+        this.processCheckoutPaid(tx, `reconcile:${session.id}`, session, postCommitActions),
+      );
+      if (postCommitActions.length > 0) {
+        this.logger.log(
+          JSON.stringify({ event: 'stripe_payment_reconciled_without_webhook', sessionId }),
+        );
+        // Emails are logged and retried on their own; a slow mail server must not delay the reader.
+        void this.runPostCommitActions(postCommitActions).catch((error: unknown) => {
+          this.logger.warn(
+            JSON.stringify({
+              event: 'stripe_reconcile_post_commit_failed',
+              sessionId,
+              error: this.stripeService.sanitizeErrorMessage(error),
+            }),
+          );
+        });
+      }
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'stripe_reconcile_failed',
+          sessionId,
+          error: this.stripeService.sanitizeErrorMessage(error),
+        }),
+      );
+      return false;
     }
   }
 

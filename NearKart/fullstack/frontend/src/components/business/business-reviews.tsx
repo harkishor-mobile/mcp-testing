@@ -118,7 +118,7 @@ export function BusinessReviews({
                 setSearchInput(event.target.value);
                 setPage(1);
               }}
-              className="h-9 w-[190px] pl-8 text-sm"
+              className="h-9 pointer-coarse:h-11 w-[190px] pl-8 text-sm"
             />
           </div>
 
@@ -129,7 +129,7 @@ export function BusinessReviews({
               setPage(1);
             }}
           >
-            <SelectTrigger className="h-9 w-[135px]" aria-label={strings.business.reviewsAllRatings}>
+            <SelectTrigger className="h-9 pointer-coarse:h-11 w-[135px]" aria-label={strings.business.reviewsAllRatings}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -149,7 +149,7 @@ export function BusinessReviews({
               setPage(1);
             }}
           >
-            <SelectTrigger className="h-9 w-[145px]" aria-label={strings.business.reviewsSortLabel}>
+            <SelectTrigger className="h-9 pointer-coarse:h-11 w-[145px]" aria-label={strings.business.reviewsSortLabel}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

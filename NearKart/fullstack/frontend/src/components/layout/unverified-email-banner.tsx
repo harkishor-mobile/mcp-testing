@@ -88,7 +88,7 @@ export function UnverifiedEmailBanner() {
             type="button"
             aria-label={strings.emailBanner.dismiss}
             onClick={() => setDismissed(true)}
-            className="rounded-md p-1 text-secondary transition-colors hover:bg-warning/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-secondary pointer-coarse:h-11 pointer-coarse:w-11 transition-colors hover:bg-warning/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

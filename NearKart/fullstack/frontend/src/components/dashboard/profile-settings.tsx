@@ -1,11 +1,11 @@
 'use client';
 
 import { Trash2, Upload } from 'lucide-react';
-import Image from 'next/image';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { ChangePasswordForm } from '@/components/auth/change-password-form';
 import { PushPreferencesCard } from '@/components/notifications/push-preferences-card';
+import { UserAvatar } from '@/components/layout/user-avatar';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -105,10 +105,6 @@ export function ProfileSettings() {
     }
   };
 
-  const initials = user
-    ? `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()
-    : '';
-
   return (
     <div className="flex flex-col gap-6">
       <Card className="p-6">
@@ -124,19 +120,7 @@ export function ProfileSettings() {
         ) : null}
 
         <div className="mt-6 flex flex-wrap items-center gap-4 border-b border-border pb-6">
-          <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-soft text-lg font-semibold text-brand">
-            {user?.avatarUrl ? (
-              <Image
-                src={user.avatarUrl}
-                alt={strings.dashboard.avatarLabel}
-                fill
-                sizes="64px"
-                className="object-cover"
-              />
-            ) : (
-              initials
-            )}
-          </div>
+          {user ? <UserAvatar user={user} className="h-16 w-16 text-lg" /> : null}
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap gap-2">
               <input

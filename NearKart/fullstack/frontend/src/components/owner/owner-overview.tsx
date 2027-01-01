@@ -16,6 +16,7 @@ import Link from 'next/link';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { LoadError } from '@/components/dashboard/load-error';
+import { StatCard } from '@/components/dashboard/stat-card';
 import { BusinessStatusBadge } from '@/components/dashboard/status-badges';
 import { OwnerLoadError } from '@/components/owner/owner-load-error';
 import { OwnerPaymentList } from '@/components/owner/owner-payment-list';
@@ -104,7 +105,7 @@ export function OwnerOverview() {
         <Skeleton className="h-10 w-64" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[1, 2, 3, 4].map((k) => (
-            <Skeleton key={k} className="h-24 rounded-2xl" />
+            <Skeleton key={k} className="h-36 rounded-2xl" />
           ))}
         </div>
       </div>
@@ -124,25 +125,60 @@ export function OwnerOverview() {
   const business = bizQuery.data;
   const stats = bookingsQuery.data;
   const kpis = [
-    { icon: CalendarCheck, label: strings.owner.kpiUpcoming, value: stats?.upcoming.total },
-    { icon: Clock, label: strings.owner.kpiNeedsUpdate, value: stats?.needsUpdateCount },
-    { icon: CheckCircle2, label: strings.owner.kpiCompleted, value: stats?.completedCount },
-  ];
+    {
+      href: routes.owner.bookingsView('upcoming'),
+      icon: CalendarCheck,
+      tone: 'brand',
+      label: strings.owner.kpiUpcoming,
+      value: stats?.upcoming.total,
+    },
+    {
+      href: routes.owner.bookingsView('needsUpdate'),
+      icon: Clock,
+      tone: 'accent',
+      label: strings.owner.kpiNeedsUpdate,
+      value: stats?.needsUpdateCount,
+    },
+    {
+      href: routes.owner.bookingsView('completed'),
+      icon: CheckCircle2,
+      tone: 'info',
+      label: strings.owner.kpiCompleted,
+      value: stats?.completedCount,
+    },
+  ] as const;
 
   const checklist = [
-    { ok: business.readiness.hasGeocodedAddress, label: strings.owner.readinessAddress },
-    { ok: business.readiness.hasActiveService, label: strings.owner.readinessService },
-    { ok: business.readiness.hasOperatingHours, label: strings.owner.readinessHours },
+    {
+      ok: business.readiness.hasGeocodedAddress,
+      label: strings.owner.readinessAddress,
+      action: strings.owner.readinessAddressAction,
+      href: routes.owner.business,
+    },
+    {
+      ok: business.readiness.hasActiveService,
+      label: strings.owner.readinessService,
+      action: strings.owner.readinessServiceAction,
+      href: routes.owner.services,
+    },
+    {
+      ok: business.readiness.hasOperatingHours,
+      label: strings.owner.readinessHours,
+      action: strings.owner.readinessHoursAction,
+      href: routes.owner.availability,
+    },
   ];
+  const doneCount = checklist.filter((item) => item.ok).length;
+  const setupOpen = business.status === 'DRAFT' || doneCount < checklist.length;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="nk-stagger flex flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <BusinessStatusBadge status={business.status} />
             <span className="text-xs text-muted">
-              {`${business.city}, ${business.state} · ${business.timezone}`}
+              {`${business.city}, ${business.state}`}
             </span>
           </div>
           <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-foreground">
@@ -210,33 +246,65 @@ export function OwnerOverview() {
         <Alert variant="warning">{strings.owner.resumeDisabledHint}</Alert>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {kpis.map(({ icon: Icon, label, value }) => (
-          <Card key={label} className="p-5">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
-              <Icon className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
-              {label}
-            </div>
-            {bookingsQuery.isPending ? (
-              <Skeleton className="mt-2 h-8 w-12" />
-            ) : (
-              <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
-                {value ?? strings.owner.kpiUnavailable}
-              </p>
-            )}
-          </Card>
-        ))}
-        <Card className="p-5">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
-            <Star className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-            {strings.owner.kpiRating}
+      {setupOpen ? (
+        <Card className="border-accent p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-lg font-semibold text-foreground">
+              {strings.owner.readinessTitle}
+            </h3>
+            <span className="text-sm font-semibold text-accent-strong">
+              {strings.owner.readinessProgress(doneCount, checklist.length)}
+            </span>
           </div>
-          <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
-            {business.reviewCount > 0
-              ? `${business.averageRating.toFixed(1)} (${business.reviewCount})`
-              : strings.discovery.noRatingYet}
-          </p>
+          <p className="mt-1 text-sm text-secondary">{strings.owner.readinessText}</p>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
+            <div
+              className="nk-brand-fill h-full origin-left rounded-full transition-transform duration-500"
+              style={{ transform: `scaleX(${doneCount / checklist.length})` }}
+            />
+          </div>
+          <ul className="mt-4 divide-y divide-border text-sm">
+            {checklist.map((item) => (
+              <li key={item.label} className="flex min-h-14 items-center gap-3 py-2">
+                {item.ok ? (
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                ) : (
+                  <Circle className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+                )}
+                <span className="flex-1 font-medium text-foreground">{item.label}</span>
+                {item.ok ? (
+                  <span className="text-xs font-semibold text-success">{strings.owner.readinessDone}</span>
+                ) : (
+                  <Button size="sm" variant="accent" asChild>
+                    <Link href={item.href}>{item.action}</Link>
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
         </Card>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {kpis.map(({ value, ...kpi }) => (
+          <StatCard
+            key={kpi.label}
+            {...kpi}
+            value={value ?? strings.owner.kpiUnavailable}
+            isPending={bookingsQuery.isPending}
+          />
+        ))}
+        <StatCard
+          href={business.status === 'ACTIVE' ? routes.business(business.slug) : routes.owner.business}
+          icon={Star}
+          tone="warning"
+          label={strings.owner.kpiRatingReviews(business.reviewCount)}
+          value={
+            business.reviewCount > 0
+              ? business.averageRating.toFixed(1)
+              : strings.discovery.noRatingYet
+          }
+        />
       </div>
 
       {bookingsQuery.isError ? (
@@ -291,26 +359,6 @@ export function OwnerOverview() {
         </div>
       )}
 
-      <Card className="p-6">
-        <h3 className="font-display text-lg font-semibold text-foreground">
-          {strings.owner.readinessTitle}
-        </h3>
-        <ul className="mt-4 space-y-2.5 text-sm">
-          {checklist.map((item) => (
-            <li key={item.label} className="flex items-center gap-2.5">
-              {item.ok ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-              ) : (
-                <Circle className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-              )}
-              <span className={item.ok ? 'text-foreground' : 'text-secondary'}>
-                {item.label}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-
       <ConfirmDialog
         open={pauseConfirmOpen}
         onOpenChange={setPauseConfirmOpen}
@@ -356,7 +404,7 @@ function OverviewPanel({
       ) : emptyText ? (
         <p className="mt-4 text-sm text-secondary">{emptyText}</p>
       ) : (
-        <div className="mt-1">{children}</div>
+        <div className="nk-animate-in mt-1">{children}</div>
       )}
     </Card>
   );

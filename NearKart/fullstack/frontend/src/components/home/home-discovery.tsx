@@ -86,21 +86,20 @@ export function HomeSearchBar() {
 export function HomeOwnerCta() {
   return (
     <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
-      <div className="overflow-hidden rounded-3xl border border-brand/20 bg-gradient-to-br from-brand via-brand to-brand-hover p-8 text-brand-foreground shadow-nk-lg sm:p-12">
-        <p className="text-xs font-semibold uppercase tracking-widest text-brand-foreground/80">
+      <div className="nk-feature-panel overflow-hidden rounded-3xl p-8 shadow-nk-lg sm:p-12">
+        <p className="text-xs font-semibold uppercase tracking-widest text-feature-accent">
           {strings.discovery.ownerCtaBadge}
         </p>
         <h2 className="mt-3 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:text-4xl">
           {strings.discovery.ownerCtaTitle}
         </h2>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-brand-foreground/85 sm:text-base">
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-feature-muted sm:text-base">
           {strings.discovery.ownerCtaText}
         </p>
         <div className="mt-7">
           <Button
             size="lg"
-            variant="secondary"
-            className="bg-surface text-foreground hover:bg-surface-muted"
+            variant="accent"
             asChild
           >
             <Link href={routes.auth.registerBusiness}>

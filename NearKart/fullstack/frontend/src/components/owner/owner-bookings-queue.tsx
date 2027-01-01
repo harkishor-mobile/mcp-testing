@@ -55,7 +55,13 @@ function pendingActionHint(booking: BookingView, nowMs: number): string | null {
   return null;
 }
 
-export function OwnerBookingsQueue({ initialTab = 'bookings' }: { initialTab?: 'bookings' | 'payments' }) {
+export function OwnerBookingsQueue({
+  initialTab = 'bookings',
+  initialView,
+}: {
+  initialTab?: 'bookings' | 'payments';
+  initialView?: string;
+}) {
   return (
     <div className="flex flex-col gap-6">
       <header>
@@ -74,7 +80,7 @@ export function OwnerBookingsQueue({ initialTab = 'bookings' }: { initialTab?: '
           </TabsTrigger>
         </TabsList>
         <TabsContent value="bookings" className="mt-6">
-          <BookingsPanel />
+          <BookingsPanel initialView={initialView} />
         </TabsContent>
         <TabsContent value="payments" className="mt-6">
           <OwnerPaymentHistory />
@@ -84,8 +90,10 @@ export function OwnerBookingsQueue({ initialTab = 'bookings' }: { initialTab?: '
   );
 }
 
-function BookingsPanel() {
-  const [view, setView] = React.useState<OwnerBookingViewKey>('upcoming');
+function BookingsPanel({ initialView }: { initialView?: string }) {
+  const [view, setView] = React.useState<OwnerBookingViewKey>(
+    () => viewKeys.find((key) => key === initialView) ?? 'upcoming',
+  );
   const [searchInput, setSearchInput] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [action, setAction] = React.useState<OwnerBookingAction | null>(null);
@@ -167,7 +175,7 @@ function BookingsPanel() {
           description={strings.owner.emptyBookingsText}
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="nk-stagger space-y-3">
           {items.map((booking) => (
             <li key={booking.id}>
               <OwnerBookingCard

@@ -18,7 +18,7 @@ The NearKart frontend (`fullstack/frontend/`) uses **Next.js (App Router)**, **T
 | --- | --- | --- |
 | Landing (`/`), Categories (`/categories`), Business Profile (`/businesses/[slug]`) | Server Component (SSR / short ISR) | Fast TTFB, full SEO metadata & Open Graph previews |
 | Search & Discovery (`/search`) | Server Component shell + Client filters synced to URL query params | Shareable URLs, back/forward history, fast initial render |
-| Booking Flow (`/book/[businessSlug]`, `/checkout/result`) | Client Component + TanStack Query | Live slot queries, `Idempotency-Key` checkout submit, clean webhook status polling |
+| Booking Flow (`/book/[businessSlug]`, `/checkout/result`) | Client Component + TanStack Query | Live slot queries, `Idempotency-Key` checkout submit, status polling |
 | Auth (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`) | Client Component forms inside minimal layout | Clear validation, error/success states |
 | Customer & Owner Dashboards (`/dashboard/**`, `/owner/**`) | Protected Client workspace + TanStack Query cache | Smooth mutations, optimistic updates, invalidation |
 
@@ -34,7 +34,7 @@ The NearKart frontend (`fullstack/frontend/`) uses **Next.js (App Router)**, **T
 5. Pick date (respecting `maxAdvanceDays`) → select slot (generated using business `slotIntervalMinutes`, `minLeadTimeMinutes`, `bufferMinutes` — `ADR-11`) → add optional notes (≤ 500 chars) → review itemized summary (no tipping in MVP — `ADR-13`) & snapshotted cancellation policy → click **Proceed to Payment**.
 6. Client sends `POST /api/v1/bookings` with `Idempotency-Key` → redirects to Stripe Checkout URL. *(Double-click/retry safely resumes active hold.)*
 7. Stripe redirects to `/checkout/result?bookingId=...&session_id=...`. TanStack Query polls `GET /api/v1/bookings/:id` briefly:
-   - Shows *"Confirming your payment…"* until webhook transitions booking to `CONFIRMED`.
+   - Shows *"Confirming your payment…"* until the backend reports `CONFIRMED` (from the Stripe webhook, or by reading the paid session from Stripe when the webhook is late).
    - If `EXPIRED`/`CANCELLED_BY_CUSTOMER` with late-payment anomaly (`ADR-10`), shows clear *"Your session expired before payment finalized — a full refund has been automatically initiated"* notice.
    - If still pending past poll timeout, links to `/dashboard/bookings/[id]` with **Resume Payment** CTA (if hold still active) — **never** falsely displays Confirmed!
 
@@ -100,10 +100,18 @@ The NearKart frontend (`fullstack/frontend/`) uses **Next.js (App Router)**, **T
 
 - **Breakpoints:** Mobile `< 640px` · Tablet `640–1023px` · Desktop `1024–1279px` · Wide `≥ 1280px` (`max-w-7xl` container). Minimum `44×44px` touch targets.
 - **Design Tokens (Tailwind CSS custom theme / CSS variables):**
-  - Canvas `#FAF9F7`, Surface `#FFFFFF`, Muted `#F3F0EC`, Border `#E6E0D8`
-  - Primary Text `#1C1917`, Secondary `#57534E`, Muted `#78716C`
-  - Brand Primary `#1F4E46` (hover `#163A34`), Accent `#C88A5B` (ratings)
-  - Semantic: Success `#15803D`, Warning `#B45309`, Danger `#B91C1C`, Info `#1D4ED8`
+  - Cool neutrals with vivid emerald and bright orange highlights. The only source is `frontend/src/styles/globals.css`; emails mirror the light values in `email.tokens.ts`.
+
+  | Role | Light | Dark |
+  | --- | --- | --- |
+  | Canvas / surface / muted | `#F6F8FB` / `#FFFFFF` / `#EDF1F6` | `#0A0D13` / `#131923` / `#202A38` |
+  | Text / secondary / muted | `#0B1220` / `#3F4B5D` / `#566276` | `#F5F8FC` / `#C5CFDD` / `#9DABBF` |
+  | Brand emerald (hover) | `#047857` (`#065F46`) | `#34D399` (`#6EE7B7`) |
+  | Accent orange / orange text | `#EA6A12` / `#AD4107` | `#FB8B3C` / `#FDAA6B` |
+  | Success / warning / danger / info | `#116A37` / `#8A4B00` / `#C01C1C` / `#1D4FD7` | `#4ADE80` / `#FBBF24` / `#FF8F8F` / `#8AB8FF` |
+
+  - Text pairs meet `4.5:1`; field outlines (`border-field`) meet `3:1`. Use `accent-strong`, not `accent`, for orange text and icons.
+- **Motion:** Shared `--nk-duration-*` and `--nk-ease-*` tokens (160–420 ms), CSS only. Pages and sections rise in, cards arrive one after another (`nk-stagger`), cards that open something lift (`nk-lift`), filled buttons slide their gradient, and home sections rise while scrolling (`nk-reveal`). Nothing waits for an animation, and `prefers-reduced-motion` turns all of it off.
 - **Typography:** Clean sans-serif (`Inter` / `DM Sans`) + optional editorial serif display (`Fraunces`) via `next/font`; `tabular-nums` for USD prices, durations, and times.
 - **UI Primitives (Radix-based):** `Dialog`, `Sheet/Drawer`, `DropdownMenu`, `Tabs`, `Select`, `RadioGroup`, `Tooltip`, `Popover` for guaranteed focus trapping, keyboard navigation, and ARIA roles.
 - **Status Badges:** Covers `PENDING_PAYMENT`, `CONFIRMED`, `COMPLETED` (with subtle `Auto-completed` caption if `autoCompleted`), `CANCELLED_BY_CUSTOMER`, `CANCELLED_BY_BUSINESS`, `NO_SHOW`, `EXPIRED`, `REFUND_PENDING`, `REFUNDED`, `PARTIALLY_REFUNDED`, `DRAFT`, `PENDING_REVIEW`, `ACTIVE`, `PAUSED`, `SUSPENDED`.

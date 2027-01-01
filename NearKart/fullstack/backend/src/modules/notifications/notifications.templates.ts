@@ -80,8 +80,8 @@ function buildCompactBookingNotice(params: {
       params.tone === 'error'
         ? EMAIL_COLORS.errorAccent
         : params.tone === 'sage'
-          ? EMAIL_COLORS.luminousSage
-          : EMAIL_COLORS.terracotta,
+          ? EMAIL_COLORS.emeraldLight
+          : EMAIL_COLORS.orange,
   });
 
   const text = [

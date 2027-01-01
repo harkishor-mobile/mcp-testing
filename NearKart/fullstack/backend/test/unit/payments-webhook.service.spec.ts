@@ -112,6 +112,7 @@ function buildWebhookService(bookingStatus: BookingStatus = BookingStatus.PENDIN
   const stripe = {
     isLiveMode: jest.fn().mockReturnValue(false),
     createRefund: jest.fn().mockResolvedValue({ refundId: 're_late_1', status: 'succeeded' }),
+    retrieveCheckoutSession: jest.fn(),
     sanitizeErrorMessage: jest.fn().mockReturnValue('stripe_err'),
   };
 
@@ -219,6 +220,68 @@ describe('PaymentsWebhookService', () => {
         }),
       }),
     );
+  });
+
+  describe('reconcileCheckoutSession (webhook late or missing)', () => {
+    const paidSession = {
+      id: 'cs_test_1',
+      livemode: false,
+      payment_status: 'paid',
+      amount_total: 9500,
+      currency: 'usd',
+      payment_intent: 'pi_test_1',
+      metadata: { bookingId: 'bkg-1' },
+    };
+
+    it('confirms a booking that Stripe reports as paid and sends the same emails', async () => {
+      const { service, tx, stripe, notifications } = buildWebhookService();
+      stripe.retrieveCheckoutSession.mockResolvedValue(paidSession);
+
+      await expect(service.reconcileCheckoutSession('cs_test_1')).resolves.toBe(true);
+
+      expect(tx.$executeRaw).toHaveBeenCalled();
+      expect(tx.booking.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: BookingStatus.CONFIRMED, expiresAt: null } }),
+      );
+      expect(notifications.sendBookingConfirmed).toHaveBeenCalledWith(
+        expect.objectContaining({ sourceEventId: 'payment:pay-1:succeeded' }),
+      );
+    });
+
+    it('does nothing when the webhook confirmed the booking first', async () => {
+      const { service, tx, stripe, notifications } = buildWebhookService(BookingStatus.CONFIRMED);
+      stripe.retrieveCheckoutSession.mockResolvedValue(paidSession);
+
+      await service.reconcileCheckoutSession('cs_test_1');
+
+      expect(tx.booking.update).not.toHaveBeenCalled();
+      expect(notifications.sendBookingConfirmed).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['unpaid', { payment_status: 'unpaid' }],
+      ['live mode', { livemode: true }],
+      ['wrong amount', { amount_total: 100 }],
+      ['wrong currency', { currency: 'eur' }],
+    ])('never confirms a session that is %s', async (_label, overrides) => {
+      const { service, tx, stripe, notifications } = buildWebhookService();
+      stripe.retrieveCheckoutSession.mockResolvedValue({ ...paidSession, ...overrides });
+
+      await expect(service.reconcileCheckoutSession('cs_test_1')).resolves.toBe(false);
+
+      expect(tx.booking.update).not.toHaveBeenCalled();
+      expect(notifications.sendBookingConfirmed).not.toHaveBeenCalled();
+    });
+
+    it('asks Stripe once for reads that arrive together, and survives a Stripe outage', async () => {
+      const { service, stripe } = buildWebhookService();
+      stripe.retrieveCheckoutSession.mockRejectedValue(new Error('offline'));
+
+      await expect(
+        Promise.all([1, 2, 3].map(() => service.reconcileCheckoutSession('cs_test_1'))),
+      ).resolves.toEqual([false, false, false]);
+      expect(stripe.retrieveCheckoutSession).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('flags anomalyFlag outside rollback and persists FAILED on amount_total mismatch', async () => {

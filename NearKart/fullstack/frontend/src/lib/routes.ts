@@ -29,6 +29,8 @@ export const routes = {
   dashboard: {
     home: '/dashboard',
     bookings: '/dashboard/bookings',
+    bookingsTab: (tab: 'upcoming' | 'pending' | 'past' | 'cancelled') =>
+      `/dashboard/bookings?tab=${tab}`,
     booking: (id: string) => `/dashboard/bookings/${encodeURIComponent(id)}`,
     profile: '/dashboard/profile',
   },
@@ -39,6 +41,8 @@ export const routes = {
     services: '/owner/services',
     availability: '/owner/availability',
     bookings: '/owner/bookings',
+    bookingsView: (view: 'upcoming' | 'needsUpdate' | 'completed') =>
+      `/owner/bookings?view=${view}`,
     payments: '/owner/bookings?tab=payments',
     profile: '/owner/profile',
   },

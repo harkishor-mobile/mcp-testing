@@ -184,3 +184,21 @@ export function formatHoldRemaining(expiresAtIso: string | null, nowMs: number =
   const secs = diffSec % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
+
+export type DayPart = 'morning' | 'afternoon' | 'evening';
+
+/** Groups open times by part of the day in the studio's timezone, keeping their order. */
+export function groupSlotsByDayPart<T extends { startAtUtc: string }>(
+  slots: readonly T[],
+  timeZone: string = CHICAGO_TZ,
+): Array<{ part: DayPart; slots: T[] }> {
+  const hourFormat = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' });
+  const groups: Record<DayPart, T[]> = { morning: [], afternoon: [], evening: [] };
+  for (const slot of slots) {
+    const hour = Number(hourFormat.format(new Date(slot.startAtUtc)));
+    groups[hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'].push(slot);
+  }
+  return (['morning', 'afternoon', 'evening'] as const)
+    .filter((part) => groups[part].length > 0)
+    .map((part) => ({ part, slots: groups[part] }));
+}

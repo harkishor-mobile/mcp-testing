@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { SearchParamsContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import { createElement, type ComponentProps, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CustomerBookingDetail } from '@/components/dashboard/customer-booking-detail';
@@ -60,9 +61,13 @@ function render(node: ReactNode, user: AuthUser | null, seeds: Seed[] = []): str
       AppRouterContext.Provider,
       { value: router as unknown as ComponentProps<typeof AppRouterContext.Provider>['value'] },
       createElement(
-        QueryClientProvider,
-        { client },
-        createElement(AuthContext.Provider, { value: auth }, node),
+        SearchParamsContext.Provider,
+        { value: new URLSearchParams() },
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(AuthContext.Provider, { value: auth }, node),
+        ),
       ),
     ),
   );
@@ -94,12 +99,22 @@ describe('customer dashboard', () => {
           upcomingCount: 73,
           nextAppointment: makeBooking(),
           pendingCount: 2,
+          pending: [],
           completedCount: 151,
           recent: [makeBooking()],
         },
       },
     ]);
-    for (const text of ['Welcome back, Ava', '>73<', '>151<', 'Signature Facial']) {
+    for (const text of [
+      'Welcome back, Ava',
+      '>73<',
+      '>151<',
+      'Signature Facial',
+      // Each number opens the list it counts.
+      '/dashboard/bookings?tab=upcoming',
+      '/dashboard/bookings?tab=pending',
+      '/dashboard/bookings?tab=past',
+    ]) {
       assert.ok(html.includes(text), text);
     }
   });
@@ -122,7 +137,7 @@ describe('customer dashboard', () => {
 
   it('covers loading, empty and retryable error states', () => {
     assert.ok(list().includes('aria-busy="true"'));
-    assert.ok(list([{ key: upcomingKey, data: page([]) }]).includes(strings.dashboard.emptyTabTitle));
+    assert.ok(list([{ key: upcomingKey, data: page([]) }]).includes(strings.dashboard.emptyTabs.upcoming.title));
     const failed = list([{ key: upcomingKey, error: offline }]);
     assert.ok(failed.includes(strings.dashboard.loadErrorTitle));
     assert.ok(failed.includes(strings.errorPages.tryAgain));

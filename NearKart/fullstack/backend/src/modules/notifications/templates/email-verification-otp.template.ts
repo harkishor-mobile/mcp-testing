@@ -47,7 +47,7 @@ export function buildPremiumEmailVerificationOtpEmail(
     preheader,
     contentHtml,
     brand,
-    headerAccentColor: EMAIL_COLORS.terracotta,
+    headerAccentColor: EMAIL_COLORS.orange,
   });
 
   const text = [
