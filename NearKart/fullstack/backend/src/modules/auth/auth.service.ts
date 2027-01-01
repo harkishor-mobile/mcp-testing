@@ -25,7 +25,7 @@ import {
   TOKEN_TYPE_BEARER,
 } from './auth.constants';
 import {
-  generateEmailOtp,
+  generateEmailOtpForUser,
   generateOpaqueToken,
   hashEmailOtp,
   hashPasswordRecoveryOtp,
@@ -67,6 +67,7 @@ export class AuthService {
   private readonly jwtSecret: string;
   private readonly otpHashSecret: string;
   private readonly otpCooldownMs: number;
+  private readonly nodeEnv: string;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -80,6 +81,7 @@ export class AuthService {
     const refreshDays = this.configService.get('REFRESH_TOKEN_EXPIRES_DAYS', { infer: true });
     this.refreshTtlMs = refreshDays * 24 * 60 * 60 * 1000;
     const nodeEnv = this.configService.get('NODE_ENV', { infer: true });
+    this.nodeEnv = nodeEnv;
     const secret = this.configService.get('JWT_SECRET', { infer: true });
     this.jwtSecret = secret && secret.length > 0 ? secret : 'test-only-jwt-secret-change-in-env';
     const otpSecret = this.configService.get('OTP_HASH_SECRET', { infer: true });
@@ -120,6 +122,7 @@ export class AuthService {
         passwordHash,
         firstName: dto.firstName,
         lastName: dto.lastName,
+        phone: dto.phone && dto.phone.length > 0 ? dto.phone : null,
         role,
         emailVerified: false,
         isActive: true,
@@ -452,7 +455,7 @@ export class AuthService {
         return {};
       }
 
-      const otp = generateEmailOtp();
+      const otp = generateEmailOtpForUser(user.email, this.nodeEnv);
       const tokenHash = hashPasswordRecoveryOtp(user.id, otp, this.otpHashSecret);
       const expiresAt = new Date(now.getTime() + PASSWORD_RECOVERY_OTP_TTL_MINUTES * 60 * 1000);
 
@@ -768,7 +771,7 @@ export class AuthService {
       return { outcome: 'failed' };
     }
     const now = new Date();
-    const otp = generateEmailOtp();
+    const otp = generateEmailOtpForUser(email, this.nodeEnv);
     const tokenHash = hashEmailOtp(userId, otp, this.otpHashSecret);
     const expiresAt = new Date(now.getTime() + EMAIL_OTP_TTL_MINUTES * 60 * 1000);
 

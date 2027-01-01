@@ -277,11 +277,11 @@ function createMockReq(): Request {
   } as unknown as Request;
 }
 
-function createConfigMock(): ConfigService<ValidatedEnv, true> {
+function createConfigMock(nodeEnv = 'test'): ConfigService<ValidatedEnv, true> {
   const map: Record<string, unknown> = {
     JWT_ACCESS_EXPIRES_IN: '15m',
     REFRESH_TOKEN_EXPIRES_DAYS: 14,
-    NODE_ENV: 'test',
+    NODE_ENV: nodeEnv,
     JWT_SECRET: 'unit-test-secret-minimum-32-chars!!',
     OTP_HASH_SECRET: 'test-only-otp-hmac-secret-minimum-32-chars!',
     EMAIL_OTP_COOLDOWN_SECONDS: 60,
@@ -909,5 +909,109 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
       authService.verifyEmail({ email: 'deferred@example.com', otp: '123456' }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(store.users[0].emailVerified).toBe(false);
+  });
+
+  it('persists optional phone during registration and defaults to null when omitted', async () => {
+    const withPhone = await authService.register(
+      {
+        email: 'phone@example.com',
+        password: 'StrongPassword1!',
+        firstName: 'Pat',
+        lastName: 'Lee',
+        phone: '+1 512-555-0199',
+        role: 'BUSINESS_OWNER',
+      },
+      createMockReq(),
+    );
+    expect(withPhone.user.phone).toBe('+1 512-555-0199');
+
+    const withoutPhone = await authService.register(
+      {
+        email: 'nophone@example.com',
+        password: 'StrongPassword1!',
+        firstName: 'Sam',
+        lastName: 'Ray',
+        role: 'CUSTOMER',
+      },
+      createMockReq(),
+    );
+    expect(withoutPhone.user.phone).toBeNull();
+  });
+
+  it('uses static OTP 123456 only for allowlisted test accounts in development while keeping HMAC hashing and expiry', async () => {
+    const devAuthService = new AuthService(
+      prismaMock as unknown as PrismaService,
+      new JwtService({}),
+      createConfigMock('development'),
+      mailMock,
+    );
+
+    const har = await devAuthService.register(
+      {
+        email: 'har@yopmail.com',
+        password: 'StrongPassword1!',
+        firstName: 'Har',
+        lastName: 'Kishor',
+        role: 'CUSTOMER',
+      },
+      createMockReq(),
+    );
+    expect(mailMock.sendEmailVerificationOtp).toHaveBeenLastCalledWith(
+      expect.objectContaining({ email: 'har@yopmail.com', otp: '123456' }),
+    );
+    // Stored hashed, never plaintext
+    expect(store.tokens[0].tokenHash).not.toBe('123456');
+    expect(store.tokens[0].tokenHash).toBe(
+      hashEmailOtp(har.user.id, '123456', 'test-only-otp-hmac-secret-minimum-32-chars!'),
+    );
+
+    await devAuthService.forgotPassword({ email: 'har@yopmail.com' });
+    expect(mailMock.sendPasswordRecoveryOtp).toHaveBeenLastCalledWith(
+      expect.objectContaining({ email: 'har@yopmail.com', otp: '123456' }),
+    );
+
+    // Wrong OTP is still rejected even for allowlisted dev account
+    await expect(
+      devAuthService.verifyResetOtp({ email: 'har@yopmail.com', otp: '654321' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    // Static OTP succeeds and is single-use
+    const verified = await devAuthService.verifyResetOtp({
+      email: 'har@yopmail.com',
+      otp: '123456',
+    });
+    expect(verified.resetToken.length).toBeGreaterThanOrEqual(32);
+    await expect(
+      devAuthService.verifyResetOtp({ email: 'har@yopmail.com', otp: '123456' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('never uses static OTP in production even for allowlisted accounts', async () => {
+    const prodAuthService = new AuthService(
+      prismaMock as unknown as PrismaService,
+      new JwtService({}),
+      createConfigMock('production'),
+      mailMock,
+    );
+    const seen = new Set<string>();
+    for (let i = 0; i < 6; i += 1) {
+      store.users = [];
+      store.sessions = [];
+      store.tokens = [];
+      await prodAuthService.register(
+        {
+          email: 'peter@yopmail.com',
+          password: 'StrongPassword1!',
+          firstName: 'Peter',
+          lastName: 'Test',
+          role: 'BUSINESS_OWNER',
+        },
+        createMockReq(),
+      );
+      const issued = mailMock.sendEmailVerificationOtp.mock.calls.at(-1)?.[0].otp ?? '';
+      expect(issued).toMatch(/^\d{6}$/);
+      seen.add(issued);
+    }
+    expect(seen.size).toBeGreaterThan(1);
   });
 });

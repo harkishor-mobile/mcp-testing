@@ -10,7 +10,12 @@ import {
   updateOtpDigitAt,
 } from '@/lib/otp';
 import { getPostAuthPath, getSafeNextPath, withNext } from '@/lib/post-auth-path';
-import { validateEmail, validateNewPassword, validateOtp } from '@/lib/validation';
+import {
+  validateEmail,
+  validateNewPassword,
+  validateOptionalPhone,
+  validateOtp,
+} from '@/lib/validation';
 
 describe('post-auth navigation', () => {
   it('rejects destinations on other sites and auth pages', () => {
@@ -56,6 +61,10 @@ describe('form errors and validation', () => {
     assert.ok(validateOtp('4291'));
     assert.equal(validateOtp('004291'), undefined);
     assert.equal(validateOtp('123456'), undefined);
+    assert.equal(validateOptionalPhone(''), undefined);
+    assert.equal(validateOptionalPhone('   '), undefined);
+    assert.equal(validateOptionalPhone('+1 512-555-0102'), undefined);
+    assert.ok(validateOptionalPhone('1'.repeat(31)));
   });
 
   it('supports leading-zero-safe OTP input helpers and OTP recovery copy', () => {

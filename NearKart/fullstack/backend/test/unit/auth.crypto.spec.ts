@@ -1,6 +1,7 @@
 import {
   escapeHtml,
   generateEmailOtp,
+  generateEmailOtpForUser,
   generateOpaqueToken,
   hashEmailOtp,
   hashPasswordRecoveryOtp,
@@ -23,6 +24,31 @@ describe('auth.crypto', () => {
       samples.add(otp);
     }
     expect(samples.size).toBeGreaterThan(1);
+  });
+
+  it('uses static dev OTP 123456 only for allowlisted shared test accounts in development', () => {
+    expect(generateEmailOtpForUser('har@yopmail.com', 'development')).toBe('123456');
+    expect(generateEmailOtpForUser('peter@yopmail.com', 'development')).toBe('123456');
+    expect(generateEmailOtpForUser('  HAR@Yopmail.com  ', 'development')).toBe('123456');
+    expect(generateEmailOtpForUser(' PETER@YOPMAIL.COM ', 'development')).toBe('123456');
+
+    const nonTestSamples = new Set<string>();
+    const prodSamples = new Set<string>();
+    const testEnvSamples = new Set<string>();
+    for (let i = 0; i < 20; i += 1) {
+      const otherDev = generateEmailOtpForUser('other@yopmail.com', 'development');
+      const prodHar = generateEmailOtpForUser('har@yopmail.com', 'production');
+      const testPeter = generateEmailOtpForUser('peter@yopmail.com', 'test');
+      expect(otherDev).toMatch(/^\d{6}$/);
+      expect(prodHar).toMatch(/^\d{6}$/);
+      expect(testPeter).toMatch(/^\d{6}$/);
+      nonTestSamples.add(otherDev);
+      prodSamples.add(prodHar);
+      testEnvSamples.add(testPeter);
+    }
+    expect(nonTestSamples.size).toBeGreaterThan(1);
+    expect(prodSamples.size).toBeGreaterThan(1);
+    expect(testEnvSamples.size).toBeGreaterThan(1);
   });
 
   it('hashes OTPs with HMAC-SHA256 using dedicated OTP_HASH_SECRET and domain-separates per userId', () => {

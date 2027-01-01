@@ -7,7 +7,8 @@ import * as React from 'react';
 import { toast } from 'sonner';
 import { AddressFields, changedAddress } from '@/components/owner/address-fields';
 import { CategoryPicker } from '@/components/owner/category-picker';
-import { OwnerLoadError } from '@/components/owner/owner-load-error';
+import { OwnerLoadError, isMissingBusinessError } from '@/components/owner/owner-load-error';
+import { OwnerOnboarding } from '@/components/owner/owner-onboarding';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -187,6 +188,9 @@ export function OwnerBusinessManager() {
   }
 
   if (bizQuery.isError) {
+    if (isMissingBusinessError(bizQuery.error)) {
+      return <OwnerOnboarding redirectOnCreate={false} assumeMissing />;
+    }
     return (
       <OwnerLoadError
         title={strings.owner.businessLoadErrorTitle}

@@ -9,7 +9,6 @@ import { PushPreferencesCard } from '@/components/notifications/push-preferences
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { strings } from '@/config/strings';
@@ -20,7 +19,7 @@ import { validateImageFile } from '@/lib/dashboard-helpers';
 import { validateName } from '@/lib/validation';
 
 export function ProfileSettings() {
-  const { user, refreshUser, logoutAll } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [firstNameDraft, setFirstNameDraft] = React.useState<string | null>(null);
   const [lastNameDraft, setLastNameDraft] = React.useState<string | null>(null);
   const [phoneDraft, setPhoneDraft] = React.useState<string | null>(null);
@@ -28,7 +27,6 @@ export function ProfileSettings() {
   const [uploading, setUploading] = React.useState(false);
   const [removingAvatar, setRemovingAvatar] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [logoutAllOpen, setLogoutAllOpen] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
   const firstName = firstNameDraft ?? user?.firstName ?? '';
@@ -232,29 +230,7 @@ export function ProfileSettings() {
         <div className="mt-5 max-w-lg">
           <ChangePasswordForm />
         </div>
-        <div className="mt-6 border-t border-border pt-5">
-          <Button
-            type="button"
-            variant="outline"
-            className="text-danger hover:text-danger"
-            onClick={() => setLogoutAllOpen(true)}
-          >
-            {strings.nav.signOutAll}
-          </Button>
-        </div>
       </Card>
-
-      <ConfirmDialog
-        open={logoutAllOpen}
-        onOpenChange={setLogoutAllOpen}
-        title={strings.nav.signOutAllTitle}
-        description={strings.nav.signOutAllDescription}
-        confirmLabel={strings.nav.signOutAllConfirm}
-        destructive
-        onConfirm={async () => {
-          await logoutAll();
-        }}
-      />
     </div>
   );
 }

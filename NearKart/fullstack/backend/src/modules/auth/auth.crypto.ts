@@ -1,5 +1,9 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { EMAIL_OTP_LENGTH } from './auth.constants';
+import {
+  DEV_STATIC_OTP,
+  DEV_STATIC_OTP_ALLOWLIST,
+  EMAIL_OTP_LENGTH,
+} from './auth.constants';
 
 export function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
@@ -45,6 +49,21 @@ export function generateOpaqueToken(bytes = 32): string {
 export function generateEmailOtp(): string {
   const max = 10 ** EMAIL_OTP_LENGTH;
   return randomInt(0, max).toString().padStart(EMAIL_OTP_LENGTH, '0');
+}
+
+/**
+ * Returns static OTP "123456" ONLY when NODE_ENV === 'development' AND the recipient
+ * is in the explicit shared test-account allowlist. Every other account and environment
+ * always receives a CSPRNG dynamic 6-digit OTP.
+ */
+export function generateEmailOtpForUser(email: string, nodeEnv: string): string {
+  if (
+    nodeEnv === 'development' &&
+    DEV_STATIC_OTP_ALLOWLIST.has(email.trim().toLowerCase())
+  ) {
+    return DEV_STATIC_OTP;
+  }
+  return generateEmailOtp();
 }
 
 export function safeTimingEqualHex(a: string, b: string): boolean {

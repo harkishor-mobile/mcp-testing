@@ -13,7 +13,12 @@ import { useAuth } from '@/contexts/auth-context';
 import { useForm } from '@/hooks/use-form';
 import { withNext } from '@/lib/post-auth-path';
 import { routes } from '@/lib/routes';
-import { validateEmail, validateName, validateNewPassword } from '@/lib/validation';
+import {
+  validateEmail,
+  validateName,
+  validateNewPassword,
+  validateOptionalPhone,
+} from '@/lib/validation';
 
 const roles = [
   { value: 'CUSTOMER', title: strings.auth.registerCustomerTitle, text: strings.auth.registerCustomerText, icon: CalendarHeart },
@@ -29,21 +34,25 @@ export function RegisterForm() {
       firstName: '',
       lastName: '',
       email: '',
+      phone: '',
       password: '',
       role: searchParams.get('role') === 'business' ? 'BUSINESS_OWNER' : 'CUSTOMER',
     },
-    validate: ({ firstName, lastName, email, password }) => ({
+    validate: ({ firstName, lastName, email, phone, password }) => ({
       firstName: validateName(firstName, strings.validation.firstNameRequired),
       lastName: validateName(lastName, strings.validation.lastNameRequired),
       email: validateEmail(email),
+      phone: validateOptionalPhone(phone),
       password: validateNewPassword(password),
     }),
     // GuestOnlyRoute navigates away once the session exists.
-    onSubmit: async ({ firstName, lastName, email, password, role }) => {
+    onSubmit: async ({ firstName, lastName, email, phone, password, role }) => {
+      const trimmedPhone = phone.trim();
       await register({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email: email.trim(),
+        ...(trimmedPhone ? { phone: trimmedPhone } : {}),
         password,
         role: role === 'BUSINESS_OWNER' ? 'BUSINESS_OWNER' : 'CUSTOMER',
       });
@@ -97,6 +106,14 @@ export function RegisterForm() {
           <FormField label={strings.auth.registerLastName} autoComplete="family-name" {...form.field('lastName')} />
         </div>
         <FormField label={strings.common.email} type="email" autoComplete="email" {...form.field('email')} />
+        <FormField
+          label={strings.dashboard.phoneLabel}
+          type="tel"
+          autoComplete="tel"
+          maxLength={30}
+          placeholder={strings.dashboard.phonePlaceholder}
+          {...form.field('phone')}
+        />
         <FormField
           label={strings.common.password}
           type="password"

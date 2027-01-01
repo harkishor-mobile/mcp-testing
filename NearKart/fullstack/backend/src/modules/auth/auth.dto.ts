@@ -45,6 +45,13 @@ export class RegisterDto {
   @MaxLength(100)
   lastName!: string;
 
+  @ApiPropertyOptional({ example: '+1 512-555-0100', maxLength: 30 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(30)
+  phone?: string;
+
   @ApiProperty({
     enum: [UserRole.CUSTOMER, UserRole.BUSINESS_OWNER],
     example: UserRole.CUSTOMER,

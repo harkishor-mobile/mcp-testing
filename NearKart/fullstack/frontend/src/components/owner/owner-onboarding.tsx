@@ -15,16 +15,28 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { strings } from '@/config/strings';
+import { useAuth } from '@/contexts/auth-context';
 import { useOwnerBusiness } from '@/hooks/use-owner-business';
 import { ApiClientError } from '@/lib/api-client';
 import { ownerApi } from '@/lib/api/dashboard';
 import { routes } from '@/lib/routes';
 
-export function OwnerOnboarding() {
+interface OwnerOnboardingProps {
+  /** When embedded inside `/owner/business`, stay on the page after creating the studio. */
+  redirectOnCreate?: boolean;
+  /** Skip the redundant lookup when the parent already confirmed the studio returns 404. */
+  assumeMissing?: boolean;
+}
+
+export function OwnerOnboarding({
+  redirectOnCreate = true,
+  assumeMissing = false,
+}: OwnerOnboardingProps = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { refreshUser } = useAuth();
 
-  const existingQuery = useOwnerBusiness();
+  const existingQuery = useOwnerBusiness({ enabled: !assumeMissing });
 
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
@@ -42,10 +54,10 @@ export function OwnerOnboarding() {
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (existingQuery.data) {
+    if (redirectOnCreate && existingQuery.data) {
       router.replace(routes.owner.home);
     }
-  }, [existingQuery.data, router]);
+  }, [existingQuery.data, redirectOnCreate, router]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -70,8 +82,11 @@ export function OwnerOnboarding() {
         country: 'US',
       });
       await queryClient.invalidateQueries({ queryKey: ['owner-business'] });
+      await refreshUser();
       toast.success(strings.owner.businessSaved);
-      router.push(routes.owner.home);
+      if (redirectOnCreate) {
+        router.push(routes.owner.home);
+      }
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : strings.errors.generic);
     } finally {
@@ -80,17 +95,19 @@ export function OwnerOnboarding() {
   };
 
   // A 404 is the expected answer here: it means the studio still has to be created.
-  if (existingQuery.isPending || existingQuery.data) {
-    return <Skeleton className="h-96 w-full rounded-2xl" aria-busy="true" />;
-  }
-  if (!isMissingBusinessError(existingQuery.error)) {
-    return (
-      <LoadError
-        title={strings.owner.businessLoadErrorTitle}
-        error={existingQuery.error}
-        onRetry={() => void existingQuery.refetch()}
-      />
-    );
+  if (!assumeMissing) {
+    if (existingQuery.isPending || existingQuery.data) {
+      return <Skeleton className="h-96 w-full rounded-2xl" aria-busy="true" />;
+    }
+    if (!isMissingBusinessError(existingQuery.error)) {
+      return (
+        <LoadError
+          title={strings.owner.businessLoadErrorTitle}
+          error={existingQuery.error}
+          onRetry={() => void existingQuery.refetch()}
+        />
+      );
+    }
   }
 
   return (

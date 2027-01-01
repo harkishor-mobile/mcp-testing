@@ -32,3 +32,10 @@ export function validateName(value: string, requiredMessage: string): string | u
 export function validateOtp(value: string): string | undefined {
   return /^\d{6}$/.test(value.trim()) ? undefined : strings.validation.otpInvalid;
 }
+
+export function validateOptionalPhone(value: string): string | undefined {
+  const phone = value.trim();
+  if (!phone) return undefined;
+  if (phone.length > 30) return strings.validation.phoneTooLong;
+  return undefined;
+}

@@ -223,17 +223,17 @@ describe('owner dashboard', () => {
 
   it('offers setup only when the studio is missing, and retry for other failures', () => {
     const views = [
-      { node: createElement(OwnerOverview), key: ['owner-business'] },
-      { node: createElement(OwnerBusinessManager), key: ['owner-business'] },
-      { node: createElement(OwnerServicesManager), key: ['owner-services', ''] },
-      { node: createElement(OwnerBookingsQueue), key: ['owner-bookings', 'list', 'upcoming', 1, ''] },
+      { node: createElement(OwnerOverview), key: ['owner-business'], expected: strings.owner.startOnboarding },
+      { node: createElement(OwnerBusinessManager), key: ['owner-business'], expected: strings.owner.onboardingTitle },
+      { node: createElement(OwnerServicesManager), key: ['owner-services', ''], expected: strings.owner.startOnboarding },
+      { node: createElement(OwnerBookingsQueue), key: ['owner-bookings', 'list', 'upcoming', 1, ''], expected: strings.owner.startOnboarding },
     ];
-    for (const { node, key } of views) {
+    for (const { node, key, expected } of views) {
       const missing = render(node, owner, [{ key, error: notFound }]);
-      assert.ok(missing.includes(strings.owner.startOnboarding), key.join('/'));
+      assert.ok(missing.includes(expected), key.join('/'));
       const failed = render(node, owner, [{ key, error: offline }]);
       assert.ok(failed.includes(strings.errorPages.tryAgain), key.join('/'));
-      assert.ok(!failed.includes(strings.owner.startOnboarding), key.join('/'));
+      assert.ok(!failed.includes(expected), key.join('/'));
     }
   });
 

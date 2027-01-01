@@ -242,6 +242,7 @@ export const strings = {
     firstNameRequired: 'Enter your first name.',
     lastNameRequired: 'Enter your last name.',
     nameTooLong: 'Use 100 characters or fewer.',
+    phoneTooLong: 'Use 30 characters or fewer.',
     otpInvalid: 'Enter the 6-digit code.',
   },
 

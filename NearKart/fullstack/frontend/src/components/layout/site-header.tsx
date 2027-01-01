@@ -40,10 +40,9 @@ const publicLinks = [
 ] as const;
 
 export function SiteHeader() {
-  const { user, isAuthenticated, logout, logoutAll } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
-  const [logoutAllConfirmOpen, setLogoutAllConfirmOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
 
   const isOwner = user?.role === 'BUSINESS_OWNER';
@@ -58,16 +57,6 @@ export function SiteHeader() {
     } finally {
       setSigningOut(false);
       setLogoutConfirmOpen(false);
-    }
-  };
-
-  const handleConfirmLogoutAll = async () => {
-    setSigningOut(true);
-    try {
-      await logoutAll();
-    } finally {
-      setSigningOut(false);
-      setLogoutAllConfirmOpen(false);
     }
   };
 
@@ -173,13 +162,6 @@ export function SiteHeader() {
                     <LogOut className="h-4 w-4" aria-hidden="true" />
                     {strings.nav.signOut}
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="text-danger focus:text-danger"
-                    onSelect={() => setLogoutAllConfirmOpen(true)}
-                  >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
-                    {strings.nav.signOutAll}
-                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
@@ -257,16 +239,6 @@ export function SiteHeader() {
                         >
                           {strings.nav.signOut}
                         </Button>
-                        <Button
-                          variant="ghost"
-                          className="text-danger hover:text-danger"
-                          onClick={() => {
-                            setMobileOpen(false);
-                            setLogoutAllConfirmOpen(true);
-                          }}
-                        >
-                          {strings.nav.signOutAll}
-                        </Button>
                       </div>
                     </>
                   ) : (
@@ -294,17 +266,6 @@ export function SiteHeader() {
         confirmLabel={strings.nav.signOut}
         isLoading={signingOut}
         onConfirm={handleConfirmLogout}
-      />
-
-      <ConfirmDialog
-        open={logoutAllConfirmOpen}
-        onOpenChange={setLogoutAllConfirmOpen}
-        title={strings.nav.signOutAllTitle}
-        description={strings.nav.signOutAllDescription}
-        confirmLabel={strings.nav.signOutAllConfirm}
-        destructive
-        isLoading={signingOut}
-        onConfirm={handleConfirmLogoutAll}
       />
     </>
   );
