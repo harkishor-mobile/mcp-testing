@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { strings } from '@/config/strings';
 import {
   buildLocalBusinessJsonLd,
   formatTime24To12,
@@ -174,5 +175,12 @@ describe('business-helpers', () => {
     const encoded = safeJsonLdString(ld);
     assert.ok(!encoded.includes('</script>'));
     assert.ok(encoded.includes('\\u003c/script>'));
+  });
+
+  it('formats review author names without double trailing periods', () => {
+    assert.equal(strings.business.reviewAuthor('Devon', 'L.'), 'Devon L.');
+    assert.equal(strings.business.reviewAuthor('Maya', 'A'), 'Maya A.');
+    assert.equal(strings.business.reviewAuthor('Sam', ''), 'Sam');
+    assert.equal(strings.business.reviewAuthor('Alex', '  '), 'Alex');
   });
 });

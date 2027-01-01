@@ -1,6 +1,9 @@
+'use client';
+
 import { ArrowUpRight, BadgeCheck, MapPin, Sparkles, Star } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import * as React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { strings } from '@/config/strings';
@@ -18,7 +21,15 @@ export interface BusinessCardProps {
  */
 export function BusinessCard({ business }: BusinessCardProps) {
   const href = routes.business(business.slug);
-  const coverUrl = business.coverImage?.thumbnailUrl ?? business.coverImage?.imageUrl ?? null;
+  const thumbUrl = business.coverImage?.thumbnailUrl ?? null;
+  const fullUrl = business.coverImage?.imageUrl ?? null;
+  const [useFallbackUrl, setUseFallbackUrl] = React.useState(false);
+  const [imageFailed, setImageFailed] = React.useState(false);
+  const coverUrl = imageFailed
+    ? null
+    : useFallbackUrl
+      ? fullUrl
+      : (thumbUrl ?? fullUrl);
 
   return (
     <Card className="group flex h-full flex-col overflow-hidden p-0 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-nk-md">
@@ -34,6 +45,13 @@ export function BusinessCard({ business }: BusinessCardProps) {
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              onError={() => {
+                if (!useFallbackUrl && thumbUrl && fullUrl && thumbUrl !== fullUrl) {
+                  setUseFallbackUrl(true);
+                } else {
+                  setImageFailed(true);
+                }
+              }}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-soft via-surface-muted to-accent-soft text-brand/70">
@@ -92,16 +110,18 @@ export function BusinessCard({ business }: BusinessCardProps) {
             </div>
           ) : null}
 
-          <div className="mt-auto flex items-center justify-between border-t border-border/70 pt-4 text-sm mt-4">
-            <span className="font-semibold text-foreground tabular-nums">
-              {business.startingPriceCents !== null
-                ? strings.discovery.startingFrom(formatUsdFromCents(business.startingPriceCents))
-                : strings.discovery.viewProfile}
-            </span>
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand">
-              {strings.discovery.viewProfile}
-              <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
-            </span>
+          <div className="mt-auto pt-4">
+            <div className="flex items-center justify-between border-t border-border/70 pt-4 text-sm">
+              <span className="font-semibold text-foreground tabular-nums">
+                {business.startingPriceCents !== null
+                  ? strings.discovery.startingFrom(formatUsdFromCents(business.startingPriceCents))
+                  : strings.discovery.viewProfile}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand">
+                {strings.discovery.viewProfile}
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+              </span>
+            </div>
           </div>
         </div>
       </Link>

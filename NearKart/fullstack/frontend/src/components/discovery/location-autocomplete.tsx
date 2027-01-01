@@ -153,6 +153,10 @@ export function LocationAutocomplete({
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               {strings.discovery.locationLoading}
             </li>
+          ) : query.isError ? (
+            <li className="px-3 py-2.5 text-sm text-danger">
+              {strings.discovery.locationError}
+            </li>
           ) : suggestions.length === 0 ? (
             <li className="px-3 py-2.5 text-sm text-secondary">
               {strings.discovery.locationNoResults}

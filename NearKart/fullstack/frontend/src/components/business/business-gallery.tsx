@@ -20,6 +20,7 @@ export function BusinessGallery({
   images: readonly BusinessImage[];
 }) {
   const [selectedIndex, setSelectedIndex] = React.useState<number | null>(null);
+  const [failedThumbIds, setFailedThumbIds] = React.useState<Record<string, boolean>>({});
 
   const total = images.length;
   const activeImage = selectedIndex !== null ? images[selectedIndex] ?? null : null;
@@ -83,23 +84,40 @@ export function BusinessGallery({
 
         {sideImages.length > 0 ? (
           <div className="grid grid-cols-2 gap-3">
-            {sideImages.map((img, idx) => (
-              <button
-                key={img.id}
-                type="button"
-                onClick={() => setSelectedIndex(idx + 1)}
-                aria-label={strings.business.openPhoto(idx + 2, total)}
-                className="group relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 md:aspect-auto md:h-full"
-              >
-                <Image
-                  src={img.thumbnailUrl ?? img.imageUrl}
-                  alt={img.altText ?? businessName}
-                  fill
-                  sizes="(max-width: 768px) 50vw, 18vw"
-                  className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-                />
-              </button>
-            ))}
+            {sideImages.map((img, idx) => {
+              const shouldSpan =
+                sideImages.length === 1 || (sideImages.length === 3 && idx === 2);
+              const thumbSrc =
+                failedThumbIds[img.id] || !img.thumbnailUrl
+                  ? img.imageUrl
+                  : img.thumbnailUrl;
+              return (
+                <button
+                  key={img.id}
+                  type="button"
+                  onClick={() => setSelectedIndex(idx + 1)}
+                  aria-label={strings.business.openPhoto(idx + 2, total)}
+                  className={`group relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 md:aspect-auto md:h-full${shouldSpan ? ' col-span-2' : ''}`}
+                >
+                  <Image
+                    src={thumbSrc}
+                    alt={img.altText ?? businessName}
+                    fill
+                    sizes={
+                      shouldSpan
+                        ? '(max-width: 768px) 100vw, 33vw'
+                        : '(max-width: 768px) 50vw, 18vw'
+                    }
+                    className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                    onError={() => {
+                      if (!failedThumbIds[img.id] && img.thumbnailUrl && img.thumbnailUrl !== img.imageUrl) {
+                        setFailedThumbIds((prev) => ({ ...prev, [img.id]: true }));
+                      }
+                    }}
+                  />
+                </button>
+              );
+            })}
           </div>
         ) : null}
       </div>

@@ -247,7 +247,7 @@ export const strings = {
   discovery: {
     // Landing page sections
     quickSearchPlaceholder: 'Hair, facial, massage, nails...',
-    quickLocationPlaceholder: 'Austin neighborhood or address',
+    quickLocationPlaceholder: 'Austin area or address',
     quickSearchAction: 'Search',
     browseCategoriesTitle: 'Explore by category',
     browseCategoriesSubtitle:
@@ -280,12 +280,13 @@ export const strings = {
     searchTitle: 'Explore studios in Greater Austin',
     searchSubtitle: 'Compare services, ratings, distance in miles, and upfront USD pricing.',
     keywordLabel: 'Search services or studios',
-    keywordPlaceholder: 'Search by studio name, service, or neighborhood...',
+    keywordPlaceholder: 'Studio, service, or neighborhood',
     locationLabel: 'Location',
-    locationPlaceholder: 'Enter an Austin area or address (3+ chars)',
+    locationPlaceholder: 'Austin address (3+ chars)',
     locationHint: 'Type at least 3 characters to see Greater Austin suggestions.',
     locationLoading: 'Searching Austin addresses...',
     locationNoResults: 'No matching Greater Austin addresses found.',
+    locationError: 'Unable to search Austin addresses right now.',
     locationClear: 'Clear location',
     filtersTitle: 'Filters',
     filtersButton: (count: number) => (count > 0 ? `Filters (${count})` : 'Filters'),
@@ -379,15 +380,17 @@ export const strings = {
     reviewsEmptyTitle: 'No reviews yet',
     reviewsEmptyText: 'Verified reviews appear here after customers complete a booking.',
     reviewsErrorTitle: 'Could not load reviews',
-    reviewsSearchPlaceholder: 'Search review comments...',
+    reviewsSearchPlaceholder: 'Search reviews...',
     reviewsSortLabel: 'Sort reviews',
     reviewsSortNewest: 'Newest',
     reviewsSortHighest: 'Highest rated',
     reviewsSortLowest: 'Lowest rated',
     reviewsAllRatings: 'All ratings',
     reviewsMinRating: (stars: number) => `${stars}+ stars`,
-    reviewAuthor: (firstName: string, lastInitial: string) =>
-      lastInitial ? `${firstName} ${lastInitial}.` : firstName,
+    reviewAuthor: (firstName: string, lastInitial: string) => {
+      const normalized = lastInitial.trim().replace(/\.+$/, '');
+      return normalized ? `${firstName} ${normalized}.` : firstName;
+    },
     reviewRatingAria: (rating: number) => `Rated ${rating} out of 5 stars`,
     startingAtLabel: 'Services from',
     selectServiceCta: 'Choose a service',
