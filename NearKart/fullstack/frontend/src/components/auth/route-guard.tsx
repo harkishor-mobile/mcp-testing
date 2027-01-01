@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/skeleton';
+import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
 import { getPostAuthPath } from '@/lib/post-auth-path';
@@ -72,16 +73,26 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
  * The form stays mounted while a sign-in is pending so a failed attempt keeps the typed values.
  * Must be rendered inside a Suspense boundary because it reads the URL query.
  */
-export function GuestOnlyRoute({ children }: { children: React.ReactNode }) {
+export function GuestOnlyRoute({
+  children,
+  redirectUnverifiedToVerify = false,
+}: {
+  children: React.ReactNode;
+  redirectUnverifiedToVerify?: boolean;
+}) {
   const router = useRouter();
   const next = useSearchParams().get('next');
   const { user, isAuthenticated } = useAuth();
 
   React.useEffect(() => {
     if (isAuthenticated && user) {
-      router.replace(getPostAuthPath(user.role, next));
+      if (redirectUnverifiedToVerify && siteConfig.emailDeliveryEnabled && !user.emailVerified) {
+        router.replace(routes.auth.verifyEmail);
+      } else {
+        router.replace(getPostAuthPath(user.role, next));
+      }
     }
-  }, [isAuthenticated, user, next, router]);
+  }, [isAuthenticated, user, next, router, redirectUnverifiedToVerify]);
 
   if (isAuthenticated) {
     return (

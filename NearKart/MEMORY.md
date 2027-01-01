@@ -1,7 +1,7 @@
 # NearKart — Project Memory
 
 > Concise source of truth for approved decisions, frozen stack, business rules, blockers, and current phase.  
-> **Last Updated:** 2026-12-31
+> **Last Updated:** 2027-01-01
 
 ---
 
@@ -32,7 +32,8 @@
   - Additional Feature / Infra Tasks (separate from core MVP roadmap, all `Backlog` / `High`):
     - **`NK-17`** (`cbd26b28-7590-4d53-9e6b-e6daf5547155`) — `F1 – Firebase Push Notifications (Web + Future Mobile)` (`blocked_by`: `NK-1`–`NK-8`; FCM Web + backend-ready `WEB`/`ANDROID`/`IOS` tokens, multi-device, invalid-token cleanup, `NotificationLog` + preferences; backend-only Admin credentials; preserves `ADR-17`/`ADR-18` Option W2; no React Native UI now)
     - **`NK-18`** (`0a50f67f-cf6a-4a85-bd9a-e38a5f7e9305`) — `F2 – Payment Email Notifications via Resend` (`blocked_by`: `NK-4`, `NK-7`; verified backend-only Payment Success/Failed/Refund Processed/cancellation emails, responsive HTML, separate provider-acceptance vs. delivery status, `STRIPE_LIVE_MODE=false`; **explicitly excludes** PDF invoices, PDF storage, Cloudinary doc upload, invoice module/UI, tax docs; live delivery blocked until `RESEND_FROM_EMAIL` domain verified)
-    - **`NK-19`** (`67d93d2b-f33e-4a9b-aa1c-b221760b23ed`) — `INFRA – Verify Resend Sender Domain & Live Auth Email Delivery` (`blocked_by`: `NK-4`; external dependency split from `NK-11`, separate from `NK-18` payment emails; live logs observed `422` + prior `403` on unverified `@gmail.com` `RESEND_FROM_EMAIL`)
+    - **`NK-19`** (`67d93d2b-f33e-4a9b-aa1c-b221760b23ed`) — `INFRA – Migrate Resend to Gmail SMTP (Nodemailer) & Secure 6-Digit OTP` (`blocked_by`: `NK-4`, `NK-11`, `NK-20`; **implemented in working tree, uncommitted** — Resend removed, Nodemailer Gmail SMTP STARTTLS `:587` + `ADR-19` + CSPRNG HMAC-SHA256 6-digit OTP with `OTP_HASH_SECRET`; 137 unit / 23 E2E / 28 FE unit / builds & live Gmail SMTP `verify()` + 3 sends passed; returned to `Backlog` pending `OTP_HASH_SECRET` in local `backend/.env` & live API round-trip / browser QA)
+    - **`NK-20`** (`1577119f-2115-4904-a242-33ceee0615b0`) — `CHORE – Defer All OTP & Outbound Email Delivery (Backend + Frontend)` (`Done`; centralized `EMAIL_DELIVERY_ENABLED` + `NEXT_PUBLIC_EMAIL_DELIVERY_ENABLED` gate retained in `NK-19`)
 
 ## Stripe Environment Mode Contract (`STRIPE_LIVE_MODE`)
 - Single boolean env var `STRIPE_LIVE_MODE` (strict parsing: accepts only literal `"true"` or `"false"`; reject arbitrary strings at startup).
@@ -51,7 +52,7 @@
 - **Backend:** NestJS + TypeScript (`strict: true`) → **Render** (paid always-on in production; free tier dev-only, `ADR-14`) (`fullstack/backend/`)
 - **Database:** Neon PostgreSQL (`btree_gist`, `pg_trgm`, `booking_number_seq`) + Prisma ORM
 - **Auth:** `15m` access JWT + rotating opaque DB-backed refresh tokens (`RefreshSession`) + `bcrypt` (cost 12) + `AuthToken` (JSON + `Authorization: Bearer` per `ADR-18`; code refactor pending)
-- **Email:** Resend | **Location:** Geoapify (server proxy) | **Images:** Cloudinary (server upload + magic bytes)
+- **Email:** **Gmail SMTP + Nodemailer** (`smtp.gmail.com:587`, STARTTLS, `EMAIL_DELIVERY_ENABLED`-gated, `ADR-19`; Resend removed from runtime) | **Location:** Geoapify (server proxy) | **Images:** Cloudinary (server upload + magic bytes)
 - **Payments:** Stripe Checkout + Webhooks (single platform account MVP, Connect deferred)
 - **API Docs:** Swagger (`@nestjs/swagger`) | **Repo:** GitHub
 - **Future Admin App (Phase 5):** `fullstack/admin/`
@@ -74,7 +75,8 @@
 - **ADR-15:** All 6 hardening items approved (64-bit advisory lock, `btree_gist` `EXCLUDE` on `CONFIRMED` [note: Postgres `timestamptz + interval` is `STABLE`, so buffer via advisory lock or optional trigger], two-step webhook persistence, single `checkout.session.completed` confirmation + amount check, atomic cancel + `Refund` table with `metadata.refundId` correlation, configurable webhook PII redaction pending `NEW-6`).
 - **ADR-16:** Tailwind CSS + Radix-based UI primitives + TanStack Query.
 - **ADR-17 (v1.3 — Pending Code Refactor):** Unified JSON API response envelope (`success`, `status`, `message`, `data`, optional `errors[]`, `timestamp`), `data.items` pagination, empty `204`.
-- **ADR-18 (v1.3 — Supersedes `ADR-07`, Pending Code Refactor):** Unified JSON token delivery (`accessToken` 15m JWT + opaque `refreshToken`) + strict `Authorization: Bearer` API for both Web & Mobile; no backend cookie fallback; W1 encrypted BFF cookie recommended for Web reload persistence; Keychain/Keystore for Mobile.
+- **ADR-18 (v1.3 — Supersedes `ADR-07`, Implemented in `NK-16`):** Unified JSON token delivery (`accessToken` 15m JWT + opaque `refreshToken`) + strict `Authorization: Bearer` API for both Web & Mobile; no backend cookie fallback; Option W2 in-memory tokens for Web; Keychain/Keystore for Mobile.
+- **ADR-19 (NK-19 — Implemented, Uncommitted):** Migrated active email delivery from Resend to **Gmail SMTP + Nodemailer** (`smtp.gmail.com:587`, STARTTLS, `EMAIL_DELIVERY_ENABLED`-gated) and hardened 6-digit OTP security (`crypto.randomInt` preserving leading zeros, HMAC-SHA256 with backend-only `OTP_HASH_SECRET` min 32 chars, `timingSafeEqual`, `15m` TTL, `60s` cooldown `429`, max `5` attempts, single-use, static dev OTP `'123456'` removed).
 
 ## Pre-Production Legal & Accounting Blockers (MUST NOT Ignore)
 - [ ] **Texas / Austin Sales Tax Validation (`ADR-02`):** Professional confirmation of taxability across beauty/wellness services, local Greater Austin rates, and marketplace facilitator obligations.
@@ -85,7 +87,7 @@
 - **Remaining Open / Technical Follow-Ups**
 - **Implementation notes:** cross-tab refresh rotation coordination (`BroadcastChannel` / brief grace), reading `charge.refunds.data[]` on Stripe `charge.refunded`, passing `metadata` on `ADR-10` late-payment refund calls, applying `owner.isActive = true` on `GET /businesses/:slug`, and refactoring `NK-1`/`NK-3` (`74ab631`) from v1.2 cookie/error shapes to v1.3 `ADR-17` + `ADR-18` after architecture approval.
 - Confirm `WEBHOOK_PAYLOAD_RETENTION_DAYS` (`90` default) vs. `maxAdvanceDays=90` + 120-day chargeback windows (`NEW-6`).
-- Confirm production custom domains (`www.*` / `api.*`) and verified Resend sender domain (`RESEND_FROM_EMAIL`).
+- Confirm production custom domains (`www.*` / `api.*`); add backend-only `OTP_HASH_SECRET` (min 32 chars) and recommended `SMTP_FROM_EMAIL` to local `backend/.env` for `NK-19` live API round-trip.
 - Finalize concrete post-launch KPI targets (`BG-1`–`BG-5` in `REQUIREMENTS.md`).
 - Complete full Swagger/OpenAPI DTO classes during Phase 3 implementation (`HIGH-3`).
 - Optional migration review: trigger-maintained `buffered_end_at` column for `EXCLUDE USING gist` (`NEW-2`).
@@ -175,12 +177,15 @@
   - Added `src/contexts/auth-context.tsx` (`AuthProvider` + `useAuth()`), `src/components/auth/route-guard.tsx` (`ProtectedRoute` with `allowedRoles`, `GuestOnlyRoute`), `src/components/layout/unverified-email-banner.tsx`, `src/components/layout/dashboard-shell.tsx`, upgraded dual-role `src/components/layout/site-header.tsx` (`My Bookings` + `Owner Portal`, avatar menu, Sign Out / Sign Out All confirm dialogs), wired `app-providers.tsx` & `layout.tsx`.
   - Installed `tsx` devDependency (`npm test`: `tsx --test tests/*.test.ts`); added `tests/token-manager.test.ts` (2) and `tests/api-client.test.ts` (9).
   - Verified: `typecheck` pass, `lint` pass, `npm test` **11/11 PASS (2 suites)**, `npm run build` pass (5 static routes), security scan clean (zero `any`, zero forbidden storage/cookies/`credentials: 'include'`/secrets), **live NestJS + Neon `development` integration test PASS** (`register -> getMe -> users/me -> refresh rotation -> categories (10) -> logout -> revoked refresh rejected`, `remaining temp users=0`). Plane comment `901bb257-d970-4bb3-92a6-bb8dd5f6079b`. **Blocked:** automated browser check (`DevToolsActivePort ENOENT`).
-- **OTP email delivery investigation (2026-12-31 — BLOCKED on Resend configuration):**
-  - **Cause:** Resend rejects the configured `RESEND_API_KEY` (`401 API key is invalid`), so no email of any type has been sent (`NotificationLog` has only `FAILED` rows). `RESEND_FROM_EMAIL` is also a `gmail.com` address; Resend requires a sender on a domain verified in the account.
-  - **Update (2026-12-31 19:00 IST):** `RESEND_API_KEY` was replaced and is valid (send-only access). Sending is still refused with `403` because the `gmail.com` sender domain is not verified in Resend. Remaining step: verify an owned domain and set `RESEND_FROM_EMAIL` to an address on it.
-  - **Code fixes:** `NotificationsService` now records a safe rejection reason (key / sender or recipient / format / quota) in logs and `NotificationLog`, never the raw provider text. `POST /auth/resend-verification` returns `503` when the provider does not accept the email, instead of `sent: true`. `forgot-password` stays generic to avoid account enumeration.
-  - **Verified:** typecheck, lint, build, 135 unit, 23 E2E. **Not verified:** real delivery, for both registration OTP and password reset.
-  - Password reset uses an emailed single-use **link** (`1h`), not an OTP, per `REQUIREMENTS.md` and `SYSTEM_DESIGN.md`.
+- **Implemented `NK-19` (INFRA – Resend → Gmail SMTP + Nodemailer & Secure 6-Digit OTP — uncommitted, returned to `Backlog` pending local `.env` `OTP_HASH_SECRET` & live API round-trip):**
+  - Uninstalled `resend`; installed `nodemailer` + `@types/nodemailer` (zero active `resend`/`RESEND_API_KEY`/`RESEND_FROM_EMAIL`/`DEV_STATIC_EMAIL_OTP` in runtime code, tests, or `example.env`).
+  - Added strict Joi env validation for `EMAIL_DELIVERY_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE`, `SMTP_FROM_EMAIL` (defaults to `SMTP_USER`), `OTP_HASH_SECRET` (required min 32 chars when enabled outside `test`), `EMAIL_OTP_COOLDOWN_SECONDS` (default `60`).
+  - Implemented reusable Nodemailer STARTTLS `:587` transporter in `NotificationsService` (`onModuleInit` non-blocking `verifyConnection()`, safe `describeSmtpError()`, zero secrets/OTPs/tokens logged, `NotificationLog` dedupe preserved); `AuthToken` schema reused (zero migrations needed).
+  - Hardened OTP (`auth.crypto.ts`, `auth.service.ts`): `crypto.randomInt(0, 1_000_000).toString().padStart(6, '0')` preserving leading zeros, HMAC-SHA256 with `OTP_HASH_SECRET`, `timingSafeEqual`, `15m` expiry, `60s` cooldown (`429`), max `5` attempts, single-use, invalidates prior OTPs, non-enumerating errors, static `'123456'` removed.
+  - Restored frontend auth email flows (`NEXT_PUBLIC_EMAIL_DELIVERY_ENABLED` UI toggle only), numeric-only 6-digit leading-zero-preserving OTP input, `redirectUnverifiedToVerify`, Gmail SMTP privacy copy (`strings.ts`), and `codeSent` toast gating.
+  - Updated `REQUIREMENTS.md`, `SYSTEM_DESIGN.md`, `ARCHITECTURE_DECISIONS.md` (`ADR-19`), `PROJECT_RULES.md`, `SKILL.md`, `backend/example.env`, `frontend/example.env`.
+  - Verified: backend `typecheck`/lint/`build`, **20/20 unit (137/137)**, **7/7 E2E (23/23)**; frontend `typecheck`/lint/`build` (18 routes), **8/8 unit (28/28)**; **live Gmail SMTP `verify()` PASSED + 3 real emails sent (`OTP`, `Reset`, `Welcome`, `outcome=sent`, `hasMessageId=true`) + Neon `AuthToken` non-64-char hashes = `0`**.
+  - **Open prerequisite (keeps `NK-19` out of `Done`):** `OTP_HASH_SECRET` is missing from local `backend/.env` (`SMTP_FROM_EMAIL` also absent, optional default `SMTP_USER`), so `node dist/main` boot fails closed until added, and full live API signup→inbox OTP→verify→reset round-trip + automated browser check remain pending.
 - **Frontend 404 fix (`NK-10`):** links to pages that are not built yet render as disabled "Soon" items through `AppLink`; add each new page to `implementedRoutes` in `src/lib/route-availability.ts` (enforced by a test).
 - **Implemented `NK-11` (F3 – Authentication Lifecycle Pages; Plane not updated, no Plane access in the session):**
   - Pages: `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, and change password on `/dashboard/profile` and `/owner/profile` (`NK-14` extends these with profile editing). Shared `use-form`, `FormField`, `validation.ts`, `form-errors.ts`.

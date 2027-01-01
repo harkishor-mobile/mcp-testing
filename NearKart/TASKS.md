@@ -29,7 +29,7 @@
 - [ ] **Validate single-account Stripe payment/payout & 1099-K compliance (`ADR-01`)** — *Status: Pending (Blocker before live payments)*
 - [ ] **Validate Texas / Greater Austin sales-tax treatment & marketplace obligations (`ADR-02`)** — *Status: Pending (Blocker before live payments)*
 - [ ] **Review cancellation, refund & late-payment auto-refund T&C disclosures (`ADR-08`, `ADR-10`)** — *Status: Pending*
-- [ ] **Confirm production custom domains (`www.*` / `api.*`) & verified Resend sender domain** — *Status: Pending*
+- [ ] **Confirm production custom domains (`www.*` / `api.*`) & configure `OTP_HASH_SECRET` / `SMTP_FROM_EMAIL` in production env** — *Status: Pending*
 - [ ] **Confirm post-launch KPI targets (`BG-1`–`BG-5`) & `WEBHOOK_PAYLOAD_RETENTION_DAYS` (`90` vs. chargeback window, `NEW-6`)** — *Status: Pending*
 
 ---
@@ -62,7 +62,8 @@
 | 16 | `NK-16` | B3b – Backend v1.3 Refactor (`ADR-17` & `ADR-18`) | `NK-15` | **`Done`** *(pushed `92555a4`; live API, Swagger Chrome & 135 unit / 23 E2E verified)* |
 | 17 | `NK-17` | F1 – Firebase Push Notifications (Web + Future Mobile) *(additional feature)* | `NK-1`–`NK-8` | `Backlog` *(High priority; planning only)* |
 | 18 | `NK-18` | F2 – Payment Email Notifications via Resend *(additional feature)* | `NK-4`, `NK-7` | `Backlog` *(High priority; planning only)* |
-| 19 | `NK-19` | INFRA – Verify Resend Sender Domain & Live Auth Email Delivery | `NK-4` | `Backlog` *(High priority; external dependency split from `NK-11`, separate from `NK-18`)* |
+| 19 | `NK-19` | INFRA – Migrate Resend to Gmail SMTP (Nodemailer) & Secure 6-Digit OTP | `NK-4`, `NK-11`, `NK-20` | `Backlog` *(implemented uncommitted; 137 unit / 23 E2E / 28 FE unit / builds & live Gmail SMTP `verify()` + 3 sends passed; pending `OTP_HASH_SECRET` in local `backend/.env` & live API round-trip / browser QA)* |
+| 20 | `NK-20` | CHORE – Defer All OTP & Outbound Email Delivery (Backend + Frontend) | `NK-4`, `NK-11` | **`Done`** *(centralized `EMAIL_DELIVERY_ENABLED` + `NEXT_PUBLIC_EMAIL_DELIVERY_ENABLED` gate retained)* |
 
 ---
 
@@ -128,8 +129,10 @@ Latest full backend run: typecheck, lint, build and Prisma validate pass; 135/13
 
 ### Deferred
 
+> Outbound email delivery is intentionally deferred. Email provider integration, OTP delivery, verification emails, password recovery emails and transactional notifications will be implemented in a future tracked task. Existing authentication, authorization and security controls remain enforced.
+
 - **`NK-17`, `NK-18`:** planning only; no work until explicitly authorized. PDF invoices are out of scope.
-- **Email delivery:** on hold until a sender domain is verified in Resend.
+- **`NK-19` (Gmail SMTP + Nodemailer & Secure 6-Digit OTP):** code, tests, docs, and live Gmail SMTP `verify()` + 3 real sends complete in working tree (uncommitted). Returned to `Backlog` until `OTP_HASH_SECRET` (min 32 chars) is added to local `backend/.env` and full live API signup→inbox OTP→verify→reset round-trip + browser check are verified.
 
 ---
 
@@ -164,8 +167,8 @@ Latest full backend run: typecheck, lint, build and Prisma validate pass; 135/13
 - [x] **Scheduled jobs — booking/payment cleanup & 90d webhook PII redaction (`NK-7` + `NK-8`)** (`@nestjs/schedule` outside `test`, `America/Chicago`: 5m orphan-hold sweeper, 15m 48h auto-complete, 15m refund retry sweeper incl. >20h `listRefundsForPaymentIntent`, daily `03:00` 90d `WebhookPiiRedactionService` with `pg_try_advisory_xact_lock`, batches of `50`, partial-failure isolation, zero PII in logs) — *Status: Completed*
 - [x] **Stripe Checkout & `PricingService` (`NK-7` — TEST mode only)** (`STRIPE_LIVE_MODE=false` supporting `sk_test_`/`rk_test_`, fail-closed live gate, `0%` commission, pluggable tax pending `ADR-02`, 30m aligned expiry, resume endpoint) — *Status: Completed*
 - [x] **Stripe webhooks & refunds (`NK-7` — TEST mode only)** (raw-body HMAC verification, two-step `StripeWebhookEvent` persistence, `checkout.session.completed` + `async_payment_succeeded` + amount/currency check, `payment_intent.succeeded` ignored, `ADR-10` late-payment auto-refund, `charge.refunded` parsing `charge.refunds.data[]` + `metadata.refundId` backfill) — *Status: Completed*
-- [ ] **OTP email delivery fix** (`RESEND_API_KEY` replaced and valid; `RESEND_FROM_EMAIL` domain still unverified (`403`); rejection reasons and `503` on failed resend implemented and tested — **live delivery blocked until a sender domain is verified in Resend**) — *Status: Blocked*
-- [x] **Email integration (`NK-4` / B4)** (Resend `NotificationsModule`: Welcome, Verify OTP, Password Reset, Confirmed & Cancelled for customer+owner, Payment Failed, Expired, Late-Payment Refund; HTML-escaped, deduped `NotificationLog`, `AuthMailService` refactored to delegate cleanly) — *Status: Completed*
+- [ ] **Gmail SMTP migration & 6-digit OTP hardening (`NK-19`)** (Resend uninstalled, Nodemailer STARTTLS `:587` + `ADR-19` implemented, `OTP_HASH_SECRET` HMAC-SHA256 + `crypto.randomInt` leading-zero-preserving OTP, `60s` cooldown `429`, static `'123456'` removed, docs updated; 137 unit / 23 E2E / 28 FE unit / builds / live Gmail SMTP `verify()` + 3 real sends / `AuthToken` 64-char hash check passed — **pending `OTP_HASH_SECRET` in local `backend/.env`, full live API round-trip, & browser QA**) — *Status: Returned to Backlog (env prerequisite pending)*
+- [x] **Email integration (`NK-4` / B4 — migrated to Gmail SMTP in `NK-19`)** (`NotificationsModule`: Welcome, Verify OTP, Password Reset, Confirmed & Cancelled for customer+owner, Payment Failed, Expired, Late-Payment Refund; HTML-escaped, deduped `NotificationLog`, `AuthMailService` refactored to delegate cleanly) — *Status: Completed*
 - [x] **Image integration (`NK-4` / B4)** (Cloudinary `UploadsModule`: magic-byte + MIME + dimension validation, `4 MB` `NEW-9` cap, `f_auto`/`q_auto` profiles for avatar/gallery/thumbnail/service, safe replace + compensating cleanup, ownership prefix check) — *Status: Completed*
 - [x] **Location integration (`NK-4` / B4)** (Geoapify `LocationModule`: Greater Austin proxy, `5s` timeout, `20/min/IP` throttling, short-TTL cache, `GET /location/autocomplete` & Bearer `GET /location/geocode`) — *Status: Completed*
 - [x] **Swagger & global list standardization (`NK-8`)** (`47` paths / `56` ops / `14` tags audited, `bearerAuth`-only except public webhook, standardized `ADR-17` pagination/search/sorting/filtering across `businesses`, `reviews`, `owner/services`, `owner/availability/blocked-times`, `bookings/me`, `owner/bookings`, self-hosted CSP-safe global search assets served `200 OK`; **User Manual Browser Verification = PASS** — all 7 search checks, Bearer `Authorize`, and `Try it out` `GET /api/v1/health`) — *Status: Completed*

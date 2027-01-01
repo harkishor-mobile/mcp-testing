@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
+import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { setAuthFailureHandler } from '@/lib/api-client';
 import { authApi } from '@/lib/api/auth';
@@ -132,8 +133,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resendVerification = React.useCallback(async (): Promise<void> => {
-    await authApi.resendVerification();
-    toast.success(strings.auth.codeSent);
+    const result = await authApi.resendVerification();
+    if (siteConfig.emailDeliveryEnabled && result.sent) {
+      toast.success(strings.auth.codeSent);
+    }
   }, []);
 
   const value = React.useMemo<AuthContextValue>(

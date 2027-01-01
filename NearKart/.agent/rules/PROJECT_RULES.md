@@ -14,7 +14,7 @@ These rules apply to all developers and AI coding agents working inside the `Nea
 
 ## 2. Security, Auth & Configuration
 7. **No Hardcoded Secrets:** Never hardcode API keys, DB URLs, JWT secrets, Stripe secrets, or credentials anywhere in code, tests, or docs.
-8. **Use Environment Variables:** Load all secrets and runtime config via validated environment variables; keep `fullstack/backend/example.env` and `fullstack/frontend/example.env` updated with safe placeholders only. Never expose backend secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `JWT_SECRET`, `DATABASE_URL`, `RESEND_API_KEY`, `GEOAPIFY_API_KEY`, `CLOUDINARY_API_SECRET`) to frontend code. Rely on the single root `Learning/.gitignore` — never create duplicate `.gitignore` files inside `NearKart/`.
+8. **Use Environment Variables:** Load all secrets and runtime config via validated environment variables; keep `fullstack/backend/example.env` and `fullstack/frontend/example.env` updated with safe placeholders only. Never expose backend secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `JWT_SECRET`, `OTP_HASH_SECRET`, `DATABASE_URL`, `SMTP_PASSWORD`, `GEOAPIFY_API_KEY`, `CLOUDINARY_API_SECRET`) to frontend code. Rely on the single root `Learning/.gitignore` — never create duplicate `.gitignore` files inside `NearKart/`.
 9. **Secure Auth, JSON Tokens & Storage (`ADR-05`, `ADR-06`, `ADR-18`; `ADR-07` superseded):**
    - Hash passwords with `bcrypt` (cost 12); hash refresh/reset/verify tokens with SHA-256.
    - Use `15m` access JWT (`HS256`, `900s`) + rotating opaque DB-backed `RefreshSession` with family reuse detection.
@@ -26,7 +26,7 @@ These rules apply to all developers and AI coding agents working inside the `Nea
    - Never allow `ADMIN` self-registration; normalize emails lowercase.
    - Never log raw access tokens, refresh tokens, OTPs, reset tokens, or hashes.
 10. **Strict Authorization & Ownership:** Enforce RBAC + resource ownership checks in services (`403` for cross-owner/self-booking violations; `404` for nonexistent IDs). Remember `BUSINESS_OWNER` can book *other* businesses, never their own (`ADR-12`).
-11. **Strict Input & Upload Validation:** Use global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`). Validate image uploads by MIME **and** magic bytes (JPEG/PNG/WebP, **≤ `4 MB`**, max 15 gallery images per business — safe across Vercel `4.5 MB` proxy limit, `NEW-9`). HTML-escape user text in Resend email templates.
+11. **Strict Input & Upload Validation:** Use global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`). Validate image uploads by MIME **and** magic bytes (JPEG/PNG/WebP, **≤ `4 MB`**, max 15 gallery images per business — safe across Vercel `4.5 MB` proxy limit, `NEW-9`). HTML-escape user text in SMTP email templates. Hash 6-digit CSPRNG OTPs with HMAC-SHA256 + `OTP_HASH_SECRET` (`ADR-19`).
 12. **Unified JSON API Responses & Error Handling (`ADR-17`):** Return `{ success: true, message, status, data, timestamp }` for `200`/`201`/`202` (with pagination `{ items, page, limit, total, totalPages }` strictly inside `data`), empty body for `204 No Content`, and `{ success: false, status, message, errors?, timestamp }` for all errors via `HttpExceptionFilter` / `PrismaExceptionFilter`. JSON `status` must always match the actual HTTP status code. Never leak stack traces, SQL errors, `passwordHash`, or `tokenHash`.
 
 ## 3. Payments, Booking & Concurrency Safety (`ADR-01`, `ADR-02`, `ADR-08`–`ADR-15`)

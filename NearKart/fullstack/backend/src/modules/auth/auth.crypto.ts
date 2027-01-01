@@ -1,18 +1,21 @@
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import type { NodeEnv } from '../../config/env.validation';
-import { DEV_STATIC_EMAIL_OTP } from './auth.constants';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { EMAIL_OTP_LENGTH } from './auth.constants';
 
 export function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
+export function hmacSha256Hex(secret: string, value: string): string {
+  return createHmac('sha256', secret).update(value, 'utf8').digest('hex');
+}
+
 /**
- * Domain-separated OTP hash so identical development OTPs ("123456")
- * across different users never collide on AuthToken.tokenHash @unique
- * and cannot be replayed across accounts.
+ * Domain-separated HMAC-SHA256 OTP hash using a dedicated backend-only OTP_HASH_SECRET.
+ * Prevents offline brute-force of 6-digit OTPs even if database records are compromised,
+ * and prevents collisions or cross-account replay.
  */
-export function hashEmailOtp(userId: string, otp: string): string {
-  return sha256Hex(`email-otp:${userId}:${otp}`);
+export function hashEmailOtp(userId: string, otp: string, secret: string): string {
+  return hmacSha256Hex(secret, `email-otp:${userId}:${otp}`);
 }
 
 export function hashPasswordResetToken(token: string): string {
@@ -28,14 +31,12 @@ export function generateOpaqueToken(bytes = 32): string {
 }
 
 /**
- * Static OTP "123456" is allowed ONLY outside production (development/test).
- * Production always uses a cryptographically random 6-digit OTP.
+ * Cryptographically secure 6-digit numeric OTP string preserving leading zeros
+ * (e.g., "004291"). Never uses Math.random() or static development codes.
  */
-export function generateEmailOtp(nodeEnv: NodeEnv): string {
-  if (nodeEnv === 'production') {
-    return randomInt(100_000, 1_000_000).toString();
-  }
-  return DEV_STATIC_EMAIL_OTP;
+export function generateEmailOtp(): string {
+  const max = 10 ** EMAIL_OTP_LENGTH;
+  return randomInt(0, max).toString().padStart(EMAIL_OTP_LENGTH, '0');
 }
 
 export function safeTimingEqualHex(a: string, b: string): boolean {

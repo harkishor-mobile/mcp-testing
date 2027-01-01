@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -15,6 +17,7 @@ import type { ValidatedEnv } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   BCRYPT_COST,
+  EMAIL_OTP_COOLDOWN_SECONDS,
   EMAIL_OTP_MAX_ATTEMPTS,
   EMAIL_OTP_TTL_MINUTES,
   PASSWORD_RESET_TTL_MINUTES,
@@ -58,7 +61,8 @@ export class AuthService {
   private readonly accessExpiresInSeconds: number;
   private readonly refreshTtlMs: number;
   private readonly jwtSecret: string;
-  private readonly nodeEnv: ValidatedEnv['NODE_ENV'];
+  private readonly otpHashSecret: string;
+  private readonly otpCooldownMs: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -71,9 +75,20 @@ export class AuthService {
     this.accessExpiresInSeconds = Math.floor(this.accessTtlMs / 1000);
     const refreshDays = this.configService.get('REFRESH_TOKEN_EXPIRES_DAYS', { infer: true });
     this.refreshTtlMs = refreshDays * 24 * 60 * 60 * 1000;
-    this.nodeEnv = this.configService.get('NODE_ENV', { infer: true });
+    const nodeEnv = this.configService.get('NODE_ENV', { infer: true });
     const secret = this.configService.get('JWT_SECRET', { infer: true });
     this.jwtSecret = secret && secret.length > 0 ? secret : 'test-only-jwt-secret-change-in-env';
+    const otpSecret = this.configService.get('OTP_HASH_SECRET', { infer: true });
+    this.otpHashSecret =
+      otpSecret && otpSecret.length >= 32
+        ? otpSecret
+        : nodeEnv === 'test'
+          ? 'test-only-otp-hmac-secret-minimum-32-chars!'
+          : '';
+    const cooldownSeconds =
+      this.configService.get('EMAIL_OTP_COOLDOWN_SECONDS', { infer: true }) ??
+      EMAIL_OTP_COOLDOWN_SECONDS;
+    this.otpCooldownMs = cooldownSeconds * 1000;
   }
 
   /**
@@ -114,7 +129,9 @@ export class AuthService {
       email: user.email,
       firstName: user.firstName,
     });
-    await this.createAndSendVerificationOtp(user.id, user.email, user.firstName);
+    if (this.authMailService.isEmailDeliveryEnabled()) {
+      await this.createAndSendVerificationOtp(user.id, user.email, user.firstName);
+    }
 
     return {
       ...tokens,
@@ -320,7 +337,11 @@ export class AuthService {
       throw new BadRequestException('Too many invalid attempts. Please request a new code.');
     }
 
-    const expectedHash = hashEmailOtp(user.id, dto.otp);
+    if (!this.otpHashSecret) {
+      throw new BadRequestException('Verification code is invalid or expired.');
+    }
+
+    const expectedHash = hashEmailOtp(user.id, dto.otp, this.otpHashSecret);
     if (!safeTimingEqualHex(expectedHash, token.tokenHash)) {
       const nextAttempts = token.attempts + 1;
       await this.prisma.authToken.update({
@@ -366,8 +387,41 @@ export class AuthService {
     if (user.emailVerified) {
       return { sent: false };
     }
+    if (!this.authMailService.isEmailDeliveryEnabled()) {
+      throw new ServiceUnavailableException(
+        'Email verification is temporarily unavailable. You can continue using the currently available features.',
+      );
+    }
+
+    // Enforce resend cooldown using the latest EMAIL_VERIFICATION token timestamp.
+    const latest = await this.prisma.authToken.findFirst({
+      where: {
+        userId: user.id,
+        type: AuthTokenType.EMAIL_VERIFICATION,
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    if (latest) {
+      const elapsedMs = Date.now() - latest.createdAt.getTime();
+      if (elapsedMs < this.otpCooldownMs) {
+        const retryAfterSeconds = Math.max(
+          1,
+          Math.ceil((this.otpCooldownMs - elapsedMs) / 1000),
+        );
+        throw new HttpException(
+          `Please wait ${retryAfterSeconds} seconds before requesting another verification code.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
 
     const delivery = await this.createAndSendVerificationOtp(user.id, user.email, user.firstName);
+    if (delivery.outcome === 'deferred') {
+      throw new ServiceUnavailableException(
+        'Email verification is temporarily unavailable. You can continue using the currently available features.',
+      );
+    }
     if (delivery.outcome === 'failed') {
       throw new ServiceUnavailableException(
         'We could not send the verification code right now. Please try again later.',
@@ -377,6 +431,14 @@ export class AuthService {
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<Record<string, never>> {
+    // Same controlled 503 for every address while email delivery is deferred:
+    // prevents account enumeration AND never falsely claims a reset email was sent.
+    if (!this.authMailService.isEmailDeliveryEnabled()) {
+      throw new ServiceUnavailableException(
+        'Password recovery via email is temporarily unavailable. Please try again later.',
+      );
+    }
+
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -607,9 +669,12 @@ export class AuthService {
     email: string,
     firstName: string,
   ): Promise<SendEmailResult> {
+    if (!this.otpHashSecret) {
+      return { outcome: 'failed' };
+    }
     const now = new Date();
-    const otp = generateEmailOtp(this.nodeEnv);
-    const tokenHash = hashEmailOtp(userId, otp);
+    const otp = generateEmailOtp();
+    const tokenHash = hashEmailOtp(userId, otp, this.otpHashSecret);
     const expiresAt = new Date(now.getTime() + EMAIL_OTP_TTL_MINUTES * 60 * 1000);
 
     await this.prisma.authToken.updateMany({

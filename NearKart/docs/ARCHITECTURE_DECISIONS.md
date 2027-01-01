@@ -439,6 +439,19 @@
 
 ---
 
+### ADR-19 — Gmail SMTP (Nodemailer) Email Provider & Secure 6-Digit OTP (`NK-19`)
+
+- **Problem & Reason:** Resend rejected development emails due to unverified sender domain (`403`/`422`). NearKart migrated active transactional email delivery to Gmail SMTP via Nodemailer and hardened 6-digit OTP security across all environments (removing the static dev OTP `'123456'`).
+- **Approved Decision:**
+  1. **Provider:** **Gmail SMTP + Nodemailer** (`smtp.gmail.com:587`, STARTTLS, `SMTP_SECURE=false`, reusable transporter, explicit connection/greeting/socket timeouts). Active `resend` SDK dependency, `RESEND_API_KEY`, and `RESEND_FROM_EMAIL` are removed from runtime code, validation, and `example.env`. Historical review/ADR records are preserved.
+  2. **Delivery Gate:** Controlled strictly by backend `EMAIL_DELIVERY_ENABLED` (`"true"` | `"false"`, default `"false"`). When `false`, no SMTP transporter is instantiated, zero outbound requests occur, and auth endpoints return honest `503` responses without fake success. Frontend `NEXT_PUBLIC_EMAIL_DELIVERY_ENABLED` toggles UI only — backend remains authoritative.
+  3. **Secure 6-Digit OTP:** Always generated with `crypto.randomInt(0, 1_000_000).toString().padStart(6, '0')` preserving leading zeros (e.g. `004291`). Never uses `Math.random()` or static codes. Hashed with **HMAC-SHA256** using dedicated backend-only **`OTP_HASH_SECRET`** (min 32 chars) and domain separation (`email-otp:<userId>:<otp>`). Compared in constant time (`timingSafeEqual`). Stored only as a 64-char hex hash in `AuthToken` (no Prisma migration needed).
+  4. **Lifecycle Limits:** `15m` expiry, single-use (`usedAt`), invalidates prior active OTPs on regeneration, `60s` resend cooldown (`EMAIL_OTP_COOLDOWN_SECONDS`, `429`), max `5` verification attempts, non-enumerating errors, never auto-verifies `User.emailVerified`.
+  5. **Security & Error Handling:** Backend-only credentials (`SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `OTP_HASH_SECRET`); never exposed to frontend or logs. Categorized safe error logging + `NotificationLog` persistence without throwing on caller transactions.
+- **Final Status:** `Approved & Implemented (NK-19 — Gmail SMTP STARTTLS verify() + 3 live sends passed; pending OTP_HASH_SECRET in local backend/.env for full live API round-trip)`
+
+---
+
 ## Traceability Matrix (`CRIT-1`–`5` & `HIGH-1`–`8`)
 
 | Review ID | Summary | Resolved By | Doc Updated |

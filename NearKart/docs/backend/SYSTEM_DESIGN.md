@@ -26,7 +26,7 @@ flowchart LR
     Prisma --> DB["Neon PostgreSQL (+ btree_gist, pg_trgm)"]
     Cron["@nestjs/schedule Jobs"] --> API
     API -->|Checkout & Refunds| Stripe
-    API -->|Transactional Emails| Resend["Resend API"]
+    API -->|Transactional Emails| SMTP["Gmail SMTP (Nodemailer)"]
     API -->|Geocoding & Autocomplete| Geoapify["Geoapify API"]
     API -->|Server-Side Image Upload| Cloudinary["Cloudinary API"]
 ```
@@ -49,7 +49,7 @@ flowchart LR
 | `ScheduleModule` (global) | Scheduled jobs: orphan-hold sweeper (5m), auto-complete (15m/hourly), webhook PII pruning (daily) | — |
 | `PrismaModule` (global) | Managed `PrismaService` lifecycle, graceful shutdown | Neon PostgreSQL |
 | `HealthModule` | Liveness & DB readiness (`GET /api/v1/health`, `@SkipThrottle()`) | DB ping |
-| `AuthModule` | Register, login, refresh rotation + reuse detection, logout, logout-all, forgot/reset/change password, email verify | `bcrypt`, JWT, Resend |
+| `AuthModule` | Register, login, refresh rotation + reuse detection, logout, logout-all, forgot/reset/change password, 6-digit OTP email verify | `bcrypt`, JWT, Gmail SMTP (Nodemailer) |
 | `UsersModule` | Profile read/update, avatar upload/delete | Cloudinary |
 | `CategoriesModule` | Public active category list (10 seeded MVP categories) | — |
 | `BusinessesModule` | Public Greater Austin search/filter/sort/profile, owner single-business CRUD, submit-for-review, pause/resume, gallery CRUD | Geoapify, Cloudinary |
@@ -58,7 +58,7 @@ flowchart LR
 | `BookingsModule` | Transactional booking creation (`Idempotency-Key` / hold resume), customer & owner booking queries, atomic cancel, complete, no-show, auto-complete | Stripe (via PaymentsModule), NotificationsModule |
 | `PaymentsModule` | `PricingService`, Stripe Checkout creation, raw-body webhook controller, two-step idempotent webhook dispatcher, late-payment auto-refund, retry-safe `Refund` handling | Stripe SDK |
 | `ReviewsModule` | Review creation (`COMPLETED` bookings only, non-self), atomic rating aggregation | — |
-| `NotificationsModule` | Resend client, HTML-escaped templates, deduplicated `NotificationLog` | Resend |
+| `NotificationsModule` | Nodemailer Gmail SMTP transporter, HTML-escaped templates, deduplicated `NotificationLog` | Gmail SMTP (Nodemailer) |
 | `LocationModule` | Geoapify autocomplete & geocoding proxy (throttled + cached, key server-side) | Geoapify |
 | `UploadsModule` | Shared magic-byte image validator & Cloudinary upload/destroy helpers (no standalone public routes) | Cloudinary |
 
@@ -70,8 +70,8 @@ flowchart LR
 | --- | --- | --- |
 | **Controller** | Route mapping, Swagger decorators, DTO binding, guards (`JwtAuthGuard`, `RolesGuard`), extracting `@CurrentUser()` or `req.rawBody` | Business logic, direct Prisma queries, external SDK calls |
 | **Service** | Domain rules, state machine validation, pricing (`PricingService`), transactions, ownership enforcement, scheduling rules | Direct HTTP response manipulation |
-| **Repository / Prisma** | Parameterized Prisma queries, `$queryRaw` Haversine search, advisory lock queries | HTTP concerns, Stripe/Resend HTTP calls |
-| **Integration Client** | Wrapping Stripe, Resend, Geoapify, Cloudinary SDKs; timeouts; idempotency keys; error normalization | Owning domain state transitions |
+| **Repository / Prisma** | Parameterized Prisma queries, `$queryRaw` Haversine search, advisory lock queries | HTTP concerns, Stripe/SMTP network calls |
+| **Integration Client** | Wrapping Stripe, Nodemailer SMTP, Geoapify, Cloudinary SDKs; timeouts; idempotency keys; error normalization | Owning domain state transitions |
 | **DTOs & Mappers** | Strict `class-validator` rules + safe response serialization (never returning `passwordHash`, `tokenHash`, secrets, or private PII in public routes) | Returning raw Prisma models directly |
 
 ---
@@ -206,7 +206,7 @@ enum NotificationStatus {
 | `Refund` | `id` (UUID), `paymentId` (FK Payment `Restrict`), `stripeRefundId?` (unique), `idempotencyKey` (`VarChar(120)` unique), `amountCents` (`Int`), `currency` (`VarChar(3)`), `reason` (`RefundReason`), `status` (`RefundStatus @default(PENDING)`), `attemptCount` (`Int @default(0)`), `errorMessage?`, `succeededAt?`, timestamps | Supports late-payment & retry-safe refunds (`HIGH-1`, `ADR-10`) |
 | `StripeWebhookEvent` | `id` (UUID), `stripeEventId` (`VarChar(120)` unique), `eventType` (`VarChar(100)`), `apiVersion?`, `payload` (`Json`), `processingStatus` (`WebhookProcessingStatus`), `processedAt?`, `errorMessage?`, `retryCount` (`Int @default(0)`), `redactedAt?`, timestamps | Two-step persistence + 90-day PII redaction (`ADR-15`) |
 | `Review` | `id` (UUID), `bookingId` (unique, FK Booking `Restrict`), `customerId` (FK User `Restrict`), `businessId` (FK Business `Restrict`), `rating` (`Int`, `1–5`), `comment?` (`VarChar(1000)`), `isVisible` (`Boolean @default(true)`), timestamps | Non-self `COMPLETED` bookings only |
-| `NotificationLog` | `id` (UUID), `userId?`, `bookingId?`, `sourceEventId` (`VarChar(120)` — e.g., Stripe `event.id`, `booking:<id>:confirmed`, `auth:<tokenId>`), `channel` (`NotificationChannel`), `eventType` (`VarChar(80)`), `providerMessageId?`, `recipient` (`VarChar(255)`), `status` (`NotificationStatus`), `errorMessage?`, `sentAt?`, `createdAt` | Deduplicated Resend audit log (`ADR-13`, `NEW-8`) |
+| `NotificationLog` | `id` (UUID), `userId?`, `bookingId?`, `sourceEventId` (`VarChar(120)` — e.g., Stripe `event.id`, `booking:<id>:confirmed`, `auth:<tokenId>`), `channel` (`NotificationChannel`), `eventType` (`VarChar(80)`), `providerMessageId?`, `recipient` (`VarChar(255)`), `status` (`NotificationStatus`), `errorMessage?`, `sentAt?`, `createdAt` | Deduplicated SMTP email audit log (`ADR-13`, `ADR-19`, `NEW-8`) |
 
 ---
 
@@ -332,7 +332,7 @@ erDiagram
 | `POST` | `/auth/forgot-password` | Public (throttled) | `{ email }`; always returns `200` generic message (no user enumeration) |
 | `POST` | `/auth/reset-password` | Public (throttled) | `{ token, newPassword }`; validates single-use hashed token; revokes all sessions |
 | `POST` | `/auth/change-password` | Bearer Auth | `{ currentPassword, newPassword, refreshToken? }`; if `refreshToken` matches an active session of the user, revokes **all other** families, rotates current session, and returns new `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }` in `data`; else revokes all sessions |
-| `POST` | `/auth/verify-email` | Public (throttled) | `{ email, otp }` (6-digit numeric OTP, `15m` TTL, single-use, locks after `5` failed attempts; dev/test static `'123456'`, CSPRNG in prod); marks `emailVerified = true` |
+| `POST` | `/auth/verify-email` | Public (throttled) | `{ email, otp }` (6-digit CSPRNG numeric OTP preserving leading zeros, `15m` TTL, single-use, `60s` resend cooldown, locks after `5` failed attempts; HMAC-SHA256 hashed with `OTP_HASH_SECRET`); marks `emailVerified = true` |
 | `POST` | `/auth/resend-verification` | Bearer Auth (throttled) | Invalidates prior unused OTPs & sends fresh 6-digit verification OTP |
 | `GET` | `/auth/me` | Bearer Auth | Safe user DTO (`id, email, firstName, lastName, phone, role, avatarUrl, emailVerified, hasBusiness`) |
 | `PATCH` | `/users/me` | Bearer Auth | `{ firstName?, lastName?, phone? }` |
@@ -473,7 +473,7 @@ Before Phase 3 tasks are marked `Completed`, Swagger (`@nestjs/swagger`) must do
 - **CORS & CSRF Implications:**
   - Because NestJS backend authentication is exclusively `Authorization: Bearer` (no cookies), browsers never auto-attach credentials on cross-site calls; **cookie-based CSRF does not apply to the NestJS backend**.
   - Maintain strict **`ALLOWED_ORIGINS` CORS** (explicit origins, no `*` wildcard, `allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id']`), `Helmet`, and strict rate limiting on `/auth/*`.
-- **Auth Tokens (`AuthToken`):** Email verification uses a single-use 6-digit OTP (`15m` TTL, max `5` failed attempts tracked via `attempts`, domain-separated SHA-256 hash `email-otp:<userId>:<otp>`, static `'123456'` only in `development`/`test` and CSPRNG `randomInt` in `production`); password reset uses a single-use opaque 32-byte token (`1h` TTL, domain-separated SHA-256 hash `password-reset:<token>`). All auth endpoints are rate-limited.
+- **Auth Tokens (`AuthToken`):** Email verification uses a single-use 6-digit numeric OTP (`15m` TTL, `60s` resend cooldown, max `5` failed attempts tracked via `attempts`, CSPRNG `crypto.randomInt(0, 1_000_000)` padded to 6 digits preserving leading zeros, domain-separated HMAC-SHA256 hash using dedicated backend-only `OTP_HASH_SECRET`, constant-time `timingSafeEqual` compare, invalidating prior active OTPs on regenerate; never static or plaintext); password reset uses a single-use opaque 32-byte token (`1h` TTL, domain-separated SHA-256 hash `password-reset:<token>`). All auth endpoints are rate-limited.
 
 ---
 
@@ -572,7 +572,7 @@ stateDiagram-v2
      - Ignore unless `session.payment_status === 'paid'`.
      - Verify `session.amount_total === payment.amountCents` and `session.currency.toLowerCase() === payment.currency.toLowerCase()`. On mismatch → flag `anomalyFlag = true`, alert ops, throw controlled error (never silently confirm!).
      - Acquire 64-bit advisory lock on `booking.businessId`.
-     - **Normal case (`Booking.status === PENDING_PAYMENT`):** Atomically set `Payment` (`SUCCEEDED`, `stripePaymentIntentId`, `paidAt`) and `Booking` (`CONFIRMED`, `expiresAt = null`). Queue post-commit Resend confirmation emails (customer + owner).
+     - **Normal case (`Booking.status === PENDING_PAYMENT`):** Atomically set `Payment` (`SUCCEEDED`, `stripePaymentIntentId`, `paidAt`) and `Booking` (`CONFIRMED`, `expiresAt = null`). Queue post-commit Gmail SMTP confirmation emails (customer + owner).
      - **Late-payment conflict (`Booking.status` is `EXPIRED` or `CANCELLED_BY_CUSTOMER`) (`ADR-10`):**
        - Set `Payment` (`SUCCEEDED`, `stripePaymentIntentId`, `paidAt`, `anomalyFlag = true`).
        - **Never** confirm the booking!
@@ -612,7 +612,7 @@ stateDiagram-v2
    - **Outside DB transaction:** Call `stripe.refunds.create({ payment_intent, amount, metadata: { refundId: refund.id, bookingId: booking.id, reason: refund.reason } }, { idempotencyKey })` (`NEW-5`).
      - Success → store `stripeRefundId` (finalized via `charge.refunded` webhook; if webhook arrived first, `metadata.refundId` fallback already matched & backfilled!).
      - API failure → increment `attemptCount`, store `errorMessage` on `Refund` (booking stays cancelled, Refund Retry Sweeper picks it up safely!).
-6. Send cancellation emails (customer + owner) post-commit via Resend.
+6. Send cancellation emails (customer + owner) post-commit via Gmail SMTP.
 
 ---
 
@@ -631,7 +631,7 @@ stateDiagram-v2
 
 ## 14. External Service Integrations (`NK-4`)
 
-- **Resend (`NotificationsModule`):** Reusable non-blocking service with HTML-escaped templates for Welcome, Verify Email OTP, Password Reset, Booking Confirmed (customer + owner), Booking Cancelled + Refund Info (customer + owner), Payment Failed, Booking Expired, and Late-Payment Auto-Refund (`ADR-13`). `AuthMailService` delegates directly to `NotificationsService`. Deduplicates already-`SENT` rows via unique `(eventType, recipient, sourceEventId)` in `NotificationLog` so duplicate webhooks are skipped while distinct `PAYMENT_FAILED` attempts send separately (`NEW-8`). Provider errors/missing config log `FAILED` with a safe categorized reason, without throwing or leaking OTPs, reset tokens, API keys, or raw provider messages. `POST /auth/resend-verification` returns `503` when the email is not accepted.
+- **Gmail SMTP + Nodemailer (`NotificationsModule`, `ADR-19`):** Reusable non-blocking transporter (`smtp.gmail.com:587`, STARTTLS, explicit connection/greeting/socket timeouts) gated behind strict boolean `EMAIL_DELIVERY_ENABLED` (zero outbound SMTP requests when `false`; `verifyConnection()` runs non-blockingly on startup outside `test`). HTML-escaped templates cover Welcome, Verify Email OTP, Password Reset, Booking Confirmed (customer + owner), Booking Cancelled + Refund Info (customer + owner), Payment Failed, Booking Expired, and Late-Payment Auto-Refund (`ADR-13`). `AuthMailService` delegates directly to `NotificationsService`. Deduplicates already-`SENT` rows via unique `(eventType, recipient, sourceEventId)` in `NotificationLog` so duplicate webhooks are skipped while distinct `PAYMENT_FAILED` attempts send separately (`NEW-8`). SMTP failures/missing config log `FAILED` with a safe categorized reason without throwing or leaking SMTP passwords, OTPs, reset tokens, or raw provider messages. `POST /auth/resend-verification` enforces `EMAIL_OTP_COOLDOWN_SECONDS` (`429`) and returns `503` when delivery is deferred or rejected.
 - **Geoapify (`LocationModule`):** Server-side proxy only (`GEOAPIFY_API_KEY` never exposed). Greater Austin metro bounding box bias/validation (`AUSTIN_BOUNDS_MIN_LAT=29.95`, `AUSTIN_BOUNDS_MAX_LAT=30.75`, `AUSTIN_BOUNDS_MIN_LNG=-98.15`, `AUSTIN_BOUNDS_MAX_LNG=-97.35`, `NEW-2`), `5s` request timeout via `AbortController`, and short-TTL (`5m`, max `500` entries) cache. Endpoints: `GET /api/v1/location/autocomplete?q=...&limit=...` (`@Public()`, `20/min/IP`, `q` 3–100 chars) and `GET /api/v1/location/geocode?address=...` (Bearer auth, `20/min/IP`). Returns normalized `{ formattedAddress, addressLine1, city, state, postalCode, country, latitude, longitude, placeId?, withinGreaterAustin }`.
 - **Cloudinary (`UploadsModule`):** Backend-only SDK wrapper (`CLOUDINARY_API_SECRET` strictly server-side; zero standalone public upload routes). Validates binary magic bytes + declared MIME match + pixel dimensions (`1–8000px`) + strict **`4 MB` (`4,194,304` bytes)** cap per `NEW-9` (JPEG/PNG/WebP only; rejects SVG, markup, GIF, PDF, executables, and arbitrary external URL uploads). Centralized `f_auto`/`q_auto` profiles:
   - `AVATAR`: `nearkart/avatars/<userId>/<uuid>`, `512 × 512`, `crop: 'fill'`, `gravity: 'face'`
@@ -679,9 +679,16 @@ STRIPE_SUCCESS_URL=http://localhost:3000/checkout/result?bookingId={BOOKING_ID}&
 STRIPE_CANCEL_URL=http://localhost:3000/checkout/result?bookingId={BOOKING_ID}&cancelled=true
 # Backend substitutes {BOOKING_ID}; {CHECKOUT_SESSION_ID} is substituted verbatim by Stripe
 
-# Resend
-RESEND_API_KEY=re_...
-RESEND_FROM_EMAIL=NearKart <no-reply@example.com>
+# Gmail SMTP + Nodemailer & OTP Security (NK-19 / ADR-19)
+EMAIL_DELIVERY_ENABLED=true
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your-gmail-address@gmail.com
+SMTP_PASSWORD=your-google-app-password
+SMTP_SECURE=false
+SMTP_FROM_EMAIL=your-gmail-address@gmail.com
+OTP_HASH_SECRET=replace_with_32_plus_char_random_otp_hmac_secret
+EMAIL_OTP_COOLDOWN_SECONDS=60
 
 # Geoapify
 GEOAPIFY_API_KEY=...

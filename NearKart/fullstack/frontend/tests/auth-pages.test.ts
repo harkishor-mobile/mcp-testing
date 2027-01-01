@@ -46,6 +46,8 @@ describe('form errors and validation', () => {
     assert.equal(validateNewPassword('12345678'), undefined);
     assert.ok(validateNewPassword('x'.repeat(129)));
     assert.ok(validateOtp('12345a'));
+    assert.ok(validateOtp('4291'));
+    assert.equal(validateOtp('004291'), undefined);
     assert.equal(validateOtp('123456'), undefined);
   });
 });

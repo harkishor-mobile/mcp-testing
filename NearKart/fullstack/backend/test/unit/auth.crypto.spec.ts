@@ -8,31 +8,31 @@ import {
   parseDurationToMs,
   safeTimingEqualHex,
 } from '../../src/modules/auth/auth.crypto';
-import { DEV_STATIC_EMAIL_OTP } from '../../src/modules/auth/auth.constants';
+
+const SECRET_A = 'secret-a-minimum-32-characters-long!!';
+const SECRET_B = 'secret-b-minimum-32-characters-long!!';
 
 describe('auth.crypto', () => {
-  it('returns static dev OTP only in development and test', () => {
-    expect(generateEmailOtp('development')).toBe(DEV_STATIC_EMAIL_OTP);
-    expect(generateEmailOtp('test')).toBe(DEV_STATIC_EMAIL_OTP);
-  });
-
-  it('returns a random 6-digit numeric OTP in production', () => {
+  it('generates cryptographically random 6-digit numeric OTP strings preserving leading zeros', () => {
     const samples = new Set<string>();
-    for (let i = 0; i < 20; i += 1) {
-      const otp = generateEmailOtp('production');
+    for (let i = 0; i < 40; i += 1) {
+      const otp = generateEmailOtp();
+      expect(typeof otp).toBe('string');
       expect(otp).toMatch(/^\d{6}$/);
       samples.add(otp);
     }
-    // Over 20 uniform draws in [100000, 999999], collisions are astronomically rare.
     expect(samples.size).toBeGreaterThan(1);
   });
 
-  it('domain-separates email OTP hashes per userId so dev OTPs never collide', () => {
-    const h1 = hashEmailOtp('user-1', '123456');
-    const h2 = hashEmailOtp('user-2', '123456');
-    expect(h1).not.toBe(h2);
-    expect(h1).toBe(hashEmailOtp('user-1', '123456'));
+  it('hashes OTPs with HMAC-SHA256 using dedicated OTP_HASH_SECRET and domain-separates per userId', () => {
+    const h1 = hashEmailOtp('user-1', '004291', SECRET_A);
+    const h2 = hashEmailOtp('user-2', '004291', SECRET_A);
+    const hDifferentSecret = hashEmailOtp('user-1', '004291', SECRET_B);
     expect(h1).toHaveLength(64);
+    expect(h1).not.toBe('004291');
+    expect(h1).not.toBe(h2);
+    expect(h1).not.toBe(hDifferentSecret);
+    expect(h1).toBe(hashEmailOtp('user-1', '004291', SECRET_A));
   });
 
   it('domain-separates refresh and password-reset hashes from each other', () => {

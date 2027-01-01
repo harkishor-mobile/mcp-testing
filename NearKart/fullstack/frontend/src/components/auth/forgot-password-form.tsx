@@ -6,6 +6,7 @@ import { AuthCard, authLinkClass } from '@/components/auth/auth-card';
 import { FormField } from '@/components/forms/form-field';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { useForm } from '@/hooks/use-form';
 import { authApi } from '@/lib/api/auth';
@@ -26,14 +27,18 @@ export function ForgotPasswordForm() {
   return (
     <AuthCard
       title={strings.auth.forgotTitle}
-      description={strings.auth.forgotText}
+      description={siteConfig.emailDeliveryEnabled ? strings.auth.forgotText : undefined}
       footer={
         <Link href={routes.auth.login} className={authLinkClass}>
           {strings.auth.forgotBack}
         </Link>
       }
     >
-      {submitted ? (
+      {!siteConfig.emailDeliveryEnabled ? (
+        <Alert variant="info" title={strings.auth.forgotDeferredTitle}>
+          {strings.auth.forgotDeferredText}
+        </Alert>
+      ) : submitted ? (
         // Worded the same whether or not the account exists, so emails cannot be probed.
         <Alert variant="success" title={strings.auth.forgotSentTitle}>
           {strings.auth.forgotSentText}

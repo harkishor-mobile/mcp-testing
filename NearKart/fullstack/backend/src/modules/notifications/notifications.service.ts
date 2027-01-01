@@ -1,7 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, NotificationStatus } from '@prisma/client';
-import { Resend } from 'resend';
+import { createTransport, type Transporter } from 'nodemailer';
 import type { ValidatedEnv } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -20,27 +20,13 @@ import {
 } from './notifications.templates';
 
 export interface SendEmailResult {
-  outcome: 'sent' | 'skipped_duplicate' | 'failed';
+  outcome: 'sent' | 'skipped_duplicate' | 'deferred' | 'failed';
   providerMessageId?: string;
 }
 
-/**
- * Maps a Resend rejection to a safe, actionable reason for server logs and NotificationLog.
- * The raw provider message is never stored because it can contain account email addresses.
- */
-export function describeProviderRejection(statusCode: number | null): string {
-  switch (statusCode) {
-    case 401:
-      return 'Email provider rejected the API key (check RESEND_API_KEY).';
-    case 403:
-      return 'Email provider refused the sender or recipient (verify the RESEND_FROM_EMAIL domain).';
-    case 422:
-      return 'Email provider rejected the message format (check RESEND_FROM_EMAIL).';
-    case 429:
-      return 'Email provider rate limit or sending quota reached.';
-    default:
-      return 'Email provider rejected the delivery request.';
-  }
+export interface SmtpHealthResult {
+  status: 'ok' | 'deferred' | 'unconfigured' | 'failed';
+  reason?: string;
 }
 
 export interface SendTemplateParams {
@@ -52,16 +38,52 @@ export interface SendTemplateParams {
 }
 
 /**
- * Reusable non-blocking Resend email service (NK-4, ADR-13, NEW-8).
+ * Maps a Nodemailer / SMTP error to a safe, actionable reason for logs and NotificationLog.
+ * Never logs or returns raw SMTP responses, passwords, emails, OTPs, or tokens.
+ */
+export function describeSmtpError(error: unknown): string {
+  const err =
+    error && typeof error === 'object'
+      ? (error as { code?: string; responseCode?: number })
+      : {};
+  const code = typeof err.code === 'string' ? err.code : '';
+  const responseCode = typeof err.responseCode === 'number' ? err.responseCode : 0;
+
+  if (code === 'EAUTH' || responseCode === 535 || responseCode === 534) {
+    return 'SMTP authentication failed (check SMTP_USER and Google App Password).';
+  }
+  if (
+    code === 'ECONNECTION' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ESOCKET' ||
+    code === 'ECONNREFUSED' ||
+    code === 'EDNS' ||
+    code === 'ENOTFOUND'
+  ) {
+    return 'Could not connect to SMTP server (check SMTP_HOST, SMTP_PORT, and network).';
+  }
+  if (code === 'EENVELOPE' || code === 'EMESSAGE' || responseCode === 550 || responseCode === 553) {
+    return 'SMTP server rejected sender or recipient address.';
+  }
+  if (responseCode === 421 || responseCode === 450 || responseCode === 454) {
+    return 'SMTP server temporarily unavailable or rate-limited.';
+  }
+  return 'SMTP server failed to send the email.';
+}
+
+/**
+ * Reusable non-blocking Gmail SMTP email service powered by Nodemailer (NK-19, ADR-13, NEW-8).
+ * - Controlled strictly by EMAIL_DELIVERY_ENABLED (no outbound SMTP requests when false).
+ * - Uses STARTTLS on port 587 with explicit connection, greeting, and socket timeouts.
  * - Deduplicates via unique (eventType, recipient, sourceEventId) in NotificationLog.
- * - Distinct sourceEventId values (e.g., multiple declined PAYMENT_FAILED events) send separately.
- * - Never logs OTPs, password reset tokens, API keys, or raw provider errors to clients.
- * - Never throws or rolls back caller transactions on provider failure.
+ * - Never logs SMTP credentials, OTPs, password reset tokens, or raw provider errors.
+ * - Never throws or rolls back caller transactions on delivery failure.
  */
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnModuleInit {
   private readonly logger = new Logger(NotificationsService.name);
-  private readonly resend: Resend | null;
+  private readonly emailDeliveryEnabled: boolean;
+  private readonly transporter: Transporter | null;
   private readonly fromEmail: string | null;
   private readonly frontendUrl: string;
   private readonly nodeEnv: string;
@@ -70,19 +92,90 @@ export class NotificationsService {
     private readonly configService: ConfigService<ValidatedEnv, true>,
     private readonly prisma: PrismaService,
   ) {
-    const apiKey = this.configService.get('RESEND_API_KEY', { infer: true });
-    const fromEmail = this.configService.get('RESEND_FROM_EMAIL', { infer: true });
+    this.emailDeliveryEnabled =
+      this.configService.get('EMAIL_DELIVERY_ENABLED', { infer: true }) === true;
     this.frontendUrl = this.configService.get('FRONTEND_URL', { infer: true });
     this.nodeEnv = this.configService.get('NODE_ENV', { infer: true });
 
-    const hasRealKey =
-      typeof apiKey === 'string' &&
-      apiKey.startsWith('re_') &&
-      !apiKey.includes('replace_with');
+    const host = this.configService.get('SMTP_HOST', { infer: true });
+    const port = this.configService.get('SMTP_PORT', { infer: true });
+    const user = this.configService.get('SMTP_USER', { infer: true });
+    const pass = this.configService.get('SMTP_PASSWORD', { infer: true });
+    const secure = this.configService.get('SMTP_SECURE', { infer: true }) === true;
+    const configuredFrom = this.configService.get('SMTP_FROM_EMAIL', { infer: true });
 
-    this.resend = hasRealKey ? new Resend(apiKey) : null;
-    this.fromEmail =
-      typeof fromEmail === 'string' && fromEmail.trim().length > 0 ? fromEmail.trim() : null;
+    const hasSmtpConfig =
+      typeof host === 'string' &&
+      host.trim().length > 0 &&
+      typeof port === 'number' &&
+      port > 0 &&
+      typeof user === 'string' &&
+      user.trim().length > 0 &&
+      typeof pass === 'string' &&
+      pass.trim().length > 0;
+
+    // Never instantiate an SMTP transporter while email delivery is deferred.
+    this.transporter =
+      this.emailDeliveryEnabled && hasSmtpConfig
+        ? createTransport({
+            host: host.trim(),
+            port,
+            secure,
+            requireTLS: !secure && port === 587,
+            auth: {
+              user: user.trim(),
+              pass,
+            },
+            connectionTimeout: 10_000,
+            greetingTimeout: 10_000,
+            socketTimeout: 15_000,
+          })
+        : null;
+
+    const fromCandidate =
+      typeof configuredFrom === 'string' && configuredFrom.trim().length > 0
+        ? configuredFrom.trim()
+        : typeof user === 'string' && user.trim().length > 0
+          ? user.trim()
+          : null;
+    this.fromEmail = fromCandidate;
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (!this.emailDeliveryEnabled || this.nodeEnv === 'test') {
+      return;
+    }
+    const result = await this.verifyConnection();
+    if (result.status === 'ok') {
+      this.logger.log(JSON.stringify({ event: 'smtp_connection_verified' }));
+    } else {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'smtp_connection_verification_failed',
+          status: result.status,
+          reason: result.reason,
+        }),
+      );
+    }
+  }
+
+  isEmailDeliveryEnabled(): boolean {
+    return this.emailDeliveryEnabled;
+  }
+
+  async verifyConnection(): Promise<SmtpHealthResult> {
+    if (!this.emailDeliveryEnabled) {
+      return { status: 'deferred' };
+    }
+    if (!this.transporter || !this.fromEmail) {
+      return { status: 'unconfigured', reason: 'SMTP configuration is incomplete.' };
+    }
+    try {
+      await this.transporter.verify();
+      return { status: 'ok' };
+    } catch (error) {
+      return { status: 'failed', reason: describeSmtpError(error) };
+    }
   }
 
   async sendWelcomeEmail(params: {
@@ -234,6 +327,18 @@ export class NotificationsService {
     const recipient = params.recipient.trim().toLowerCase();
     const { eventType, subject, html } = params.template;
 
+    // Outbound email delivery disabled gate: zero network calls, zero fake SENT logs.
+    if (!this.emailDeliveryEnabled) {
+      this.logger.log(
+        JSON.stringify({
+          event: 'email_delivery_deferred',
+          eventType,
+          sourceEventId: params.sourceEventId,
+        }),
+      );
+      return { outcome: 'deferred' };
+    }
+
     // Deduplicate already-SENT notifications for the exact (eventType, recipient, sourceEventId).
     try {
       const existing = await this.prisma.notificationLog.findUnique({
@@ -263,11 +368,11 @@ export class NotificationsService {
       );
     }
 
-    if (!this.resend || !this.fromEmail) {
+    if (!this.transporter || !this.fromEmail) {
       if (this.nodeEnv === 'production') {
         this.logger.error(
           JSON.stringify({
-            event: 'email_provider_unconfigured',
+            event: 'smtp_provider_unconfigured',
             eventType,
             sourceEventId: params.sourceEventId,
           }),
@@ -288,28 +393,27 @@ export class NotificationsService {
         eventType,
         sourceEventId: params.sourceEventId,
         status: NotificationStatus.FAILED,
-        errorMessage: 'Resend email provider is not configured.',
+        errorMessage: 'SMTP email provider is not configured.',
       });
       return { outcome: 'failed' };
     }
 
     try {
-      const response = await this.resend.emails.send({
+      const info = await this.transporter.sendMail({
         from: this.fromEmail,
         to: recipient,
         subject,
         html,
       });
 
-      if (response.error) {
-        const reason = describeProviderRejection(response.error.statusCode);
+      const rejected = Array.isArray(info.rejected) ? info.rejected : [];
+      if (rejected.length > 0 && (!info.accepted || info.accepted.length === 0)) {
+        const reason = 'SMTP server rejected recipient address.';
         this.logger.warn(
           JSON.stringify({
-            event: 'email_provider_rejected',
+            event: 'smtp_recipient_rejected',
             eventType,
             sourceEventId: params.sourceEventId,
-            providerStatus: response.error.statusCode,
-            reason,
           }),
         );
         await this.recordLog({
@@ -324,7 +428,10 @@ export class NotificationsService {
         return { outcome: 'failed' };
       }
 
-      const providerMessageId = response.data?.id;
+      const providerMessageId =
+        typeof info.messageId === 'string' && info.messageId.trim().length > 0
+          ? info.messageId.trim()
+          : undefined;
       await this.recordLog({
         userId: params.userId,
         bookingId: params.bookingId,
@@ -336,12 +443,14 @@ export class NotificationsService {
         sentAt: new Date(),
       });
       return { outcome: 'sent', providerMessageId };
-    } catch {
+    } catch (error) {
+      const reason = describeSmtpError(error);
       this.logger.warn(
         JSON.stringify({
-          event: 'email_send_exception',
+          event: 'smtp_send_failed',
           eventType,
           sourceEventId: params.sourceEventId,
+          reason,
         }),
       );
       await this.recordLog({
@@ -351,7 +460,7 @@ export class NotificationsService {
         eventType,
         sourceEventId: params.sourceEventId,
         status: NotificationStatus.FAILED,
-        errorMessage: 'Unexpected error communicating with email provider.',
+        errorMessage: reason,
       });
       return { outcome: 'failed' };
     }

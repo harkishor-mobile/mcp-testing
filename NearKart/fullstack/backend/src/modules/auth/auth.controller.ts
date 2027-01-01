@@ -180,10 +180,11 @@ export class AuthController {
   @Post('resend-verification')
   @ApiBearerAuth('bearerAuth')
   @ResponseMessage('Verification code sent.')
-  @ApiOperation({ summary: 'Resend 6-digit email verification OTP' })
+  @ApiOperation({ summary: 'Resend 6-digit email verification OTP (60s cooldown enforced)' })
   @ApiOkResponse({ description: 'Verification code sent if not already verified.' })
   @ApiServiceUnavailableResponse({
-    description: 'The email provider did not accept the message.',
+    description:
+      'Email delivery is temporarily unavailable (deferred) or the SMTP server did not accept the message.',
     type: ApiErrorResponseDto,
   })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
@@ -198,8 +199,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Post('forgot-password')
   @ResponseMessage('If an active account matches that email, a password reset link has been sent.')
-  @ApiOperation({ summary: 'Request password reset link (non-enumerating)' })
+  @ApiOperation({ summary: 'Request password reset link (non-enumerating; 503 when email delivery is deferred)' })
   @ApiOkResponse({ description: 'Generic non-enumerating acknowledgment.' })
+  @ApiServiceUnavailableResponse({
+    description: 'Password recovery via email is temporarily unavailable while outbound email delivery is deferred.',
+    type: ApiErrorResponseDto,
+  })
   async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<Record<string, never>> {
     return this.authService.forgotPassword(dto);
   }

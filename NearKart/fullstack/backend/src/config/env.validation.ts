@@ -20,8 +20,15 @@ export interface ValidatedEnv {
   STRIPE_WEBHOOK_SECRET: string;
   STRIPE_SUCCESS_URL: string;
   STRIPE_CANCEL_URL: string;
-  RESEND_API_KEY?: string;
-  RESEND_FROM_EMAIL?: string;
+  EMAIL_DELIVERY_ENABLED: boolean;
+  SMTP_HOST: string;
+  SMTP_PORT: number;
+  SMTP_USER?: string;
+  SMTP_PASSWORD?: string;
+  SMTP_SECURE: boolean;
+  SMTP_FROM_EMAIL?: string;
+  OTP_HASH_SECRET?: string;
+  EMAIL_OTP_COOLDOWN_SECONDS: number;
   GEOAPIFY_API_KEY?: string;
   CLOUDINARY_CLOUD_NAME?: string;
   CLOUDINARY_API_KEY?: string;
@@ -102,9 +109,27 @@ const rawEnvSchema = Joi.object<Record<string, unknown>>({
     .uri({ scheme: ['http', 'https'] })
     .default('http://localhost:3000/checkout/result?bookingId={BOOKING_ID}&cancelled=true'),
 
-  // External integrations (optional in NK-1; required starting NK-4)
-  RESEND_API_KEY: Joi.string().trim().allow('').optional(),
-  RESEND_FROM_EMAIL: Joi.string().trim().allow('').optional(),
+  // External integrations — Gmail SMTP + Nodemailer (NK-19)
+  EMAIL_DELIVERY_ENABLED: Joi.string()
+    .valid('true', 'false')
+    .default('false')
+    .messages({
+      'any.only': 'EMAIL_DELIVERY_ENABLED must be the strict boolean string "true" or "false".',
+    }),
+  SMTP_HOST: Joi.string().trim().default('smtp.gmail.com'),
+  SMTP_PORT: Joi.number().integer().min(1).max(65535).default(587),
+  SMTP_USER: Joi.string().trim().allow('').optional(),
+  SMTP_PASSWORD: Joi.string().allow('').optional(),
+  SMTP_SECURE: Joi.string()
+    .valid('true', 'false')
+    .default('false')
+    .messages({
+      'any.only': 'SMTP_SECURE must be the strict boolean string "true" or "false".',
+    }),
+  SMTP_FROM_EMAIL: Joi.string().trim().allow('').optional(),
+  // Dedicated backend-only HMAC-SHA256 secret for 6-digit OTP hashing (never expose to frontend)
+  OTP_HASH_SECRET: Joi.string().allow('').optional(),
+  EMAIL_OTP_COOLDOWN_SECONDS: Joi.number().integer().min(1).max(600).default(60),
   GEOAPIFY_API_KEY: Joi.string().trim().allow('').optional(),
   CLOUDINARY_CLOUD_NAME: Joi.string().trim().allow('').optional(),
   CLOUDINARY_API_KEY: Joi.string().trim().allow('').optional(),
@@ -228,11 +253,21 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
   // Explicitly validate raw STRIPE_LIVE_MODE before Joi coercion to guarantee
   // arbitrary strings/booleans/numbers never slip through.
   const stripeLiveMode = parseStrictBoolean(config.STRIPE_LIVE_MODE, 'STRIPE_LIVE_MODE');
+  const emailDeliveryEnabled =
+    config.EMAIL_DELIVERY_ENABLED === undefined || config.EMAIL_DELIVERY_ENABLED === ''
+      ? false
+      : parseStrictBoolean(config.EMAIL_DELIVERY_ENABLED, 'EMAIL_DELIVERY_ENABLED');
+  const smtpSecure =
+    config.SMTP_SECURE === undefined || config.SMTP_SECURE === ''
+      ? false
+      : parseStrictBoolean(config.SMTP_SECURE, 'SMTP_SECURE');
 
   const { error, value } = rawEnvSchema.validate(
     {
       ...config,
       STRIPE_LIVE_MODE: String(stripeLiveMode),
+      EMAIL_DELIVERY_ENABLED: String(emailDeliveryEnabled),
+      SMTP_SECURE: String(smtpSecure),
     },
     {
       abortEarly: false,
@@ -271,6 +306,40 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
     );
   }
 
+  const smtpHost = (parsed.SMTP_HOST as string) || 'smtp.gmail.com';
+  const smtpPort = parsed.SMTP_PORT as number;
+  const smtpUser = ((parsed.SMTP_USER as string) || '').trim() || undefined;
+  const smtpPassword = (parsed.SMTP_PASSWORD as string) || undefined;
+  const smtpFromEmail = ((parsed.SMTP_FROM_EMAIL as string) || '').trim() || smtpUser;
+  const otpHashSecret = ((parsed.OTP_HASH_SECRET as string) || '').trim() || undefined;
+
+  if (emailDeliveryEnabled && nodeEnv !== 'test') {
+    if (!smtpUser) {
+      throw new Error(
+        'Environment validation error: SMTP_USER is required when EMAIL_DELIVERY_ENABLED=true.',
+      );
+    }
+    if (!smtpPassword || smtpPassword.trim().length === 0) {
+      throw new Error(
+        'Environment validation error: SMTP_PASSWORD is required when EMAIL_DELIVERY_ENABLED=true.',
+      );
+    }
+    if (!smtpFromEmail) {
+      throw new Error(
+        'Environment validation error: SMTP_FROM_EMAIL (or SMTP_USER) is required when EMAIL_DELIVERY_ENABLED=true.',
+      );
+    }
+    if (!otpHashSecret || otpHashSecret.length < 32) {
+      throw new Error(
+        'Environment validation error: OTP_HASH_SECRET (minimum 32 characters) is required when EMAIL_DELIVERY_ENABLED=true.',
+      );
+    }
+  } else if (otpHashSecret && otpHashSecret.length < 32) {
+    throw new Error(
+      'Environment validation error: OTP_HASH_SECRET must be at least 32 characters when provided.',
+    );
+  }
+
   return {
     NODE_ENV: nodeEnv,
     PORT: parsed.PORT as number,
@@ -289,8 +358,15 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret,
     STRIPE_SUCCESS_URL: parsed.STRIPE_SUCCESS_URL as string,
     STRIPE_CANCEL_URL: parsed.STRIPE_CANCEL_URL as string,
-    RESEND_API_KEY: (parsed.RESEND_API_KEY as string) || undefined,
-    RESEND_FROM_EMAIL: (parsed.RESEND_FROM_EMAIL as string) || undefined,
+    EMAIL_DELIVERY_ENABLED: emailDeliveryEnabled,
+    SMTP_HOST: smtpHost,
+    SMTP_PORT: smtpPort,
+    SMTP_USER: smtpUser,
+    SMTP_PASSWORD: smtpPassword,
+    SMTP_SECURE: smtpSecure,
+    SMTP_FROM_EMAIL: smtpFromEmail,
+    OTP_HASH_SECRET: otpHashSecret,
+    EMAIL_OTP_COOLDOWN_SECONDS: parsed.EMAIL_OTP_COOLDOWN_SECONDS as number,
     GEOAPIFY_API_KEY: (parsed.GEOAPIFY_API_KEY as string) || undefined,
     CLOUDINARY_CLOUD_NAME: (parsed.CLOUDINARY_CLOUD_NAME as string) || undefined,
     CLOUDINARY_API_KEY: (parsed.CLOUDINARY_API_KEY as string) || undefined,

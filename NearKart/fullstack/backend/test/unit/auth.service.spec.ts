@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -276,6 +277,8 @@ function createConfigMock(): ConfigService<ValidatedEnv, true> {
     REFRESH_TOKEN_EXPIRES_DAYS: 14,
     NODE_ENV: 'test',
     JWT_SECRET: 'unit-test-secret-minimum-32-chars!!',
+    OTP_HASH_SECRET: 'test-only-otp-hmac-secret-minimum-32-chars!',
+    EMAIL_OTP_COOLDOWN_SECONDS: 60,
   };
   return {
     get: jest.fn((key: string) => map[key]),
@@ -293,6 +296,7 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
     store = { users: [], sessions: [], tokens: [] };
     prismaMock = createFakePrisma(store);
     mailMock = {
+      isEmailDeliveryEnabled: jest.fn().mockReturnValue(true),
       sendWelcomeEmail: jest.fn().mockResolvedValue(undefined),
       sendEmailVerificationOtp: jest.fn().mockResolvedValue({ outcome: 'sent' }),
       sendPasswordResetLink: jest.fn().mockResolvedValue(undefined),
@@ -437,17 +441,27 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
     ).rejects.toThrow('Too many invalid attempts');
     expect(store.tokens[0].usedAt).not.toBeNull();
 
+    // Resend within cooldown window is rejected with 429
+    await expect(authService.resendVerification(store.users[0].id)).rejects.toBeInstanceOf(
+      HttpException,
+    );
+
+    // After cooldown expires, resend invalidates previous OTP and issues a fresh CSPRNG OTP
+    store.tokens[0].createdAt = new Date(Date.now() - 61_000);
     await authService.resendVerification(store.users[0].id);
+    const sentOtp = mailMock.sendEmailVerificationOtp.mock.calls[1][0].otp;
+    expect(sentOtp).toMatch(/^\d{6}$/);
+    expect(store.tokens[1].tokenHash).not.toBe(sentOtp);
     const verified = await authService.verifyEmail({
       email: 'otp@example.com',
-      otp: '123456',
+      otp: sentOtp,
     });
     expect(verified).toEqual({ emailVerified: true, alreadyVerified: false });
     expect(store.users[0].emailVerified).toBe(true);
 
     const again = await authService.verifyEmail({
       email: 'otp@example.com',
-      otp: '123456',
+      otp: sentOtp,
     });
     expect(again).toEqual({ emailVerified: true, alreadyVerified: true });
   });
@@ -463,14 +477,15 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
       },
       createMockReq(),
     );
+    store.tokens[0].createdAt = new Date(Date.now() - 61_000);
     mailMock.sendEmailVerificationOtp.mockResolvedValueOnce({ outcome: 'failed' });
     await expect(authService.resendVerification(registered.user.id)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
   });
 
-  it('rejects expired OTP tokens', async () => {
-    await authService.register(
+  it('rejects expired OTP tokens and verifies leading-zero OTPs accurately', async () => {
+    const reg = await authService.register(
       {
         email: 'exp@example.com',
         password: 'StrongPassword1!',
@@ -480,11 +495,25 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
       },
       createMockReq(),
     );
+    const issuedOtp = mailMock.sendEmailVerificationOtp.mock.calls[0][0].otp;
     store.tokens[0].expiresAt = new Date(Date.now() - 1000);
 
     await expect(
-      authService.verifyEmail({ email: 'exp@example.com', otp: '123456' }),
+      authService.verifyEmail({ email: 'exp@example.com', otp: issuedOtp }),
     ).rejects.toThrow('expired');
+
+    // Leading-zero OTP check using HMAC-SHA256
+    store.tokens[0].expiresAt = new Date(Date.now() + 60_000);
+    store.tokens[0].tokenHash = hashEmailOtp(
+      reg.user.id,
+      '004291',
+      'test-only-otp-hmac-secret-minimum-32-chars!',
+    );
+    await expect(
+      authService.verifyEmail({ email: 'exp@example.com', otp: '4291' }),
+    ).rejects.toThrow('Invalid verification code.');
+    const ok = await authService.verifyEmail({ email: 'exp@example.com', otp: '004291' });
+    expect(ok.emailVerified).toBe(true);
   });
 
   it('rotates refresh tokens via JSON and revokes entire family on reuse detection', async () => {
@@ -632,7 +661,10 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
       },
       createMockReq(),
     );
-    expect(store.tokens[0].tokenHash).toBe(hashEmailOtp(reg.user.id, '123456'));
+    const issuedOtp = mailMock.sendEmailVerificationOtp.mock.calls[0][0].otp;
+    expect(store.tokens[0].tokenHash).toBe(
+      hashEmailOtp(reg.user.id, issuedOtp, 'test-only-otp-hmac-secret-minimum-32-chars!'),
+    );
 
     const updated = await usersService.updateMyProfile(reg.user.id, {
       firstName: 'Irene',
@@ -641,5 +673,41 @@ describe('AuthService & UsersService (ADR-18 JSON Token Contract)', () => {
     expect(updated.firstName).toBe('Irene');
     expect(updated.lastName).toBe('Cole');
     expect(updated.phone).toBe('+15125550101');
+  });
+
+  it('keeps register/login/change-password working and returns 503 on email-dependent endpoints when deferred', async () => {
+    mailMock.isEmailDeliveryEnabled.mockReturnValue(false);
+
+    const reg = await authService.register(
+      {
+        email: 'deferred@example.com',
+        password: 'StrongPassword1!',
+        firstName: 'Defer',
+        lastName: 'User',
+        role: 'CUSTOMER',
+      },
+      createMockReq(),
+    );
+
+    expect(reg.user.emailVerified).toBe(false);
+    expect(mailMock.sendEmailVerificationOtp).not.toHaveBeenCalled();
+    expect(store.tokens).toHaveLength(0);
+
+    await expect(
+      authService.resendVerification(reg.user.id),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(
+      authService.forgotPassword({ email: 'deferred@example.com' }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(
+      authService.forgotPassword({ email: 'nonexistent@example.com' }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(mailMock.sendPasswordResetLink).not.toHaveBeenCalled();
+
+    // Verification cannot be bypassed when no OTP exists
+    await expect(
+      authService.verifyEmail({ email: 'deferred@example.com', otp: '123456' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(store.users[0].emailVerified).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import { AuthCard, authLinkClass } from '@/components/auth/auth-card';
 import { FormField } from '@/components/forms/form-field';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
 import { useForm } from '@/hooks/use-form';
@@ -63,6 +64,9 @@ export function RegisterForm() {
     >
       <form method="post" noValidate onSubmit={form.handleSubmit} className="flex flex-col gap-5">
         {form.formError ? <Alert variant="error">{form.formError}</Alert> : null}
+        {!siteConfig.emailDeliveryEnabled ? (
+          <Alert variant="info">{strings.auth.verificationDeferredText}</Alert>
+        ) : null}
         <fieldset>
           <legend className="text-sm font-medium text-foreground">{strings.auth.registerRoleLabel}</legend>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">

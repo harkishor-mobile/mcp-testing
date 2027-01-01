@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
 import { ApiClientError } from '@/lib/api-client';
@@ -49,24 +50,40 @@ export function UnverifiedEmailBanner() {
         <div className="flex items-center gap-2.5">
           <MailWarning className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <span>
-            {strings.emailBanner.beforeEmail}<strong>{user.email}</strong>{strings.emailBanner.afterEmail}
+            {siteConfig.emailDeliveryEnabled ? (
+              <>
+                {strings.emailBanner.beforeEmail}
+                <strong>{user.email}</strong>
+                {strings.emailBanner.afterEmail}
+              </>
+            ) : (
+              <>
+                {strings.emailBanner.deferredBeforeEmail}
+                <strong>{user.email}</strong>
+                {strings.emailBanner.deferredAfterEmail}
+              </>
+            )}
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" asChild>
-            <Link href={routes.auth.verifyEmail}>{strings.emailBanner.enterCode}</Link>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            isLoading={sending}
-            onClick={() => {
-              void handleResend();
-            }}
-          >
-            {strings.emailBanner.resend}
-          </Button>
+          {siteConfig.emailDeliveryEnabled ? (
+            <>
+              <Button size="sm" asChild>
+                <Link href={routes.auth.verifyEmail}>{strings.emailBanner.enterCode}</Link>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                isLoading={sending}
+                onClick={() => {
+                  void handleResend();
+                }}
+              >
+                {strings.emailBanner.resend}
+              </Button>
+            </>
+          ) : null}
           <button
             type="button"
             aria-label={strings.emailBanner.dismiss}

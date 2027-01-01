@@ -245,4 +245,54 @@ describe('validateEnv', () => {
       }),
     ).toThrow(/bounding box/i);
   });
+
+  it('validates Gmail SMTP and OTP_HASH_SECRET strictly when EMAIL_DELIVERY_ENABLED=true outside test mode', () => {
+    const devBase = {
+      ...baseTestEnv(),
+      NODE_ENV: 'development',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+      DIRECT_URL: 'postgresql://user:pass@localhost:5432/nearkart',
+      JWT_SECRET: 'dev-only-jwt-secret-min-16-chars',
+      EMAIL_DELIVERY_ENABLED: 'true',
+      SMTP_HOST: 'smtp.gmail.com',
+      SMTP_PORT: '587',
+      SMTP_SECURE: 'false',
+    };
+
+    expect(() => validateEnv(devBase)).toThrow(/SMTP_USER/);
+    expect(() => validateEnv({ ...devBase, SMTP_USER: 'me@gmail.com' })).toThrow(/SMTP_PASSWORD/);
+    expect(() =>
+      validateEnv({ ...devBase, SMTP_USER: 'me@gmail.com', SMTP_PASSWORD: 'app-password' }),
+    ).toThrow(/OTP_HASH_SECRET/);
+    expect(() =>
+      validateEnv({
+        ...devBase,
+        SMTP_USER: 'me@gmail.com',
+        SMTP_PASSWORD: 'app-password',
+        OTP_HASH_SECRET: 'too-short-secret',
+      }),
+    ).toThrow(/OTP_HASH_SECRET/);
+
+    const ok = validateEnv({
+      ...devBase,
+      SMTP_USER: 'me@gmail.com',
+      SMTP_PASSWORD: 'app-password',
+      OTP_HASH_SECRET: 'a-very-strong-random-otp-hmac-secret-32chars+',
+    });
+    expect(ok.EMAIL_DELIVERY_ENABLED).toBe(true);
+    expect(ok.SMTP_HOST).toBe('smtp.gmail.com');
+    expect(ok.SMTP_PORT).toBe(587);
+    expect(ok.SMTP_SECURE).toBe(false);
+    expect(ok.SMTP_FROM_EMAIL).toBe('me@gmail.com');
+    expect(ok.EMAIL_OTP_COOLDOWN_SECONDS).toBe(60);
+  });
+
+  it('rejects non-strict SMTP_SECURE and EMAIL_DELIVERY_ENABLED values', () => {
+    expect(() =>
+      validateEnv({ ...baseTestEnv(), SMTP_SECURE: 'yes' }),
+    ).toThrow(/SMTP_SECURE/);
+    expect(() =>
+      validateEnv({ ...baseTestEnv(), EMAIL_DELIVERY_ENABLED: '1' }),
+    ).toThrow(/EMAIL_DELIVERY_ENABLED/);
+  });
 });

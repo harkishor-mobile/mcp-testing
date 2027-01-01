@@ -6,6 +6,7 @@ import { AuthCard, authLinkClass } from '@/components/auth/auth-card';
 import { FormField } from '@/components/forms/form-field';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
 import { useForm } from '@/hooks/use-form';
@@ -85,6 +86,19 @@ export function VerifyEmailForm() {
     );
   }
 
+  if (!siteConfig.emailDeliveryEnabled) {
+    return (
+      <AuthCard title={strings.auth.verifyTitle}>
+        <Alert variant="info" title={strings.auth.verificationDeferredTitle}>
+          {strings.auth.verificationDeferredText}
+        </Alert>
+        <Button size="lg" variant="outline" className="mt-6 w-full" asChild>
+          <Link href={routes.home}>{strings.auth.verifyBackHome}</Link>
+        </Button>
+      </AuthCard>
+    );
+  }
+
   return (
     <AuthCard
       title={strings.auth.verifyTitle}
@@ -117,10 +131,16 @@ export function VerifyEmailForm() {
         <FormField
           label={strings.auth.verifyCodeLabel}
           inputMode="numeric"
+          pattern="\d{6}"
           autoComplete="one-time-code"
           maxLength={6}
           className="tracking-[0.4em] tabular-nums"
           {...form.field('otp')}
+          onChange={(event) => {
+            // Preserve leading zeros (e.g. "004291") and allow numeric digits only.
+            const digitsOnly = event.target.value.replace(/\D/g, '').slice(0, 6);
+            form.setValue('otp', digitsOnly);
+          }}
         />
         <Button type="submit" size="lg" isLoading={form.submitting}>
           {strings.auth.verifySubmit}

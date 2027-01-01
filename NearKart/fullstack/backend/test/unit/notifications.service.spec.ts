@@ -2,7 +2,10 @@ import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { NotificationStatus } from '@prisma/client';
 import type { ValidatedEnv } from '../../src/config/env.validation';
-import { NotificationsService } from '../../src/modules/notifications/notifications.service';
+import {
+  describeSmtpError,
+  NotificationsService,
+} from '../../src/modules/notifications/notifications.service';
 import {
   buildBookingConfirmedCustomerEmail,
   buildWelcomeEmail,
@@ -15,14 +18,23 @@ interface LogRow {
   sourceEventId: string;
   status: NotificationStatus;
   providerMessageId: string | null;
+  errorMessage?: string | null;
 }
 
-function makeConfig(apiKey = 're_test_valid_key_12345'): ConfigService<ValidatedEnv, true> {
+function makeConfig(
+  overrides: Partial<Record<string, unknown>> = {},
+): ConfigService<ValidatedEnv, true> {
   const values: Record<string, unknown> = {
-    RESEND_API_KEY: apiKey,
-    RESEND_FROM_EMAIL: 'NearKart <no-reply@example.com>',
+    EMAIL_DELIVERY_ENABLED: true,
+    SMTP_HOST: 'smtp.gmail.com',
+    SMTP_PORT: 587,
+    SMTP_USER: 'sender@gmail.com',
+    SMTP_PASSWORD: 'fake-app-password-for-unit-test',
+    SMTP_SECURE: false,
+    SMTP_FROM_EMAIL: 'sender@gmail.com',
     FRONTEND_URL: 'http://localhost:3000',
     NODE_ENV: 'test',
+    ...overrides,
   };
   return {
     get: jest.fn((key: string) => values[key]),
@@ -84,7 +96,7 @@ function makePrisma(rows: LogRow[]) {
   } as unknown as PrismaService;
 }
 
-describe('NotificationsService (Resend)', () => {
+describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -106,15 +118,16 @@ describe('NotificationsService (Resend)', () => {
     expect(confirmed.html).toContain('&lt;b&gt;Spa&lt;/b&gt;');
   });
 
-  it('deduplicates identical sourceEventId and sends distinct PAYMENT_FAILED events separately', async () => {
+  it('delivers via Nodemailer SMTP, deduplicates identical sourceEventId, and sends distinct PAYMENT_FAILED events separately', async () => {
     const rows: LogRow[] = [];
     const service = new NotificationsService(makeConfig(), makePrisma(rows));
-    const sendSpy = jest
+    const sendMail = jest
       .fn()
-      .mockResolvedValueOnce({ data: { id: 'msg-1' }, error: null })
-      .mockResolvedValueOnce({ data: { id: 'msg-2' }, error: null });
-    (service as unknown as { resend: { emails: { send: typeof sendSpy } } }).resend = {
-      emails: { send: sendSpy },
+      .mockResolvedValueOnce({ messageId: '<msg-1@gmail.com>', accepted: ['alice@example.com'], rejected: [] })
+      .mockResolvedValueOnce({ messageId: '<msg-2@gmail.com>', accepted: ['alice@example.com'], rejected: [] });
+    (service as unknown as { transporter: { sendMail: typeof sendMail; verify: jest.Mock } }).transporter = {
+      sendMail,
+      verify: jest.fn().mockResolvedValue(true),
     };
 
     const ctx = {
@@ -145,18 +158,18 @@ describe('NotificationsService (Resend)', () => {
       context: ctx,
     });
 
-    expect(first.outcome).toBe('sent');
+    expect(first).toEqual({ outcome: 'sent', providerMessageId: '<msg-1@gmail.com>' });
     expect(duplicate.outcome).toBe('skipped_duplicate');
-    expect(secondAttempt.outcome).toBe('sent');
-    expect(sendSpy).toHaveBeenCalledTimes(2);
+    expect(secondAttempt).toEqual({ outcome: 'sent', providerMessageId: '<msg-2@gmail.com>' });
+    expect(sendMail).toHaveBeenCalledTimes(2);
     expect(rows).toHaveLength(2);
   });
 
-  it('logs FAILED without throwing on provider error or missing config and never logs OTPs/tokens', async () => {
+  it('logs FAILED without throwing on missing config, auth failure, or connection timeout, and never logs OTPs/tokens/passwords', async () => {
     const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const rows: LogRow[] = [];
     const unconfigured = new NotificationsService(
-      makeConfig('re_replace_with_resend_api_key'),
+      makeConfig({ SMTP_PASSWORD: '' }),
       makePrisma(rows),
     );
 
@@ -164,17 +177,22 @@ describe('NotificationsService (Resend)', () => {
       userId: 'u-1',
       email: 'alice@example.com',
       firstName: 'Alice',
-      otp: '987654',
+      otp: '004291',
       tokenId: 'tok-1',
     });
     expect(res.outcome).toBe('failed');
     expect(rows[0].status).toBe(NotificationStatus.FAILED);
-    expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('987654');
+    expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('004291');
 
     const configured = new NotificationsService(makeConfig(), makePrisma(rows));
-    (configured as unknown as { resend: { emails: { send: jest.Mock } } }).resend = {
-      emails: { send: jest.fn().mockRejectedValue(new Error('network error')) },
+    (configured as unknown as { transporter: { sendMail: jest.Mock; verify: jest.Mock } }).transporter = {
+      sendMail: jest.fn().mockRejectedValue(Object.assign(new Error('535 bad app password'), { code: 'EAUTH' })),
+      verify: jest.fn().mockRejectedValue(Object.assign(new Error('535 bad app password'), { code: 'EAUTH' })),
     };
+    const health = await configured.verifyConnection();
+    expect(health.status).toBe('failed');
+    expect(health.reason).toContain('authentication');
+
     const resetRes = await configured.sendPasswordResetLink({
       userId: 'u-1',
       email: 'alice@example.com',
@@ -183,29 +201,48 @@ describe('NotificationsService (Resend)', () => {
       tokenId: 'tok-2',
     });
     expect(resetRes.outcome).toBe('failed');
-    expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('super-secret-reset-token-123456');
+    expect(rows[1].errorMessage).toContain('authentication');
+    const serialized = JSON.stringify([rows, warnSpy.mock.calls]);
+    expect(serialized).not.toContain('super-secret-reset-token-123456');
+    expect(serialized).not.toContain('fake-app-password-for-unit-test');
+    expect(serialized).not.toContain('535 bad app password');
+
+    expect(describeSmtpError({ code: 'ETIMEDOUT' })).toContain('Could not connect');
   });
 
-  it('records an actionable rejection reason without the raw provider message', async () => {
-    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const rows: (LogRow & { errorMessage?: string | null })[] = [];
-    const service = new NotificationsService(makeConfig(), makePrisma(rows));
-    const send = jest.fn().mockResolvedValue({
-      data: null,
-      error: { name: 'validation_error', statusCode: 401, message: 'raw owner@private.test' },
-    });
-    (service as unknown as { resend: { emails: { send: jest.Mock } } }).resend = {
-      emails: { send },
-    };
+  it('defers ALL outbound emails without instantiating SMTP or writing logs when EMAIL_DELIVERY_ENABLED=false', async () => {
+    const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const rows: LogRow[] = [];
+    const prisma = makePrisma(rows);
+    const service = new NotificationsService(
+      makeConfig({ EMAIL_DELIVERY_ENABLED: false }),
+      prisma,
+    );
 
-    const result = await service.sendWelcomeEmail({
+    expect(service.isEmailDeliveryEnabled()).toBe(false);
+    expect((service as unknown as { transporter: unknown }).transporter).toBeNull();
+    expect(await service.verifyConnection()).toEqual({ status: 'deferred' });
+
+    const otpRes = await service.sendEmailVerificationOtp({
       userId: 'u-1',
       email: 'alice@example.com',
       firstName: 'Alice',
+      otp: '004291',
+      tokenId: 'tok-deferred-1',
+    });
+    const resetRes = await service.sendPasswordResetLink({
+      userId: 'u-1',
+      email: 'alice@example.com',
+      firstName: 'Alice',
+      rawToken: 'secret-reset-token-deferred',
+      tokenId: 'tok-deferred-2',
     });
 
-    expect(result.outcome).toBe('failed');
-    expect(rows[0].errorMessage).toContain('RESEND_API_KEY');
-    expect(JSON.stringify([rows, warnSpy.mock.calls])).not.toContain('owner@private.test');
+    expect(otpRes).toEqual({ outcome: 'deferred' });
+    expect(resetRes).toEqual({ outcome: 'deferred' });
+    expect(rows).toHaveLength(0);
+    expect(prisma.notificationLog.upsert).not.toHaveBeenCalled();
+    expect(JSON.stringify(logSpy.mock.calls)).not.toContain('004291');
+    expect(JSON.stringify(logSpy.mock.calls)).not.toContain('secret-reset-token-deferred');
   });
 });

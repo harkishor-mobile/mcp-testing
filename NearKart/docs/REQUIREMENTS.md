@@ -108,7 +108,7 @@ Booking beauty and wellness services locally remains fragmented and inconvenient
 - **FR-AUTH-03:** Sign-in returns a short-lived access JWT (`15m` / `900s`) and a rotating opaque DB-backed refresh token in the **unified JSON response body** for both Web and future Mobile clients (`ADR-18`). Clients send `Authorization: Bearer <accessToken>` on protected endpoints (no backend auth cookies).
 - **FR-AUTH-04:** Sign-out (`@Public() POST /auth/logout`) accepts `{ refreshToken }` in the JSON body, revokes the current refresh session family even when the `15m` access token is expired, and instructs clients to clear local tokens. Users can also sign out of all sessions (`POST /auth/logout-all`).
 - **FR-AUTH-05:** Refresh token rotation (`POST /auth/refresh` with `{ refreshToken }`) detects token replay/reuse and immediately revokes the entire session family.
-- **FR-AUTH-06:** **Email Verification** — Single-use 6-digit OTP (`15m` TTL, max `5` failed attempts, dev/test static `'123456'`, CSPRNG in production) sent via Resend (`User.emailVerified`). Users can resend verification OTP. Unverified users see a reminder banner (not hard-blocked from booking in MVP per `ADR-05` Option A). `User.emailVerified` is independent from `Business.isVerified` (set `true` upon manual NearKart operator approval of a business, `NEW-7`).
+- **FR-AUTH-06:** **Email Verification** — Single-use 6-digit numeric OTP (`15m` TTL, `60s` resend cooldown, max `5` failed attempts, always CSPRNG `crypto.randomInt` preserving leading zeros, hashed with HMAC-SHA256 + dedicated backend-only `OTP_HASH_SECRET`, constant-time compare) sent via **Gmail SMTP + Nodemailer** (`User.emailVerified`, `ADR-19`). Never store plaintext OTPs or auto-verify accounts. Users can resend verification OTP. Unverified users see a reminder banner (not hard-blocked from booking in MVP per `ADR-05` Option A). `User.emailVerified` is independent from `Business.isVerified` (set `true` upon manual NearKart operator approval of a business, `NEW-7`).
 - **FR-AUTH-07:** **Forgot / Reset Password** — Users can request a password reset email and set a new password using a single-use, time-limited (`1h`) hashed token. Resetting invalidates all existing refresh sessions.
 - **FR-AUTH-08:** **Change Password** — Authenticated users can change their password after verifying their current password; **all other** refresh session families are revoked while the current device's session is rotated and returned in JSON when a matching `refreshToken` is supplied (otherwise all sessions are revoked).
 - **FR-AUTH-09:** Authenticated users can fetch and update their profile (`firstName`, `lastName`, `phone`, Cloudinary avatar).
@@ -169,7 +169,7 @@ Booking beauty and wellness services locally remains fragmented and inconvenient
 - **FR-REV-02:** `Business.averageRating` (`Decimal(3,2)`) and `Business.reviewCount` are recalculated atomically inside the same transaction as review creation or visibility updates.
 
 ### 7.8 Notifications (`FR-NOTIF`, aligned with `ADR-13`)
-- **FR-NOTIF-01:** Transactional emails sent via **Resend** (**all IN for MVP**):
+- **FR-NOTIF-01:** Transactional emails sent via **Gmail SMTP + Nodemailer** (`EMAIL_DELIVERY_ENABLED` gated, `ADR-19`) (**all IN for MVP**):
   - Welcome email on registration
   - Email verification link
   - Password reset link
@@ -210,7 +210,7 @@ Included in MVP:
 - Owner portal: onboarding checklist + manual approval submission, pause/resume, gallery CRUD (max 15 images), services CRUD/reorder/image, weekly hours, blocked times, configurable scheduling rules & cancellation preset (`12/24/48h`), incoming bookings, complete/no-show/cancel actions
 - Real-time DST-safe slot engine & transactional booking creation (`64-bit` advisory lock + `EXCLUDE` constraint + orphan sweeper)
 - Single-account Stripe Checkout + Stripe Webhooks (pending legal/accounting validation before live payments!) + late-payment auto-refund + atomic refunds
-- Complete transactional email suite via Resend (welcome, verify, reset, confirmed, cancelled, payment failed, expired, late-payment refund)
+- Complete transactional email suite via Gmail SMTP + Nodemailer (welcome, verify, reset, confirmed, cancelled, payment failed, expired, late-payment refund)
 - Auto-complete job (`48h` after `endAt`)
 - Customer dashboard & reviews
 - Swagger API documentation
@@ -296,7 +296,7 @@ Explicitly deferred from MVP:
 - Ownership checks on every non-public resource (consistent `403`/`404` policy).
 - Image upload magic-byte verification (JPEG/PNG/WebP, **max `4 MB`**, max 15 gallery images per business, `NEW-9`).
 - Dedicated rate limiting on `/auth/*`, `POST /bookings`, and `/location/autocomplete` (Geoapify quota protection); `/health` excluded via `@SkipThrottle()`.
-- Secrets solely in validated env vars; parameterized queries for all Prisma and `$queryRaw` SQL; HTML escaping for user content in Resend emails.
+- Secrets solely in validated env vars; parameterized queries for all Prisma and `$queryRaw` SQL; HTML escaping for user content in SMTP email templates; HMAC-SHA256 OTP hashing with backend-only `OTP_HASH_SECRET`.
 
 ---
 
@@ -335,7 +335,7 @@ Explicitly deferred from MVP:
 - [ ] Customer cancellation respects snapshotted `12/24/48h` preset and is blocked at/after `startAt`.
 - [ ] Concurrent double-cancel creates at most one Stripe refund.
 - [ ] Owner cancellation always triggers 100% refund; `COMPLETED >= endAt`, `NO_SHOW >= startAt + 15m`, auto-complete runs `+48h` after `endAt`.
-- [ ] Resend sends & logs all MVP emails (Welcome, Verify, Reset, Confirmed, Cancelled, Payment Failed, Expired, Late-Payment Refund) without duplicates or HTML injection.
+- [ ] Gmail SMTP + Nodemailer sends & logs all MVP emails (Welcome, Verify, Reset, Confirmed, Cancelled, Payment Failed, Expired, Late-Payment Refund) without duplicates, plaintext OTP storage, or HTML injection.
 - [ ] Swagger UI documents all `/api/v1` endpoints, unified `ADR-17` envelopes, DTOs, and `bearerAuth` security scheme; TypeScript strict build passes cleanly.
 
 ### Pre-Production Live-Payment Gate

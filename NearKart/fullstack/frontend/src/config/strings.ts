@@ -175,6 +175,13 @@ export const strings = {
     signedOutLocally: 'Signed out locally.',
     signedOutAll: 'Signed out of all devices.',
     codeSent: 'A new verification code has been sent to your email.',
+    verificationDeferredTitle: 'Email verification temporarily unavailable',
+    verificationDeferredText:
+      'Email verification is temporarily unavailable. You can continue using the currently available features.',
+    forgotDeferredTitle: 'Password recovery temporarily unavailable',
+    forgotDeferredText:
+      'Password recovery via email is temporarily unavailable. Please try again later.',
+    verifyBackHome: 'Back to NearKart',
   },
 
   account: {
@@ -189,6 +196,9 @@ export const strings = {
   emailBanner: {
     beforeEmail: 'Please verify your email address (',
     afterEmail: ') to protect your account.',
+    deferredBeforeEmail: 'Your email (',
+    deferredAfterEmail:
+      ') is not verified yet. Email verification is temporarily unavailable. You can continue using the currently available features.',
     enterCode: 'Enter code',
     resend: 'Resend code',
     resendFailed: 'Could not resend verification code right now.',
@@ -463,7 +473,7 @@ export const strings = {
         },
         {
           heading: 'Payments & third-party services',
-          body: 'Payments are processed via Stripe Checkout; NearKart never stores card numbers. Address search is proxied through our backend using Geoapify so API keys remain server-side. Images are optimized via Cloudinary, and transactional notifications use Resend.',
+          body: 'Payments are processed via Stripe Checkout; NearKart never stores card numbers. Address search is proxied through our backend using Geoapify so API keys remain server-side. Images are optimized via Cloudinary, and transactional notifications use Gmail SMTP via Nodemailer.',
         },
         {
           heading: 'Webhook & operational retention',

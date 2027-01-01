@@ -351,14 +351,31 @@ describe('NearKart Auth & Users — ADR-17 & ADR-18 Bearer JSON (e2e)', () => {
       .set('Cookie', [`nk_access=${accessToken1}`])
       .expect(401);
 
-    // 4. Verify email OTP (dev static 123456)
-    const verRes = await request(app.getHttpServer())
+    // 4. Outbound email delivery is deferred (EMAIL_DELIVERY_ENABLED=false by default):
+    //    - emailVerified stays false
+    //    - OTP cannot be bypassed
+    //    - resend-verification and forgot-password return honest 503 (non-enumerating)
+    await request(app.getHttpServer())
       .post('/api/v1/auth/verify-email')
       .send({ email: 'customer@example.com', otp: '123456' })
-      .expect(200);
-    expect(verRes.body).toMatchObject({ success: true, status: 200 });
+      .expect(400);
 
-    // 5. Bearer GET /auth/me succeeds
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/resend-verification')
+      .set('Authorization', `Bearer ${accessToken1}`)
+      .expect(503);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: 'customer@example.com' })
+      .expect(503);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: 'nobody@example.com' })
+      .expect(503);
+
+    // 5. Bearer GET /auth/me succeeds and preserves unverified status
     const meRes = await request(app.getHttpServer())
       .get('/api/v1/auth/me')
       .set('Authorization', `Bearer ${accessToken1}`)
@@ -366,7 +383,7 @@ describe('NearKart Auth & Users — ADR-17 & ADR-18 Bearer JSON (e2e)', () => {
     expect(meRes.body).toMatchObject({
       success: true,
       status: 200,
-      data: { emailVerified: true },
+      data: { emailVerified: false },
     });
 
     // 6. Privilege escalation rejected on PATCH /users/me

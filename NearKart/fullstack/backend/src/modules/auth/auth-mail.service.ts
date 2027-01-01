@@ -3,11 +3,15 @@ import { NotificationsService, type SendEmailResult } from '../notifications/not
 
 /**
  * Thin auth email facade delegating directly to the reusable NotificationsService
- * (zero duplicated Resend client, template, or NotificationLog logic — NK-4).
+ * (zero duplicated SMTP client, template, or NotificationLog logic — NK-19).
  */
 @Injectable()
 export class AuthMailService {
   constructor(private readonly notificationsService: NotificationsService) {}
+
+  isEmailDeliveryEnabled(): boolean {
+    return this.notificationsService.isEmailDeliveryEnabled();
+  }
 
   async sendWelcomeEmail(params: {
     userId: string;
