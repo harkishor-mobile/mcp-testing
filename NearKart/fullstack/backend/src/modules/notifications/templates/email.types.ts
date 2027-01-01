@@ -23,12 +23,12 @@ export interface EmailSocialLink {
 }
 
 export interface EmailBrandOptions {
-  /** Optional absolute HTTPS URL for the NearKart logo mark in the header. */
+  /** Hosted HTTPS copy of the header logo. Defaults to the logo attached inline to each email. */
   logoUrl?: string;
   /** Configured social channels; omit when not yet live (no fake URLs invented). */
   socialLinks?: EmailSocialLink[];
-  /** Optional public support email shown in footers or fallback guidance. */
-  supportEmail?: string;
+  /** Help Center page that every "Need help?" line links to. */
+  helpUrl?: string;
   /** Optional absolute HTTPS URL for the main web app (used only when a template allows it). */
   appUrl?: string;
   /** Current copyright year (defaults to current UTC year at render time). */
@@ -65,7 +65,6 @@ export interface PasswordResetSuccessData {
   recipientName: string;
   loginUrl: string;
   completedAtLabel?: string;
-  supportEmail?: string;
   heroImageUrl?: string;
 }
 
@@ -124,7 +123,6 @@ export interface PaymentFailedData {
   recipientName: string;
   /** Optional retry URL — "Try Again" CTA renders ONLY when a valid retry action is available. */
   retryUrl?: string;
-  supportEmail: string;
   amountAttemptedFormatted?: string;
   bookingNumber?: string;
   serviceName?: string;

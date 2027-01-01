@@ -9,6 +9,7 @@ import {
   buildPremiumPaymentSuccessEmail,
   buildPremiumRefundProcessedEmail,
   buildPremiumWelcomeEmail,
+  EMAIL_LOGO_ATTACHMENT,
   type RenderedPremiumEmail,
 } from '../src/modules/notifications/templates';
 
@@ -22,7 +23,7 @@ interface PreviewEntry {
 }
 
 const PREVIEW_BRAND = {
-  supportEmail: 'support@nearkart.example',
+  helpUrl: 'https://nearkart.example/help',
   appUrl: 'https://nearkart.example',
   copyrightYear: 2027,
 };
@@ -70,7 +71,6 @@ const previews: PreviewEntry[] = [
         recipientName: 'Maya',
         loginUrl: 'https://nearkart.example/login',
         completedAtLabel: 'Jan 12, 2027 · 2:18 PM CST',
-        supportEmail: 'support@nearkart.example',
       },
       PREVIEW_BRAND,
     ),
@@ -149,7 +149,6 @@ const previews: PreviewEntry[] = [
         serviceName: 'Botanical Glow Facial',
         businessName: 'Sage & Cedar Spa',
         retryUrl: 'https://nearkart.example/book/sage-and-cedar-spa',
-        supportEmail: 'support@nearkart.example',
       },
       PREVIEW_BRAND,
     ),
@@ -188,11 +187,19 @@ function escapeAttr(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
+/** Browsers cannot resolve the cid: attachment, so previews show the same image as a data URI. */
+function withVisibleLogo(html: string): string {
+  return html.replace(
+    `cid:${EMAIL_LOGO_ATTACHMENT.cid}`,
+    `data:image/png;base64,${EMAIL_LOGO_ATTACHMENT.content.toString('base64')}`,
+  );
+}
+
 const outDir = resolve(__dirname, '../../../docs/email-previews');
 mkdirSync(outDir, { recursive: true });
 
 for (const entry of previews) {
-  writeFileSync(join(outDir, `${entry.slug}.html`), entry.rendered.html, 'utf8');
+  writeFileSync(join(outDir, `${entry.slug}.html`), withVisibleLogo(entry.rendered.html), 'utf8');
   writeFileSync(join(outDir, `${entry.slug}.txt`), entry.rendered.text, 'utf8');
 }
 

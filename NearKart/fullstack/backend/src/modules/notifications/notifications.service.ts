@@ -20,7 +20,7 @@ import {
   type BookingEmailContext,
   type RenderedEmailTemplate,
 } from './notifications.templates';
-import type { EmailBrandOptions } from './templates';
+import { EMAIL_LOGO_ATTACHMENT, type EmailBrandOptions } from './templates';
 
 export interface SendEmailResult {
   outcome: 'sent' | 'skipped_duplicate' | 'deferred' | 'failed';
@@ -246,7 +246,7 @@ export class NotificationsService implements OnModuleInit {
   getBrandOptions(): EmailBrandOptions {
     return {
       appUrl: this.frontendUrl,
-      supportEmail: this.fromEmail ?? undefined,
+      helpUrl: `${this.frontendUrl.replace(/\/+$/, '')}/help`,
     };
   }
 
@@ -584,6 +584,7 @@ export class NotificationsService implements OnModuleInit {
         subject,
         html,
         text,
+        attachments: [EMAIL_LOGO_ATTACHMENT],
       });
 
       const rejected = Array.isArray(info.rejected) ? info.rejected : [];

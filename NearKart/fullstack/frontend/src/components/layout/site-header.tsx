@@ -5,11 +5,11 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Sparkles,
   Store,
   User,
 } from 'lucide-react';
 import * as React from 'react';
+import { Logo } from '@/components/brand/logo';
 import { AppLink } from '@/components/layout/app-link';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
 import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { useAuth } from '@/contexts/auth-context';
@@ -40,7 +41,9 @@ const publicLinks = [
 ] as const;
 
 export function SiteHeader() {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, status, isAuthenticated, logout } = useAuth();
+  // Until the session is restored after a page load, neither account state may be shown.
+  const isRestoring = status === 'loading';
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
@@ -66,14 +69,9 @@ export function SiteHeader() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <AppLink
             href={routes.home}
-            className="inline-flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-brand-foreground shadow-nk-sm">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="font-display text-xl font-semibold tracking-tight text-foreground">
-              {siteConfig.name}
-            </span>
+            <Logo />
           </AppLink>
 
           <nav aria-label={strings.nav.primary} className="hidden items-center gap-6 md:flex">
@@ -164,6 +162,8 @@ export function SiteHeader() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+            ) : isRestoring ? (
+              <Skeleton className="h-9 w-32 rounded-full" />
             ) : (
               <>
                 <Button variant="ghost" size="sm" asChild>
@@ -185,7 +185,9 @@ export function SiteHeader() {
                 </Button>
               </SheetTrigger>
               <SheetContent>
-                <SheetTitle>{siteConfig.name}</SheetTitle>
+                <SheetTitle>
+                  <Logo />
+                </SheetTitle>
                 <SheetDescription>
                   {isAuthenticated && user
                     ? `${user.firstName} ${user.lastName} · ${user.role.replace('_', ' ')}`
@@ -241,6 +243,8 @@ export function SiteHeader() {
                         </Button>
                       </div>
                     </>
+                  ) : isRestoring ? (
+                    <Skeleton className="mt-4 h-10 w-full" />
                   ) : (
                     <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
                       <Button variant="outline" asChild onClick={() => setMobileOpen(false)}>

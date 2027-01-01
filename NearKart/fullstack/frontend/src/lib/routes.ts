@@ -6,6 +6,7 @@ export const routes = {
   search: '/search',
   categories: '/categories',
   howItWorks: '/how-it-works',
+  help: '/help',
   business: (slug: string) => `/businesses/${encodeURIComponent(slug)}`,
   book: (businessSlug: string, serviceId?: string) =>
     serviceId

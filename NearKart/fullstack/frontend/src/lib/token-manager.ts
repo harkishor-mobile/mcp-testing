@@ -1,20 +1,17 @@
-import type { AuthTokenPair } from '@/types/api';
+import type { AccessGrant } from '@/types/api';
 
-type TokenListener = (tokens: AuthTokenPair | null) => void;
+type TokenListener = (tokens: AccessGrant | null) => void;
 
 /**
- * Centralized ADR-18 Option W2 in-memory token manager.
+ * In-memory access token (ADR-18 Option W1).
  *
  * SECURITY CONTRACT:
- * - Access and refresh tokens live ONLY in JavaScript memory.
- * - Never persisted to localStorage, sessionStorage, IndexedDB, or cookies.
- * - Hard page reload clears memory and requires signing in again.
+ * - The access token lives ONLY in JavaScript memory, never in browser storage or a readable cookie.
+ * - The refresh token never reaches JavaScript. It stays in an encrypted HttpOnly cookie that only
+ *   the Next.js server can open, and a page load uses it to get a new access token.
  * - Never logs or exposes raw tokens to UI/debug output.
- *
- * Designed as an isolated module so future React Native clients can swap
- * in Keychain / Keystore storage behind the same contract.
  */
-let currentTokens: AuthTokenPair | null = null;
+let currentTokens: AccessGrant | null = null;
 /** Changes when a session ends, so late responses can tell that they belong to an older one. */
 let sessionId = 0;
 const listeners = new Set<TokenListener>();
@@ -31,10 +28,6 @@ export const tokenManager = {
     return currentTokens?.accessToken ?? null;
   },
 
-  getRefreshToken(): string | null {
-    return currentTokens?.refreshToken ?? null;
-  },
-
   getSessionId(): number {
     return sessionId;
   },
@@ -43,10 +36,9 @@ export const tokenManager = {
     return currentTokens !== null;
   },
 
-  setTokens(tokens: AuthTokenPair): void {
+  setTokens(tokens: AccessGrant): void {
     currentTokens = {
       accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
       tokenType: tokens.tokenType,
       expiresIn: tokens.expiresIn,
     };
@@ -54,11 +46,12 @@ export const tokenManager = {
   },
 
   clearTokens(): void {
+    // Also counts without tokens, so a session restore that is still running is discarded.
+    sessionId += 1;
     if (currentTokens === null) {
       return;
     }
     currentTokens = null;
-    sessionId += 1;
     notify();
   },
 

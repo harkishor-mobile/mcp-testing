@@ -19,9 +19,9 @@ export interface ProtectedRouteProps {
 }
 
 /**
- * Client-side route protection compatible with ADR-18 Option W2 in-memory auth.
- * (Next.js Edge middleware cannot access JS memory, so protected UI checks live here;
- * the NestJS backend always remains the authoritative source of authorization.)
+ * Client-side route protection (ADR-18 Option W1).
+ * Waits while the session is being restored after a page load and redirects only confirmed guests.
+ * The NestJS backend always remains the authoritative source of authorization.
  */
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const router = useRouter();

@@ -1,4 +1,5 @@
 import { siteConfig } from '@/config/site';
+import { routes } from '@/lib/routes';
 
 /**
  * Every user-facing text in the frontend lives here. Edit wording in this file only.
@@ -34,6 +35,7 @@ export const strings = {
     search: 'Explore Studios in Greater Austin',
     categories: 'Beauty & Wellness Categories',
     howItWorks: 'How NearKart Works',
+    help: 'Help Center',
     cancellationPolicy: 'Cancellation & Refund Policy',
     privacyPolicy: 'Privacy Policy',
     termsOfService: 'Terms of Service',
@@ -68,7 +70,7 @@ export const strings = {
     signOutAll: 'Sign Out All Devices',
     signOutTitle: 'Sign out of NearKart?',
     signOutDescription:
-      'Your current in-memory session will be revoked and cleared from this browser.',
+      'You will be signed out of NearKart in this browser.',
     signOutAllTitle: 'Sign out of all devices?',
     signOutAllDescription:
       'Every active refresh session across all browsers and devices will be revoked immediately.',
@@ -82,6 +84,7 @@ export const strings = {
     about: `${siteConfig.tagline}. Serving ${siteConfig.market} · ${siteConfig.currency} ($) · ${siteConfig.timezone}.`,
     marketplace: 'Marketplace',
     exploreStudios: 'Explore Studios',
+    help: 'Help Center',
     policies: 'Policies',
     cancellation: 'Cancellation Policy',
     privacy: 'Privacy Policy',
@@ -137,7 +140,6 @@ export const strings = {
     loginNewHere: 'New to NearKart?',
     loginCreate: 'Create an account',
     loginForgot: 'Forgot password?',
-    loginSessionNote: 'For your security, refreshing or closing this page signs you out.',
 
     registerTitle: 'Create your account',
     registerHaveAccount: 'Already have an account?',
@@ -517,7 +519,7 @@ export const strings = {
       'This checkout result link is missing a valid booking ID. Explore studios to start a new booking.',
     signInRequiredTitle: 'Sign in to verify your booking',
     signInRequiredText:
-      'For your security, NearKart clears in-memory sessions when redirecting off-site. Sign in again so we can verify your real payment status directly from our server.',
+      'Your session has ended. Sign in again so we can verify your real payment status directly from our server.',
     signInCancelledText:
       'You returned from checkout without confirmation. Sign in to check your booking status or resume payment while your hold is active.',
     signInToVerify: 'Sign in to verify',
@@ -866,6 +868,54 @@ export const strings = {
       'Existing confirmed bookings are not automatically cancelled. Review them in your Bookings Queue.',
   },
 
+  help: {
+    badge: 'Help Center',
+    title: 'How can we help?',
+    subtitle:
+      'Quick answers about your bookings, payments, account, and studio, with links to the right page.',
+    topics: [
+      {
+        title: 'Change or cancel a booking',
+        text: 'Open the booking in My Bookings to see its cancellation window and cancel it. To change the time, cancel and book a new slot.',
+        linkLabel: 'Go to My Bookings',
+        href: routes.dashboard.bookings,
+      },
+      {
+        title: 'Refunds',
+        text: 'You get a full refund if you cancel before the studio’s cutoff, or if the studio cancels. We email you once the refund has been processed.',
+        linkLabel: 'Read the cancellation policy',
+        href: routes.policies.cancellation,
+      },
+      {
+        title: 'A payment did not go through',
+        text: 'No booking is confirmed without a successful payment. Check the booking’s status first, then pay again or choose another slot.',
+        linkLabel: 'Check your bookings',
+        href: routes.dashboard.bookings,
+      },
+      {
+        title: 'Forgot your password',
+        text: 'We email you a 6-digit code to set a new password. If you did not request a change, do this right away to sign out every device.',
+        linkLabel: 'Reset your password',
+        href: routes.auth.forgotPassword,
+      },
+      {
+        title: 'Verify your email',
+        text: 'Enter the 6-digit code we sent you. It is valid for 15 minutes, and you can ask for a new one. Check your spam folder too.',
+        linkLabel: 'Enter your code',
+        href: routes.auth.verifyEmail,
+      },
+      {
+        title: 'Manage your studio',
+        text: 'Update your services, hours, and photos, and handle incoming bookings in the Owner Portal.',
+        linkLabel: 'Open the Owner Portal',
+        href: routes.owner.home,
+      },
+    ],
+    moreTitle: 'Still looking for something?',
+    moreText: 'See how booking works from start to finish, for customers and for studio owners.',
+    moreLink: 'How NearKart works',
+  },
+
   howItWorks: {
     badge: 'How NearKart Works',
     title: 'Beauty & wellness booking, made transparent',
@@ -957,7 +1007,7 @@ export const strings = {
         },
         {
           heading: 'Authentication token handling',
-          body: 'NearKart Web uses short-lived Bearer access tokens and rotating refresh tokens held strictly in JavaScript memory — never stored in localStorage, sessionStorage, IndexedDB, or browser cookies. Refreshing or closing the page signs you out.',
+          body: 'NearKart keeps you signed in with one essential cookie. It is encrypted, cannot be read by scripts on the page, and is used only for signing in. It expires after a period without use and is deleted when you sign out. Short-lived access tokens are held in memory only and never stored in your browser.',
         },
         {
           heading: 'Payments & third-party services',

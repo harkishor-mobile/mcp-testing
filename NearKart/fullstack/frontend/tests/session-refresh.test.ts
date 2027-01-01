@@ -7,16 +7,15 @@ import * as React from 'react';
 import { renderToString } from 'react-dom/server';
 import { ProtectedRoute } from '@/components/auth/route-guard';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
-import { api, ApiClientError, setAuthFailureHandler } from '@/lib/api-client';
+import { api, ApiClientError, refreshSession, setAuthFailureHandler } from '@/lib/api-client';
 import { authApi } from '@/lib/api/auth';
 import { tokenManager } from '@/lib/token-manager';
-import type { AuthTokenPair } from '@/types/api';
+import type { AccessGrant } from '@/types/api';
 
 const originalFetch = globalThis.fetch;
 
-const pair = (n: number): AuthTokenPair => ({
+const pair = (n: number): AccessGrant => ({
   accessToken: `access-${n}`,
-  refreshToken: `refresh-${n}`,
   tokenType: 'Bearer',
   expiresIn: 900,
 });
@@ -28,10 +27,8 @@ const failure = (status: number) =>
   Response.json({ success: false, status, message: `Error ${status}`, timestamp: '' }, { status });
 
 interface FakeBackend {
-  /** Refresh tokens received by POST /auth/refresh. */
-  refreshes: string[];
-  /** Refresh tokens received by POST /auth/logout. */
-  logouts: string[];
+  refreshes: number;
+  logouts: number;
   apiCalls: number;
 }
 
@@ -40,17 +37,17 @@ function installBackend(
   validAccess: () => string,
   refreshReplies: Array<() => Response | Promise<Response>>,
 ): FakeBackend {
-  const seen: FakeBackend = { refreshes: [], logouts: [], apiCalls: 0 };
+  const seen: FakeBackend = { refreshes: 0, logouts: 0, apiCalls: 0 };
   globalThis.fetch = (async (url, init) => {
     const target = String(url);
-    if (target.endsWith('/auth/refresh') || target.endsWith('/auth/logout')) {
-      const { refreshToken } = JSON.parse(String(init?.body)) as { refreshToken: string };
+    if (/\/auth\/(session|refresh|logout)$/.test(target)) {
+      assert.ok(target.startsWith('/api/auth/'), 'session calls stay on this origin');
       if (target.endsWith('/auth/logout')) {
-        seen.logouts.push(refreshToken);
-        return success({});
+        seen.logouts += 1;
+        return new Response(null, { status: 204 });
       }
-      seen.refreshes.push(refreshToken);
-      const reply = refreshReplies[seen.refreshes.length - 1];
+      seen.refreshes += 1;
+      const reply = refreshReplies[seen.refreshes - 1];
       assert.ok(reply, 'unexpected extra refresh');
       return reply();
     }
@@ -81,7 +78,7 @@ describe('session renewal (NK-11)', () => {
     tokenManager.clearTokens();
   });
 
-  it('renews an expired access token, replays the request and sends the rotated token next time', async () => {
+  it('renews an expired access token, and replays the request, each time it expires', async () => {
     let valid = 'access-2';
     const backend = installBackend(() => valid, [() => success(pair(2)), () => success(pair(3))]);
 
@@ -89,9 +86,8 @@ describe('session renewal (NK-11)', () => {
     valid = 'access-3';
     assert.deepEqual(await api.post('/bookings', { a: 1 }), { ok: true });
 
-    assert.deepEqual(backend.refreshes, ['refresh-1', 'refresh-2']);
+    assert.equal(backend.refreshes, 2);
     assert.equal(tokenManager.getAccessToken(), 'access-3');
-    assert.equal(tokenManager.getRefreshToken(), 'refresh-3');
     assert.equal(signedOut, 0);
   });
 
@@ -105,13 +101,13 @@ describe('session renewal (NK-11)', () => {
     }) as typeof fetch;
 
     assert.deepEqual(await api.get('/bookings/me'), { ok: true });
-    assert.deepEqual(backend.refreshes, []);
+    assert.equal(backend.refreshes, 0);
   });
 
   it('stops after one retry when the renewed token is refused too', async () => {
     const backend = installBackend(() => 'never', [() => success(pair(2))]);
     await assert.rejects(() => api.get('/bookings/me'), isApiError(401));
-    assert.equal(backend.refreshes.length, 1);
+    assert.equal(backend.refreshes, 1);
     assert.equal(backend.apiCalls, 2);
   });
 
@@ -131,12 +127,11 @@ describe('session renewal (NK-11)', () => {
         assert.equal((error as ApiClientError).isNetworkError, status === 0);
         return true;
       });
-      assert.equal(tokenManager.getRefreshToken(), 'refresh-1');
+      assert.equal(tokenManager.hasTokens(), true);
       assert.equal(signedOut, 0);
 
       assert.deepEqual(await api.get('/bookings/me'), { ok: true });
-      assert.deepEqual(backend.refreshes, ['refresh-1', 'refresh-1']);
-      assert.equal(tokenManager.getRefreshToken(), 'refresh-2');
+      assert.equal(backend.refreshes, 2);
     });
   }
 
@@ -148,7 +143,7 @@ describe('session renewal (NK-11)', () => {
       api.get('/users/me'),
     ]);
     assert.ok(results.every((r) => r.status === 'rejected' && isApiError(401)(r.reason)));
-    assert.equal(backend.refreshes.length, 1);
+    assert.equal(backend.refreshes, 1);
     assert.equal(tokenManager.hasTokens(), false);
     assert.equal(signedOut, 1);
   });
@@ -161,7 +156,7 @@ describe('session renewal (NK-11)', () => {
     );
 
     const pending = assert.rejects(() => api.get('/bookings/me'), isApiError(401));
-    while (backend.refreshes.length === 0) {
+    while (backend.refreshes === 0) {
       await new Promise((resolve) => setImmediate(resolve));
     }
     await authApi.logout();
@@ -169,7 +164,7 @@ describe('session renewal (NK-11)', () => {
     await pending;
 
     assert.equal(tokenManager.hasTokens(), false);
-    assert.deepEqual(backend.logouts, ['refresh-1', 'refresh-2']);
+    assert.equal(backend.logouts, 1);
     assert.equal(signedOut, 0);
   });
 
@@ -199,7 +194,53 @@ describe('session renewal (NK-11)', () => {
     await assert.rejects(() => api.get('/bookings/me'), isApiError(401));
     assert.equal(tokenManager.hasTokens(), false);
     assert.equal(signedOut, 1);
-    assert.equal(backend.refreshes.length, 2);
+    assert.equal(backend.refreshes, 2);
+  });
+
+  it('restores the session after a page load, when memory holds no token', async () => {
+    tokenManager.clearTokens();
+    const backend = installBackend(() => 'access-2', [() => success(pair(2))]);
+    const [first, second] = await Promise.all([refreshSession(), refreshSession()]);
+    assert.deepEqual([first.kind, second.kind], ['refreshed', 'refreshed']);
+    assert.equal(backend.refreshes, 1);
+    assert.equal(tokenManager.getAccessToken(), 'access-2');
+  });
+
+  const noSession: Array<[string, () => Response]> = [
+    ['there is no cookie', () => new Response(null, { status: 204 })],
+    ['the saved session was rejected', () => failure(401)],
+  ];
+  for (const [name, reply] of noSession) {
+    it(`treats a visitor as a guest without an error message when ${name}`, async () => {
+      tokenManager.clearTokens();
+      installBackend(() => 'never', [reply]);
+      assert.equal((await refreshSession()).kind, 'ended');
+      assert.equal(tokenManager.hasTokens(), false);
+      assert.equal(signedOut, 0);
+    });
+  }
+
+  it('reports a temporary failure during restore instead of ending the session', async () => {
+    tokenManager.clearTokens();
+    installBackend(() => 'never', [() => failure(503)]);
+    assert.equal((await refreshSession()).kind, 'unavailable');
+  });
+
+  it('does not reuse a refresh from an earlier session', async () => {
+    const replies: Array<(response: Response) => void> = [];
+    const wait = () => new Promise<Response>((resolve) => replies.push(resolve));
+    const backend = installBackend(() => 'access-3', [wait, wait]);
+
+    const oldRefresh = refreshSession();
+    tokenManager.clearTokens();
+    const newRefresh = refreshSession();
+    assert.equal(backend.refreshes, 2);
+    replies[1]?.(success(pair(3)));
+    replies[0]?.(success(pair(2)));
+
+    assert.equal((await oldRefresh).kind, 'ended');
+    assert.equal((await newRefresh).kind, 'refreshed');
+    assert.equal(tokenManager.getAccessToken(), 'access-3');
   });
 
   it('clears local tokens on logout even when the backend cannot be reached', async () => {
@@ -240,8 +281,8 @@ describe('AuthProvider initialization (NK-11)', () => {
 
   afterEach(() => tokenManager.clearTokens());
 
-  it('starts as a guest after a page load, when memory holds no tokens', () => {
-    assert.match(render(React.createElement(Status)), /<i>guest<\/i>/);
+  it('starts as loading, not guest, after a page load while the session is being restored', () => {
+    assert.match(render(React.createElement(Status)), /<i>loading<\/i>/);
   });
 
   it('starts as loading, not guest, when it remounts while tokens are in memory', () => {
@@ -250,7 +291,6 @@ describe('AuthProvider initialization (NK-11)', () => {
   });
 
   it('hides protected content until the session is confirmed', () => {
-    tokenManager.setTokens(pair(1));
     const html = render(React.createElement(ProtectedRoute, null, 'private content'));
     assert.doesNotMatch(html, /private content/);
     assert.match(html, /role="status"/);

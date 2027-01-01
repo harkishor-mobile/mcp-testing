@@ -6,7 +6,7 @@ import * as React from 'react';
 import { toast } from 'sonner';
 import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
-import { setAuthFailureHandler } from '@/lib/api-client';
+import { refreshSession, setAuthFailureHandler } from '@/lib/api-client';
 import { authApi } from '@/lib/api/auth';
 import { notificationsApi } from '@/lib/api/notifications';
 import {
@@ -15,6 +15,7 @@ import {
   syncWebFcmTokenForUser,
 } from '@/lib/firebase-messaging';
 import { routes } from '@/lib/routes';
+import { onSessionChange, pendingSignOut } from '@/lib/session-sync';
 import { tokenManager } from '@/lib/token-manager';
 import type { AuthUser, LoginPayload, RegisterPayload } from '@/types/auth';
 
@@ -37,11 +38,23 @@ export const AuthContext = React.createContext<AuthContextValue | null>(null);
 
 const SESSION_RESTORE_RETRY_MS = 5_000;
 
+/** Registers this browser for push only when permission was already granted; never prompts. */
+function syncPushToken(userId: string): void {
+  void syncWebFcmTokenForUser({
+    userId,
+    requestPermission: false,
+    registerFn: async (token, deviceName) => {
+      await notificationsApi.registerDeviceToken({ token, platform: 'WEB', deviceName });
+    },
+  });
+}
+
 /**
- * Centralized AuthProvider adhering strictly to ADR-18 Option W2:
- * - Always starts unauthenticated on page load/reload (zero storage restoration).
- * - Tokens live exclusively inside the in-memory tokenManager.
- * - Reloads the user when it remounts while tokens are still in memory (e.g. a dev hot update).
+ * Centralized AuthProvider for ADR-18 Option W1:
+ * - Starts as `loading` on every page load and restores the session from the encrypted cookie.
+ * - The access token lives only in the in-memory tokenManager.
+ * - Keeps waiting while the server is unreachable instead of treating the user as signed out.
+ * - Follows sign-ins and sign-outs in other tabs, because all tabs share the cookie.
  * - Clears user state and redirects to login when the backend rejects the session.
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -50,9 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const signOutOriginRef = React.useRef<string | null>(null);
   const [user, setUser] = React.useState<AuthUser | null>(null);
-  const [status, setStatus] = React.useState<AuthStatus>(() =>
-    tokenManager.hasTokens() ? 'loading' : 'guest',
-  );
+  const [status, setStatus] = React.useState<AuthStatus>('loading');
 
   React.useEffect(() => {
     if (signOutOriginRef.current !== null && pathname !== signOutOriginRef.current) {
@@ -92,28 +103,59 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const restoreUser = async (): Promise<void> => {
-      if (!tokenManager.hasTokens()) {
-        return;
+    const restoreSession = async (): Promise<void> => {
+      clearTimeout(retryTimer);
+      if (pendingSignOut.get()) {
+        await authApi.logout().catch(() => undefined);
       }
+      const sessionId = tokenManager.getSessionId();
+      // A sign-in, a sign-out or an unmount meanwhile makes this restore obsolete.
+      const isCurrent = () => active && tokenManager.getSessionId() === sessionId;
+
       try {
+        if (!tokenManager.hasTokens()) {
+          const outcome = pendingSignOut.get()
+            ? ({ kind: 'ended' } as const)
+            : await refreshSession();
+          if (outcome.kind === 'ended') {
+            if (active && !tokenManager.hasTokens()) {
+              setStatus('guest');
+            }
+            return;
+          }
+          if (outcome.kind === 'unavailable') {
+            throw outcome.error;
+          }
+        }
         const profile = await authApi.getMe();
-        if (active) {
+        if (isCurrent()) {
           setUser(profile);
           setStatus('authenticated');
+          syncPushToken(profile.id);
         }
       } catch {
-        // A rejected session has already cleared the tokens; anything else is temporary.
-        if (active) {
-          retryTimer = setTimeout(() => void restoreUser(), SESSION_RESTORE_RETRY_MS);
+        // A rejected session has already cleared the token; anything else is temporary.
+        if (isCurrent()) {
+          retryTimer = setTimeout(() => void restoreSession(), SESSION_RESTORE_RETRY_MS);
         }
       }
     };
 
-    void restoreUser();
+    void restoreSession();
+    const unsubscribe = onSessionChange((change) => {
+      clearTimeout(retryTimer);
+      tokenManager.clearTokens();
+      if (change === 'signed-out') {
+        setStatus('guest');
+      } else {
+        setStatus('loading');
+        void restoreSession();
+      }
+    });
     return () => {
       active = false;
       clearTimeout(retryTimer);
+      unsubscribe();
     };
   }, []);
 
@@ -124,18 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const session = await authApi.login(payload);
       setUser(session.user);
       setStatus('authenticated');
-      // Only sync silently when permission is already granted; never prompt uninvited.
-      void syncWebFcmTokenForUser({
-        userId: session.user.id,
-        requestPermission: false,
-        registerFn: async (token, deviceName) => {
-          await notificationsApi.registerDeviceToken({
-            token,
-            platform: 'WEB',
-            deviceName,
-          });
-        },
-      });
+      syncPushToken(session.user.id);
       return session.user;
     } catch (error) {
       setUser(null);
@@ -151,17 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const session = await authApi.register(payload);
       setUser(session.user);
       setStatus('authenticated');
-      void syncWebFcmTokenForUser({
-        userId: session.user.id,
-        requestPermission: false,
-        registerFn: async (token, deviceName) => {
-          await notificationsApi.registerDeviceToken({
-            token,
-            platform: 'WEB',
-            deviceName,
-          });
-        },
-      });
+      syncPushToken(session.user.id);
       return session.user;
     } catch (error) {
       setUser(null);

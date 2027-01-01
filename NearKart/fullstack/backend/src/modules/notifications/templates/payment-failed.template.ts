@@ -2,7 +2,7 @@ import {
   renderCtaButton,
   renderDetailsTable,
   renderHeading,
-  renderMutedNote,
+  renderHelpNote,
   renderParagraph,
   renderSignOff,
   renderStatusLabel,
@@ -46,7 +46,7 @@ export function buildPremiumPaymentFailedEmail(
 
   const nextStep = data.retryUrl
     ? 'Please check your payment method or try a different card to finish your booking.'
-    : 'Please contact support if you still need help completing this booking.';
+    : 'Our Help Center explains what to do next.';
 
   const contentHtml = [
     renderStatusLabel('Payment Issue', 'error'),
@@ -57,10 +57,7 @@ export function buildPremiumPaymentFailedEmail(
     ),
     renderDetailsTable(rows),
     renderCtaButton('Try Again', data.retryUrl),
-    renderMutedNote(
-      `Need help? Contact us at ${data.supportEmail}${data.bookingNumber ? ` and mention ${data.bookingNumber}` : ''}.`,
-      18,
-    ),
+    renderHelpNote('Need help?', brand?.helpUrl, '.', 18),
     renderSignOff(),
   ].join('\n');
 
@@ -68,7 +65,7 @@ export function buildPremiumPaymentFailedEmail(
     subject,
     preheader,
     contentHtml,
-    brand: { ...brand, supportEmail: data.supportEmail },
+    brand,
     headerAccentColor: EMAIL_COLORS.errorAccent,
   });
 
@@ -94,9 +91,7 @@ export function buildPremiumPaymentFailedEmail(
     textLines.push('', `Try Again: ${data.retryUrl}`);
   }
   textLines.push(
-    '',
-    `Need help? Contact ${data.supportEmail}${data.bookingNumber ? ` and mention ${data.bookingNumber}` : ''}.`,
-    buildPlainTextFooter({ ...brand, supportEmail: data.supportEmail }),
+    buildPlainTextFooter(brand),
   );
 
   return {

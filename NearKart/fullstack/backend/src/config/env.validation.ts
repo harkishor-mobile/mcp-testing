@@ -5,6 +5,7 @@ export type NodeEnv = 'development' | 'test' | 'production';
 export interface ValidatedEnv {
   NODE_ENV: NodeEnv;
   PORT: number;
+  TRUST_PROXY_HOPS: number;
   API_PREFIX: string;
   FRONTEND_URL: string;
   ALLOWED_ORIGINS: string;
@@ -60,6 +61,7 @@ const rawEnvSchema = Joi.object<Record<string, unknown>>({
     .valid('development', 'test', 'production')
     .default('development'),
   PORT: Joi.number().integer().min(1).max(65535).default(4000),
+  TRUST_PROXY_HOPS: Joi.number().integer().min(0).max(5).default(0),
   API_PREFIX: Joi.string()
     .trim()
     .pattern(/^[a-zA-Z0-9/_-]+$/)
@@ -346,6 +348,7 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
   return {
     NODE_ENV: nodeEnv,
     PORT: parsed.PORT as number,
+    TRUST_PROXY_HOPS: parsed.TRUST_PROXY_HOPS as number,
     API_PREFIX: (parsed.API_PREFIX as string).replace(/^\/+|\/+$/g, ''),
     FRONTEND_URL: parsed.FRONTEND_URL as string,
     ALLOWED_ORIGINS: allowedOriginsRaw,

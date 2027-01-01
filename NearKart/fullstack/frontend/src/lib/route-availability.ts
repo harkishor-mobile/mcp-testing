@@ -11,6 +11,7 @@ export const implementedRoutes: readonly string[] = [
   '/search',
   '/categories',
   '/how-it-works',
+  '/help',
   '/businesses/[slug]',
   '/book/[businessSlug]',
   '/checkout/result',

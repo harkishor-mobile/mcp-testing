@@ -49,6 +49,13 @@ export function configureApp(app: NestExpressApplication): {
   const apiPrefix = configService.get('API_PREFIX', { infer: true });
   const allowedOrigins = configService.get('ALLOWED_ORIGINS_LIST', { infer: true });
 
+  // The web app signs in and refreshes through its own server (ADR-18 W1). Rate limits are per client
+  // IP, so the forwarded address has to be read, but only from proxies that are known to be there.
+  const trustProxyHops = configService.get('TRUST_PROXY_HOPS', { infer: true });
+  if (trustProxyHops > 0) {
+    app.set('trust proxy', trustProxyHops);
+  }
+
   // Security headers
   app.use(helmet());
 

@@ -1,5 +1,5 @@
+import { Logo } from '@/components/brand/logo';
 import { AppLink } from '@/components/layout/app-link';
-import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
 import { routes } from '@/lib/routes';
 
@@ -8,8 +8,8 @@ export function SiteFooter() {
     <footer className="border-t border-border bg-surface/60">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div className="sm:col-span-2">
-          <p className="font-display text-lg font-semibold text-foreground">{siteConfig.name}</p>
-          <p className="mt-2 max-w-md text-sm text-secondary leading-relaxed">
+          <Logo />
+          <p className="mt-3 max-w-md text-sm text-secondary leading-relaxed">
             {strings.footer.about}
           </p>
         </div>
@@ -29,6 +29,11 @@ export function SiteFooter() {
             <li>
               <AppLink href={routes.howItWorks} className="hover:text-foreground">
                 {strings.nav.howItWorks}
+              </AppLink>
+            </li>
+            <li>
+              <AppLink href={routes.help} className="hover:text-foreground">
+                {strings.footer.help}
               </AppLink>
             </li>
           </ul>

@@ -180,7 +180,7 @@ Latest full backend run: typecheck, lint, build and Prisma validate pass; 135/13
 ## Phase 4 – Frontend and Backend Integration & Deployment
 
 - [ ] **API integration** (end-to-end wiring of all public, customer, and owner endpoints) — *Status: Pending*
-- [ ] **Authentication testing** (Bearer-only JSON tokens per `ADR-18` Option W2, no cookies, reload signs out, refresh rotation & reuse detection) — *Status: Pending*
+- [ ] **Authentication testing** (Bearer-only API per `ADR-18` Option W1, encrypted Next.js session cookie, reload keeps the session, refresh rotation & reuse detection) — *Status: Pending*
 - [ ] **Booking & scheduling testing** (configurable step/lead/buffer/advance, DST boundaries, concurrent double-booking, orphan hold cleanup, auto-complete) — *Status: Pending*
 - [ ] **Payment & webhook testing** (Stripe test mode only until legal/accounting blockers clear; redirect-without-webhook, invalid sig `400`, retry of failed event, late-payment auto-refund, atomic cancel refund) — *Status: Pending*
 - [ ] **Error handling & UX verification** (loading, empty, error, conflict, expired, late-payment refund states) — *Status: Pending*

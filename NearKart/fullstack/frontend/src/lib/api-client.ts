@@ -1,10 +1,11 @@
 import { siteConfig } from '@/config/site';
 import { strings } from '@/config/strings';
+import { announceSessionChange, withSessionLock, type SessionChange } from '@/lib/session-sync';
 import { tokenManager } from '@/lib/token-manager';
 import type {
+  AccessGrant,
   ApiErrorResponse,
   ApiSuccessResponse,
-  AuthTokenPair,
   ValidationErrorItem,
 } from '@/types/api';
 
@@ -38,6 +39,22 @@ export interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers'>
   _isRetry?: boolean;
 }
 
+/**
+ * Auth calls that create, replace or end the session. They go to the Next.js server, which keeps
+ * the refresh token in an encrypted HttpOnly cookie (ADR-18 Option W1). The value is what the other
+ * tabs have to know after a success.
+ */
+const SESSION_ROUTES: Readonly<Record<string, SessionChange | null>> = {
+  '/auth/login': 'signed-in',
+  '/auth/register': 'signed-in',
+  '/auth/session': null,
+  '/auth/refresh': null,
+  '/auth/change-password': null,
+  '/auth/logout': 'signed-out',
+  '/auth/logout-all': 'signed-out',
+  '/auth/reset-password': 'signed-out',
+};
+
 const NO_REFRESH_PATHS = new Set<string>([
   '/auth/login',
   '/auth/register',
@@ -48,7 +65,7 @@ const NO_REFRESH_PATHS = new Set<string>([
   '/auth/verify-email',
 ]);
 
-type RefreshOutcome =
+export type RefreshOutcome =
   | { kind: 'refreshed' }
   /** The session is over: the backend rejected the token, or the user signed out meanwhile. */
   | { kind: 'ended' }
@@ -58,7 +75,7 @@ type RefreshOutcome =
 /** The only statuses `/auth/refresh` uses to say that the token itself is not acceptable. */
 const REFRESH_REJECTED_STATUSES = new Set<number>([400, 401]);
 
-let inflightRefreshPromise: Promise<RefreshOutcome> | null = null;
+let inflightRefresh: { sessionId: number; promise: Promise<RefreshOutcome> } | null = null;
 let authFailureHandler: (() => void) | null = null;
 
 /**
@@ -115,30 +132,47 @@ async function parseEnvelope<T>(response: Response): Promise<T> {
   return payload.data;
 }
 
-async function executeRefresh(refreshToken: string): Promise<RefreshOutcome> {
+/** Sends a request to the Next.js session routes, one at a time across all tabs. */
+function fetchSessionRoute(path: string, init: RequestInit): Promise<Response> {
+  return withSessionLock(async () => {
+    const response = await fetch(`/api${path}`, {
+      ...init,
+      credentials: 'same-origin',
+      // Lets a reply that replaces the cookie arrive even when the page is reloaded meanwhile.
+      keepalive: true,
+    });
+    const change = SESSION_ROUTES[path];
+    if (response.ok && change) {
+      // Inside the lock, so the other tabs hear about it before they use the new cookie.
+      announceSessionChange(change);
+    }
+    return response;
+  });
+}
+
+async function executeRefresh(): Promise<RefreshOutcome> {
   // A sign-out or a new sign-in during the request makes its result obsolete.
   const sessionId = tokenManager.getSessionId();
   const isCurrentSession = () => tokenManager.getSessionId() === sessionId;
 
   try {
-    const response = await fetch(`${siteConfig.apiBaseUrl}/auth/refresh`, {
+    // A page load continues the session; a rejected access token always needs a real refresh.
+    const path = tokenManager.hasTokens() ? '/auth/refresh' : '/auth/session';
+    const response = await fetchSessionRoute(path, {
       method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ refreshToken }),
-      credentials: 'omit',
+      headers: { Accept: 'application/json' },
     });
-
-    const data = await parseEnvelope<AuthTokenPair>(response);
-    if (!data?.accessToken || !data?.refreshToken) {
-      throw new ApiClientError(response.status, strings.errors.invalidResponse);
-    }
-
+    // 204: this browser holds no session.
+    const data = await parseEnvelope<AccessGrant | undefined>(response);
     if (!isCurrentSession()) {
-      revokeObsoleteSession(data.refreshToken);
       return { kind: 'ended' };
+    }
+    if (response.status === 204) {
+      endSession();
+      return { kind: 'ended' };
+    }
+    if (!data?.accessToken) {
+      throw new ApiClientError(response.status, strings.errors.invalidResponse);
     }
 
     tokenManager.setTokens(data);
@@ -148,8 +182,7 @@ async function executeRefresh(refreshToken: string): Promise<RefreshOutcome> {
       return { kind: 'ended' };
     }
     if (error instanceof ApiClientError && REFRESH_REJECTED_STATUSES.has(error.status)) {
-      tokenManager.clearTokens();
-      authFailureHandler?.();
+      endSession();
       return { kind: 'ended' };
     }
     return {
@@ -162,22 +195,31 @@ async function executeRefresh(refreshToken: string): Promise<RefreshOutcome> {
   }
 }
 
-/** Ends a session whose tokens arrived after the user had already signed out. */
-function revokeObsoleteSession(refreshToken: string): void {
-  void api.post('/auth/logout', { refreshToken }, { skipAuth: true }).catch(() => undefined);
+/** Reports an expired session only to a user who was signed in on this page. */
+function endSession(): void {
+  const wasSignedIn = tokenManager.hasTokens();
+  tokenManager.clearTokens();
+  if (wasSignedIn) {
+    authFailureHandler?.();
+  }
 }
 
 /**
  * Single-flight refresh queue: concurrent 401 responses await the exact same
- * POST /api/v1/auth/refresh call so rotated tokens are never reused.
+ * POST /api/auth/refresh call. A page load uses it too, to continue the session from the cookie.
  */
-function refreshTokensSingleFlight(refreshToken: string): Promise<RefreshOutcome> {
-  if (!inflightRefreshPromise) {
-    inflightRefreshPromise = executeRefresh(refreshToken).finally(() => {
-      inflightRefreshPromise = null;
-    });
+export function refreshSession(): Promise<RefreshOutcome> {
+  const sessionId = tokenManager.getSessionId();
+  if (inflightRefresh?.sessionId === sessionId) {
+    return inflightRefresh.promise;
   }
-  return inflightRefreshPromise;
+  const promise = executeRefresh().finally(() => {
+    if (inflightRefresh?.promise === promise) {
+      inflightRefresh = null;
+    }
+  });
+  inflightRefresh = { sessionId, promise };
+  return promise;
 }
 
 /**
@@ -185,7 +227,7 @@ function refreshTokensSingleFlight(refreshToken: string): Promise<RefreshOutcome
  * - Unwraps `{ success, message, status, data, timestamp }`.
  * - Preserves empty bodies for HTTP 204.
  * - Sends `Authorization: Bearer <accessToken>` strictly from JS memory.
- * - Never sends or relies on cookies (`credentials: 'omit'`).
+ * - Never sends cookies to the API (`credentials: 'omit'`); only the same-origin session routes use one.
  * - Retries eligible 401 responses once after single-flight token refresh.
  * - Keeps the session when a refresh fails for a temporary reason, so a later call can retry.
  */
@@ -195,8 +237,6 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const normalizedFull = path.startsWith('/') ? path : `/${path}`;
   const baseRoute = normalizePath(normalizedFull);
-  const url = `${siteConfig.apiBaseUrl}${normalizedFull}`;
-
   const headers: Record<string, string> = {
     Accept: 'application/json',
     ...options.headers,
@@ -218,12 +258,10 @@ export async function apiRequest<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, {
-      ...options,
-      headers,
-      body: requestBody,
-      credentials: 'omit',
-    });
+    const init: RequestInit = { ...options, headers, body: requestBody };
+    response = Object.hasOwn(SESSION_ROUTES, baseRoute)
+      ? await fetchSessionRoute(baseRoute, init)
+      : await fetch(`${siteConfig.apiBaseUrl}${normalizedFull}`, { ...init, credentials: 'omit' });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw error;
@@ -236,21 +274,20 @@ export async function apiRequest<T>(
     );
   }
 
-  const refreshToken = tokenManager.getRefreshToken();
   const canAttemptRefresh =
     response.status === 401 &&
     !options.skipAuth &&
     !options._isRetry &&
     !NO_REFRESH_PATHS.has(baseRoute) &&
     sessionId === tokenManager.getSessionId() &&
-    refreshToken !== null;
+    tokenManager.hasTokens();
 
   if (canAttemptRefresh) {
     // Another request may have rotated the tokens while this one was on its way.
     const alreadyRotated = accessToken !== null && accessToken !== tokenManager.getAccessToken();
     const outcome: RefreshOutcome = alreadyRotated
       ? { kind: 'refreshed' }
-      : await refreshTokensSingleFlight(refreshToken);
+      : await refreshSession();
 
     if (outcome.kind === 'refreshed') {
       return apiRequest<T>(path, { ...options, _isRetry: true });
@@ -279,9 +316,3 @@ export const api = {
     options?: Omit<ApiRequestOptions, 'method' | 'body'>,
   ) => apiRequest<T>(path, { ...options, method: 'DELETE', body }),
 };
-
-/** Backwards-compatible token helpers delegating to the centralized tokenManager. */
-export const getAccessToken = () => tokenManager.getAccessToken();
-export const getRefreshToken = () => tokenManager.getRefreshToken();
-export const setInMemoryTokens = (tokens: AuthTokenPair) => tokenManager.setTokens(tokens);
-export const clearInMemoryTokens = () => tokenManager.clearTokens();

@@ -1,4 +1,5 @@
 import { api } from '@/lib/api-client';
+import { pendingSignOut } from '@/lib/session-sync';
 import { tokenManager } from '@/lib/token-manager';
 import type {
   AuthSessionResponse,
@@ -14,40 +15,48 @@ import type {
   VerifyResetOtpResponse,
 } from '@/types/auth';
 
+function startSession(session: AuthSessionResponse): AuthSessionResponse {
+  // Ends whatever this page still held, including a session restore that is still running.
+  tokenManager.clearTokens();
+  tokenManager.setTokens(session);
+  pendingSignOut.set(false);
+  return session;
+}
+
 export const authApi = {
   async register(payload: RegisterPayload): Promise<AuthSessionResponse> {
-    const session = await api.post<AuthSessionResponse>('/auth/register', payload, {
-      skipAuth: true,
-    });
-    tokenManager.setTokens(session);
-    return session;
+    return startSession(
+      await api.post<AuthSessionResponse>('/auth/register', payload, { skipAuth: true }),
+    );
   },
 
   async login(payload: LoginPayload): Promise<AuthSessionResponse> {
-    const session = await api.post<AuthSessionResponse>('/auth/login', payload, {
-      skipAuth: true,
-    });
-    tokenManager.setTokens(session);
-    return session;
+    return startSession(
+      await api.post<AuthSessionResponse>('/auth/login', payload, { skipAuth: true }),
+    );
   },
 
   /**
    * Public logout endpoint — works even when the 15m access JWT has expired.
-   * Clears local tokens first, so a token refresh still in flight cannot restore the session.
+   * Clears the local token first, so a token refresh still in flight cannot restore the session.
+   * The server revokes the session family and deletes the cookie.
    */
   async logout(): Promise<void> {
-    const refreshToken = tokenManager.getRefreshToken();
     tokenManager.clearTokens();
-    if (refreshToken) {
-      await api.post<Record<string, never>>('/auth/logout', { refreshToken }, { skipAuth: true });
-    }
+    // Stays set until the server confirms, and the next page load tries again.
+    pendingSignOut.set(true);
+    await api.post<undefined>('/auth/logout', undefined, { skipAuth: true });
+    pendingSignOut.set(false);
   },
 
   async logoutAll(): Promise<{ sessionsRevoked: boolean }> {
     try {
-      return await api.post<{ sessionsRevoked: boolean }>('/auth/logout-all');
-    } finally {
+      const result = await api.post<{ sessionsRevoked: boolean }>('/auth/logout-all');
       tokenManager.clearTokens();
+      return result;
+    } catch (error) {
+      await authApi.logout().catch(() => undefined);
+      throw error;
     }
   },
 
@@ -82,20 +91,11 @@ export const authApi = {
   },
 
   async changePassword(payload: ChangePasswordPayload): Promise<ChangePasswordResponse> {
-    // Rotate an expired access token first. Otherwise the automatic 401 retry would resend a body
-    // holding the already-rotated refresh token, and the backend would end this session too.
-    await authApi.getMe();
-    const currentRefresh = payload.refreshToken ?? tokenManager.getRefreshToken() ?? undefined;
-    const response = await api.post<ChangePasswordResponse>('/auth/change-password', {
-      currentPassword: payload.currentPassword,
-      newPassword: payload.newPassword,
-      ...(currentRefresh ? { refreshToken: currentRefresh } : {}),
-    });
+    const response = await api.post<ChangePasswordResponse>('/auth/change-password', payload);
 
-    if (response.accessToken && response.refreshToken && response.tokenType && response.expiresIn) {
+    if (response.accessToken && response.tokenType && response.expiresIn) {
       tokenManager.setTokens({
         accessToken: response.accessToken,
-        refreshToken: response.refreshToken,
         tokenType: response.tokenType,
         expiresIn: response.expiresIn,
       });

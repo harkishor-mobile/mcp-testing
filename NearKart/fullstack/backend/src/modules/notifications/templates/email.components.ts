@@ -89,6 +89,25 @@ export function renderMutedNote(text: string, marginTop = 16): string {
 }
 
 /**
+ * Muted note that ends in a Help Center link, or in plain text when no help URL is configured.
+ */
+export function renderHelpNote(
+  before: string,
+  helpUrl: string | undefined,
+  after = '',
+  marginTop = 16,
+): string {
+  const safeUrl = sanitizeActionUrl(helpUrl);
+  const label = escapeHtml(EMAIL_BRAND.helpLinkLabel);
+  const link = safeUrl
+    ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="color:${EMAIL_COLORS.deepEucalyptus};text-decoration:underline;">${label}</a>`
+    : label;
+  return `<p style="margin:${marginTop}px 0 0;font-family:${EMAIL_FONTS.body};font-size:13px;line-height:20px;color:${EMAIL_COLORS.textMuted};">
+  ${escapeHtml(before)} ${link}${escapeHtml(after)}
+</p>`;
+}
+
+/**
  * Plain, selectable 6-digit OTP displayed once as a single string for effortless copying.
  * - Preserves leading zeros (e.g. "004291").
  * - No individual digit boxes, no duplicate text, no fake email copy controls.

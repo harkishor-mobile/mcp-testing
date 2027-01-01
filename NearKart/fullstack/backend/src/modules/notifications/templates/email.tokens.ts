@@ -49,6 +49,7 @@ export const EMAIL_BRAND = {
   signOffGreeting: 'Best regards,',
   signOffTeam: 'The NearKart Team',
   location: 'Greater Austin, TX',
+  helpLinkLabel: 'Visit our Help Center',
   otpExpiryMinutes: 15,
 } as const;
 

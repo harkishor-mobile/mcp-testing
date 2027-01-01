@@ -60,9 +60,6 @@ export function LoginForm() {
         <Button type="submit" size="lg" isLoading={form.submitting}>
           {strings.common.signIn}
         </Button>
-        <p className="text-center text-xs leading-relaxed text-muted">
-          {strings.auth.loginSessionNote}
-        </p>
       </form>
     </AuthCard>
   );

@@ -1,12 +1,12 @@
 import {
   renderCtaButton,
   renderHeading,
-  renderMutedNote,
+  renderHelpNote,
   renderParagraph,
   renderSignOff,
 } from './email.components';
 import { buildPlainTextFooter, renderEmailLayout } from './email.layout';
-import { EMAIL_COLORS } from './email.tokens';
+import { EMAIL_BRAND, EMAIL_COLORS } from './email.tokens';
 import type {
   EmailBrandOptions,
   PasswordResetSuccessData,
@@ -22,22 +22,20 @@ export function buildPremiumPasswordResetSuccessEmail(
 ): RenderedPremiumEmail {
   const subject = 'Your NearKart password has been updated';
   const preheader = 'Your password change is complete. You can sign in now.';
-  const supportEmail = data.supportEmail ?? brand?.supportEmail;
 
   const confirmMessage = data.completedAtLabel
     ? `Your NearKart password was updated on ${data.completedAtLabel}, and other active sessions were signed out.`
     : 'Your NearKart password has been updated, and other active sessions were signed out.';
 
-  const securityNote = supportEmail
-    ? `Didn't make this change? Contact ${supportEmail} right away and secure your email account.`
-    : "Didn't make this change? Contact NearKart Support right away and secure your email account.";
+  const securityNote =
+    "Didn't make this change? Reset your password and secure your email account right away. Need help?";
 
   const contentHtml = [
     renderHeading('Your password has been updated.'),
     renderParagraph(`Hi ${data.recipientName},`),
     renderParagraph(confirmMessage, 0),
     renderCtaButton('Go to Login', data.loginUrl),
-    renderMutedNote(securityNote, 20),
+    renderHelpNote(securityNote, brand?.helpUrl, '.', 20),
     renderSignOff(),
   ].join('\n');
 
@@ -58,7 +56,7 @@ export function buildPremiumPasswordResetSuccessEmail(
     '',
     `Go to Login: ${data.loginUrl}`,
     '',
-    securityNote,
+    `${securityNote} ${brand?.helpUrl ?? EMAIL_BRAND.helpLinkLabel}`,
     buildPlainTextFooter(brand),
   ].join('\n');
 

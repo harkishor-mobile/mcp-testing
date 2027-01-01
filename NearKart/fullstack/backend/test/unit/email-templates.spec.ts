@@ -1,3 +1,4 @@
+import * as notificationTemplates from '../../src/modules/notifications/notifications.templates';
 import {
   buildPremiumBookingConfirmationEmail,
   buildPremiumEmailVerificationOtpEmail,
@@ -8,6 +9,7 @@ import {
   buildPremiumRefundProcessedEmail,
   buildPremiumWelcomeEmail,
   EMAIL_COLORS,
+  EMAIL_LOGO_ATTACHMENT,
   sanitizeActionUrl,
   sanitizeHttpsUrl,
   type RenderedPremiumEmail,
@@ -57,7 +59,6 @@ describe('NearKart Minimal Email Template System (NK-21 UX Refactor)', () => {
     buildPremiumPaymentFailedEmail({
       recipientName: 'Alex',
       retryUrl: 'https://nearkart.example/book/studio-oak',
-      supportEmail: 'support@nearkart.example',
       bookingNumber: 'NK-2027-900001',
       amountAttemptedFormatted: '$55.00 USD',
     }),
@@ -223,7 +224,6 @@ describe('NearKart Minimal Email Template System (NK-21 UX Refactor)', () => {
 
     const payFailNoRetry = buildPremiumPaymentFailedEmail({
       recipientName: 'Alex',
-      supportEmail: 'support@nearkart.example',
     });
     expect(payFailNoRetry.html).toContain('Payment could not be completed.');
     expect(payFailNoRetry.html).not.toContain('Try Again');
@@ -231,7 +231,6 @@ describe('NearKart Minimal Email Template System (NK-21 UX Refactor)', () => {
     const payFailWithRetry = buildPremiumPaymentFailedEmail({
       recipientName: 'Alex',
       retryUrl: 'https://nearkart.example/retry',
-      supportEmail: 'support@nearkart.example',
     });
     expect(payFailWithRetry.html).toContain('Try Again');
   });
@@ -258,7 +257,51 @@ describe('NearKart Minimal Email Template System (NK-21 UX Refactor)', () => {
     expect(escaped.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(escaped.html).toContain('Spa &amp; Glow &quot;Deluxe&quot;');
     expect(escaped.html).toContain('O&#39;Connor Wellness');
-    expect(escaped.html).not.toContain('<img');
+    expect(escaped.html).not.toContain('insecure.example');
+  });
+
+  it('shows the attached logo and a Help Center link, never a support address, in every template', () => {
+    const brand = { helpUrl: 'https://nearkart.example/help' };
+    const ctx = {
+      recipientName: 'Alex',
+      businessName: 'Studio Oak',
+      serviceName: 'Manicure',
+      bookingNumber: 'NK-1',
+      appointmentLocalTime: 'Mon 10:00 AM',
+      totalFormatted: '$55.00',
+    };
+    const emails = [
+      notificationTemplates.buildEmailVerificationOtpEmail('Alex', '004291', brand),
+      notificationTemplates.buildPasswordRecoveryOtpEmail('Alex', '004291', brand),
+      notificationTemplates.buildPasswordResetSuccessEmail('Alex', 'https://nearkart.example/login', undefined, brand),
+      notificationTemplates.buildWelcomeEmail('Alex', 'https://nearkart.example/search', brand),
+      notificationTemplates.buildBookingConfirmedCustomerEmail(ctx, brand),
+      notificationTemplates.buildBookingConfirmedOwnerEmail(ctx, brand),
+      notificationTemplates.buildBookingCancelledCustomerEmail(ctx, brand),
+      notificationTemplates.buildBookingCancelledOwnerEmail(ctx, brand),
+      notificationTemplates.buildPaymentFailedEmail(ctx, brand),
+      notificationTemplates.buildBookingExpiredEmail(ctx, brand),
+      notificationTemplates.buildLatePaymentRefundEmail(ctx, brand),
+      notificationTemplates.buildRefundProcessedEmail(ctx, brand),
+      buildPremiumPaymentSuccessEmail(
+        {
+          recipientName: 'Alex',
+          amountPaidFormatted: '$55.00',
+          transactionId: 'ch_1',
+          paymentDate: 'Jan 12, 2027',
+          orderDetailsUrl: 'https://nearkart.example/b/1',
+        },
+        brand,
+      ),
+    ];
+    for (const email of emails) {
+      expect(email.html.match(/<img src="cid:nearkart-logo" alt="NearKart logo"/g)).toHaveLength(1);
+      expect(email.html).toMatch(/Need help\? <a href="https:\/\/nearkart\.example\/help"/);
+      expect(email.text).toContain('Need help? https://nearkart.example/help');
+      expect(`${email.html}${email.text}`).not.toMatch(/mailto:|[\w.+-]+@[\w-]+\.[a-z]/i);
+    }
+    expect(EMAIL_LOGO_ATTACHMENT.cid).toBe('nearkart-logo');
+    expect(EMAIL_LOGO_ATTACHMENT.content.subarray(1, 4).toString()).toBe('PNG');
   });
 
   it('renders configured social links only when valid HTTPS URLs are provided', () => {

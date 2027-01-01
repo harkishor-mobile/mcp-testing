@@ -1,5 +1,6 @@
 export * from './email.tokens';
 export * from './email.types';
+export * from './email-logo';
 export * from './email.layout';
 export * from './email.components';
 export { buildPremiumEmailVerificationOtpEmail } from './email-verification-otp.template';

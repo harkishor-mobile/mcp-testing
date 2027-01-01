@@ -28,7 +28,6 @@ describe('dashboard API (ADR-17, ADR-18)', () => {
     requests = [];
     tokenManager.setTokens({
       accessToken: 'access',
-      refreshToken: 'refresh',
       tokenType: 'Bearer',
       expiresIn: 900,
     });

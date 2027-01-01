@@ -469,7 +469,7 @@ Before Phase 3 tasks are marked `Completed`, Swagger (`@nestjs/swagger`) must do
   - `POST /auth/change-password` accepts `{ currentPassword, newPassword, refreshToken? }`. If `refreshToken` matches an active session belonging to the user, revokes **all other** `familyId` sessions, rotates the current session, and returns new `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }`; else revokes all sessions.
   - Account deactivation (`User.isActive = false`) immediately revokes all `RefreshSession` rows and blocks login/refresh/protected routes; existing `CONFIRMED` bookings remain intact (`HIGH-4`).
 - **Web vs. Mobile Client Token Storage Security (`ADR-18`):**
-  - **Web (Next.js — Option W2 Explicitly Selected):** Hold **both** `accessToken` and `refreshToken` **strictly in JS memory** (zero `localStorage`, `sessionStorage`, `IndexedDB`, or cookies anywhere). Hard page reload (`F5`) requires signing in again. Documented trade-off: JS-accessible tokens lack `HttpOnly` isolation against XSS, mitigated via strict CSP, auto-escaping, `15m` access TTL, and rotating opaque refresh tokens with reuse detection.
+  - **Web (Next.js — Option W1 Selected, 2027-01-01):** Hold `accessToken` in JS memory. Next.js route handlers keep `refreshToken` in an encrypted `HttpOnly; Secure; SameSite=Lax` cookie limited to `/api/auth`, so a page reload restores the session. Zero `localStorage`, `sessionStorage`, or `IndexedDB`. This API still sets and reads no cookies.
   - **Mobile (Future React Native):** Store tokens in **iOS Keychain / Android Keystore** backed secure storage (`expo-secure-store` / `react-native-keychain`). Never use unencrypted `AsyncStorage`. Send `Authorization: Bearer <accessToken>` and wipe secure storage on logout.
 - **CORS & CSRF Implications:**
   - Because NestJS backend authentication is exclusively `Authorization: Bearer` (no cookies), browsers never auto-attach credentials on cross-site calls; **cookie-based CSRF does not apply to the NestJS backend**.
@@ -729,7 +729,7 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 ## 17. Deployment Architecture (`ADR-14`, `ADR-18`)
 
-- **Frontend (Vercel):** Deployed from `fullstack/frontend/`. Calls the pure JSON+Bearer NestJS API directly (Option W2 — zero authentication cookies anywhere).
+- **Frontend (Vercel):** Deployed from `fullstack/frontend/`. Calls the pure JSON+Bearer NestJS API directly, except sign-in, refresh, sign-out and password changes, which go through Next.js `/api/auth/*` (Option W1). Requires `SESSION_COOKIE_SECRET` and `API_ORIGIN`; set `TRUST_PROXY_HOPS` on the API.
 - **Backend (Render):** Deployed from `fullstack/backend/`.
   - **Production:** **Paid always-on instance** (prevents cold-start webhook timeouts). Free tier permitted in dev/testing only.
   - **Build Command:** `npx prisma generate && npm run build`

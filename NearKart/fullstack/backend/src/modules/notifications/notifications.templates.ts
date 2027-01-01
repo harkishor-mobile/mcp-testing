@@ -42,7 +42,6 @@ export interface BookingEmailContext {
   bookingDetailsUrl?: string;
   serviceImageUrl?: string;
   retryUrl?: string;
-  supportEmail?: string;
   refundFormatted?: string;
   refundReference?: string;
   refundStatusLabel?: string;
@@ -168,7 +167,6 @@ export function buildPasswordResetSuccessEmail(
       recipientName: firstName,
       loginUrl,
       completedAtLabel,
-      supportEmail: brand?.supportEmail,
     },
     brand,
   );
@@ -298,7 +296,6 @@ export function buildPaymentFailedEmail(
     {
       recipientName: ctx.recipientName,
       retryUrl: ctx.retryUrl,
-      supportEmail: ctx.supportEmail ?? brand?.supportEmail ?? 'support@nearkart.app',
       amountAttemptedFormatted: ctx.totalFormatted,
       bookingNumber: ctx.bookingNumber,
       serviceName: ctx.serviceName,

@@ -15,7 +15,8 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     // Optional same-origin API proxy rewrite for local/preview environments.
-    // NearKart uses Authorization: Bearer JSON tokens exclusively (ADR-18 — zero auth cookies).
+    // The API uses Authorization: Bearer tokens only. The session cookie is limited to /api/auth
+    // (src/app/api/auth), so it is never forwarded here (ADR-18 Option W1).
     return [
       {
         source: '/api/v1/:path*',

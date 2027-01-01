@@ -1,8 +1,10 @@
 import { escapeHtml } from '../../../common/utils/html-escape.util';
+import { EMAIL_LOGO_CID } from './email-logo';
 import {
   EMAIL_BRAND,
   EMAIL_COLORS,
   EMAIL_FONTS,
+  sanitizeActionUrl,
   sanitizeHttpsUrl,
 } from './email.tokens';
 import type { EmailBrandOptions, EmailSocialLink } from './email.types';
@@ -16,17 +18,10 @@ export interface EmailLayoutOptions {
   headerAccentColor?: string;
 }
 
+/** The header logo is the inline attachment, unless a hosted HTTPS copy is configured. */
 function renderBrandLogo(logoUrl: string | null): string {
-  if (logoUrl) {
-    return `<img src="${escapeHtml(logoUrl)}" alt="${EMAIL_BRAND.name}" width="32" height="32" style="display:block;width:32px;height:32px;border-radius:8px;border:1px solid rgba(250,249,247,0.24);" />`;
-  }
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:0;">
-    <tr>
-      <td align="center" valign="middle" width="32" height="32" style="width:32px;height:32px;background-color:${EMAIL_COLORS.deepEucalyptusDark};border:1px solid ${EMAIL_COLORS.luminousSage};border-radius:8px;font-family:${EMAIL_FONTS.heading};font-size:17px;font-weight:700;line-height:30px;color:${EMAIL_COLORS.bronze};text-align:center;">
-        N
-      </td>
-    </tr>
-  </table>`;
+  const src = logoUrl ?? `cid:${EMAIL_LOGO_CID}`;
+  return `<img src="${escapeHtml(src)}" alt="${EMAIL_BRAND.name} logo" width="62" height="32" style="display:block;width:62px;height:32px;border-radius:8px;border:1px solid rgba(250,249,247,0.24);" />`;
 }
 
 /**
@@ -71,8 +66,10 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
   const safeSubject = escapeHtml(options.subject);
   const socialHtml = renderSocialLinks(brand.socialLinks);
 
-  const supportLine = brand.supportEmail
-    ? `<p style="margin:8px 0 0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${EMAIL_COLORS.footerMuted};">Need help? <a href="mailto:${escapeHtml(brand.supportEmail)}" style="color:${EMAIL_COLORS.bronze};text-decoration:underline;">${escapeHtml(brand.supportEmail)}</a></p>`
+  const helpUrl = sanitizeActionUrl(brand.helpUrl);
+
+  const supportLine = helpUrl
+    ? `<p style="margin:8px 0 0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${EMAIL_COLORS.footerMuted};">Need help? <a href="${escapeHtml(helpUrl)}" target="_blank" rel="noopener noreferrer" style="color:${EMAIL_COLORS.bronze};text-decoration:underline;">${EMAIL_BRAND.helpLinkLabel}</a></p>`
     : '';
 
   return `<!DOCTYPE html>
@@ -132,7 +129,7 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
             <td class="nk-header-pad" style="background-color:${EMAIL_COLORS.deepEucalyptus};padding:22px 36px;border-radius:16px 16px 0 0;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;">
                 <tr>
-                  <td align="left" valign="middle" width="42" style="width:42px;padding:0;">
+                  <td align="left" valign="middle" width="74" style="width:74px;padding:0;">
                     ${renderBrandLogo(logoUrl)}
                   </td>
                   <td align="left" valign="middle" style="padding:0;">
@@ -200,8 +197,9 @@ export function buildPlainTextFooter(brand?: EmailBrandOptions): string {
     `${EMAIL_BRAND.name} · ${EMAIL_BRAND.footerTagline}`,
     EMAIL_BRAND.location,
   ];
-  if (brand?.supportEmail) {
-    lines.push(`Support: ${brand.supportEmail}`);
+  const helpUrl = sanitizeActionUrl(brand?.helpUrl);
+  if (helpUrl) {
+    lines.push(`Need help? ${helpUrl}`);
   }
   return lines.join('\n');
 }

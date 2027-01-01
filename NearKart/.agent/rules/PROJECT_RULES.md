@@ -19,7 +19,7 @@ These rules apply to all developers and AI coding agents working inside the `Nea
    - Hash passwords with `bcrypt` (cost 12); hash refresh/reset/verify tokens with SHA-256.
    - Use `15m` access JWT (`HS256`, `900s`) + rotating opaque DB-backed `RefreshSession` with family reuse detection.
    - Return both `accessToken` and `refreshToken` in unified JSON envelopes (`ADR-17`) for **both Web and Mobile**; `JwtAuthGuard` accepts **only** `Authorization: Bearer <accessToken>` with **zero** backend cookie fallback.
-   - **Web storage (Option W2 explicitly selected):** Hold both `accessToken` and `refreshToken` **strictly in JS memory**; **never** store tokens in `localStorage`, `sessionStorage`, `IndexedDB`, or cookies. Hard page reload requires login again.
+   - **Web storage (Option W1, approved 2027-01-01, replaces W2):** Hold `accessToken` **strictly in JS memory**. Keep `refreshToken` only in the encrypted `HttpOnly; Secure; SameSite=Lax` cookie owned by the Next.js `/api/auth/*` routes. **Never** store tokens in `localStorage`, `sessionStorage`, `IndexedDB`, or a cookie that scripts can read. A page reload restores the session.
    - **Mobile storage (future React Native):** Use iOS Keychain / Android Keystore (`expo-secure-store` / `react-native-keychain`); **never** `AsyncStorage`.
    - `POST /auth/logout` is `@Public()` (accepts `{ refreshToken }` and revokes family even if `accessToken` expired); `change-password` rotates current `familyId` when `refreshToken` matches while revoking all other sessions.
    - Keep strict `ALLOWED_ORIGINS` CORS (no wildcard `*`) + `Helmet`; cookie-based CSRF does not apply to the pure Bearer NestJS backend.

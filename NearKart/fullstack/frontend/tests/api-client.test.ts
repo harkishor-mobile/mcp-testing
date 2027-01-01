@@ -111,7 +111,6 @@ describe('api-client (ADR-17 envelope + ADR-18 Bearer & single-flight refresh)',
   it('triggers EXACTLY ONE refresh request for concurrent 401 responses and replays all queued calls', async () => {
     tokenManager.setTokens({
       accessToken: 'expired-access',
-      refreshToken: 'valid-refresh-1',
       tokenType: 'Bearer',
       expiresIn: 900,
     });
@@ -124,15 +123,15 @@ describe('api-client (ADR-17 envelope + ADR-18 Bearer & single-flight refresh)',
       if (target.endsWith('/auth/refresh')) {
         refreshCalls += 1;
         await new Promise((resolve) => setTimeout(resolve, 25));
-        const body = JSON.parse(String(init?.body)) as { refreshToken: string };
-        assert.equal(body.refreshToken, 'valid-refresh-1');
+        assert.equal(target, '/api/auth/refresh');
+        assert.equal(init?.credentials, 'same-origin');
+        assert.equal(init?.body, undefined);
         return jsonResponse(200, {
           success: true,
           message: 'Token refreshed.',
           status: 200,
           data: {
             accessToken: 'fresh-access-2',
-            refreshToken: 'fresh-refresh-2',
             tokenType: 'Bearer',
             expiresIn: 900,
           },
@@ -170,14 +169,12 @@ describe('api-client (ADR-17 envelope + ADR-18 Bearer & single-flight refresh)',
     assert.equal(refreshCalls, 1);
     assert.equal(results.length, 3);
     assert.equal(tokenManager.getAccessToken(), 'fresh-access-2');
-    assert.equal(tokenManager.getRefreshToken(), 'fresh-refresh-2');
     assert.equal(authHeadersSeen.filter((h) => h === 'Bearer fresh-access-2').length, 3);
   });
 
   it('clears tokens and calls authFailureHandler when refresh fails', async () => {
     tokenManager.setTokens({
       accessToken: 'expired-access',
-      refreshToken: 'revoked-refresh',
       tokenType: 'Bearer',
       expiresIn: 900,
     });
@@ -212,7 +209,6 @@ describe('api-client (ADR-17 envelope + ADR-18 Bearer & single-flight refresh)',
   it('does NOT trigger refresh for 403 Forbidden or 500 Server Error', async () => {
     tokenManager.setTokens({
       accessToken: 'valid-access',
-      refreshToken: 'valid-refresh',
       tokenType: 'Bearer',
       expiresIn: 900,
     });
@@ -238,31 +234,21 @@ describe('api-client (ADR-17 envelope + ADR-18 Bearer & single-flight refresh)',
     assert.equal(refreshCalls, 0);
   });
 
-  it('sends JSON refreshToken on logout even when access token is expired and clears memory', async () => {
-    tokenManager.setTokens({
-      accessToken: 'expired-access',
-      refreshToken: 'refresh-to-revoke',
-      tokenType: 'Bearer',
-      expiresIn: 900,
-    });
+  it('sends session calls to the same-origin routes, without tokens, and clears memory on logout', async () => {
+    tokenManager.setTokens({ accessToken: 'expired-access', tokenType: 'Bearer', expiresIn: 900 });
 
-    let sentBody: unknown;
-    let sentAuthHeader: string | undefined;
-    globalThis.fetch = (async (_url, init) => {
-      sentBody = JSON.parse(String(init?.body));
-      sentAuthHeader = (init?.headers as Record<string, string>)?.Authorization;
-      return jsonResponse(200, {
-        success: true,
-        message: 'Signed out successfully.',
-        status: 200,
-        data: {},
-        timestamp: '2026-12-31T10:00:00.000Z',
-      });
+    const sent: Array<{ url: string; init?: RequestInit }> = [];
+    globalThis.fetch = (async (url, init) => {
+      sent.push({ url: String(url), init });
+      return new Response(null, { status: 204 });
     }) as typeof fetch;
 
     await authApi.logout();
-    assert.deepEqual(sentBody, { refreshToken: 'refresh-to-revoke' });
-    assert.equal(sentAuthHeader, undefined);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0]?.url, '/api/auth/logout');
+    assert.equal(sent[0]?.init?.credentials, 'same-origin');
+    assert.equal(sent[0]?.init?.body, undefined);
+    assert.equal(new Headers(sent[0]?.init?.headers).get('authorization'), null);
     assert.equal(tokenManager.hasTokens(), false);
   });
 });

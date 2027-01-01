@@ -33,9 +33,9 @@ export interface PaginatedData<T> {
 
 export type UserRole = 'CUSTOMER' | 'BUSINESS_OWNER' | 'ADMIN';
 
-export interface AuthTokenPair {
+/** What the browser receives. The refresh token stays in the encrypted cookie (ADR-18 W1). */
+export interface AccessGrant {
   accessToken: string;
-  refreshToken: string;
   tokenType: 'Bearer';
   expiresIn: number;
 }

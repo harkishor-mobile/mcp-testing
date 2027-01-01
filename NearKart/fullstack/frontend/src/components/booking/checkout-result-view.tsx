@@ -237,7 +237,7 @@ export function CheckoutResultView() {
     );
   }
 
-  // After an off-site Stripe redirect, ADR-18 in-memory tokens are cleared.
+  // The session is normally restored after the Stripe redirect; this is for an ended session.
   // Never display Confirmed without an authenticated backend read.
   if (!isAuthenticated) {
     return (

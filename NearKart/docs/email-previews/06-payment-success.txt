@@ -18,4 +18,4 @@ The NearKart Team
 ---
 NearKart · Shop Closer. Live Better.
 Greater Austin, TX
-Support: support@nearkart.example
+Need help? https://nearkart.example/help

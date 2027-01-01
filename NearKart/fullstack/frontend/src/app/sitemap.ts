@@ -25,6 +25,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.6,
     },
     {
+      url: `${siteConfig.appUrl}/help`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
+    {
       url: `${siteConfig.appUrl}/policies/cancellation`,
       lastModified: now,
       changeFrequency: 'monthly',

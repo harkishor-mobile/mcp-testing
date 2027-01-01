@@ -1,4 +1,4 @@
-import type { AuthTokenPair, UserRole } from '@/types/api';
+import type { AccessGrant, UserRole } from '@/types/api';
 
 export interface AuthUser {
   id: string;
@@ -13,7 +13,7 @@ export interface AuthUser {
   createdAt: string;
 }
 
-export interface AuthSessionResponse extends AuthTokenPair {
+export interface AuthSessionResponse extends AccessGrant {
   user: AuthUser;
 }
 
@@ -59,12 +59,10 @@ export interface VerifyEmailResponse {
 export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
-  refreshToken?: string;
 }
 
 export interface ChangePasswordResponse {
   accessToken?: string;
-  refreshToken?: string;
   tokenType?: 'Bearer';
   expiresIn?: number;
   sessionsRevoked?: boolean;

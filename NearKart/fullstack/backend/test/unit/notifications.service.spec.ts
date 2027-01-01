@@ -173,6 +173,9 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
     expect(sendMail).toHaveBeenCalledTimes(2);
     const firstMail = sendMail.mock.calls[0][0] as { html: string; text: string };
     expect(firstMail.html).toContain('#1F4E46');
+    expect(sendMail.mock.calls[0][0]).toMatchObject({
+      attachments: [{ cid: 'nearkart-logo', contentDisposition: 'inline' }],
+    });
     expect(firstMail.html).toContain('Payment could not be completed.');
     expect(firstMail.text).toContain('Payment could not be completed.');
     expect(firstMail.text).toContain('Greater Austin, TX');
@@ -290,10 +293,12 @@ describe('NotificationsService (Gmail SMTP + Nodemailer)', () => {
     const recMail = sendMail.mock.calls[0][0] as { subject: string; html: string; text: string };
     expect(recMail.html).not.toContain('nk-otp-cell');
     expect(recMail.html.match(/007412/g) ?? []).toHaveLength(1);
-    expect(recMail.html).not.toMatch(/<a\s+href="https?:/i);
+    // The only link is the Help Center: a recovery email never carries a reset link.
+    const helpUrl = `${service.getBrandOptions().appUrl}/help`;
+    expect(recMail.html.match(/<a\s+href="([^"]+)"/gi)).toEqual([`<a href="${helpUrl}"`]);
     expect(recMail.html).not.toMatch(/reset-password|token=/i);
     expect(recMail.text.match(/007412/g) ?? []).toHaveLength(1);
-    expect(recMail.text).not.toMatch(/https?:\/\//i);
+    expect(recMail.text.match(/https?:\/\/\S+/gi)).toEqual([helpUrl]);
 
     await service.sendPasswordResetSuccess({
       userId: 'u-1',
